@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPostMultipart } from "./apiClient";
+import { apiDelete, apiGet, apiPost, apiPostMultipart, apiPut } from "./apiClient";
 import type {
   BattingStyle,
   BowlingStyle,
@@ -57,6 +57,33 @@ export function createPlayer(
   request: CreatePlayerRequest,
 ): Promise<PlayerResponse> {
   return apiPost<PlayerResponse>("/api/players", request);
+}
+
+export function updatePlayer(
+  playerId: number,
+  request: CreatePlayerRequest,
+): Promise<PlayerResponse> {
+  return apiPut<PlayerResponse>(
+    `/api/players/${playerId}`,
+    request,
+  );
+}
+
+export function deactivatePlayer(
+  playerId: number,
+): Promise<PlayerResponse> {
+  return apiDelete<PlayerResponse>(
+    `/api/players/${playerId}`,
+  );
+}
+
+export function activatePlayer(
+  playerId: number,
+): Promise<PlayerResponse> {
+  return apiPut<PlayerResponse>(
+    `/api/players/${playerId}/activate`,
+    {},
+  );
 }
 
 export function validatePlayerExcel(

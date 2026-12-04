@@ -19,6 +19,8 @@ public class MatchResponse {
     private Instant scheduledAt;
     private String venue;
     private MatchStatus status;
+    private String abandonmentReason;
+    private Instant abandonedAt;
     private Instant createdAt;
     private List<MatchTeamResponse> teams;
 
@@ -110,6 +112,22 @@ public class MatchResponse {
         this.status = status;
     }
 
+    public String getAbandonmentReason() {
+        return abandonmentReason;
+    }
+
+    public void setAbandonmentReason(String abandonmentReason) {
+        this.abandonmentReason = abandonmentReason;
+    }
+
+    public Instant getAbandonedAt() {
+        return abandonedAt;
+    }
+
+    public void setAbandonedAt(Instant abandonedAt) {
+        this.abandonedAt = abandonedAt;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -117,6 +135,7 @@ public class MatchResponse {
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
+    
     public List<MatchTeamResponse> getTeams() {
     return teams;
     }

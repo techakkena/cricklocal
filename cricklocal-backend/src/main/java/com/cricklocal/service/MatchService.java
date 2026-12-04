@@ -3,6 +3,11 @@ package com.cricklocal.service;
 import com.cricklocal.dto.CreateMatchRequest;
 import com.cricklocal.dto.MatchResponse;
 import com.cricklocal.dto.MatchTeamResponse;
+import com.cricklocal.enums.MatchStatus;
+
+import java.time.Instant;
+
+import org.springframework.http.HttpStatus;
 import com.cricklocal.entity.Match;
 import com.cricklocal.entity.MatchTeam;
 import com.cricklocal.entity.Team;
@@ -12,6 +17,8 @@ import com.cricklocal.repository.MatchTeamRepository;
 import com.cricklocal.repository.TeamRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.cricklocal.exception.ResourceNotFoundException;
 import com.cricklocal.entity.Series;
 import com.cricklocal.repository.SeriesRepository;
@@ -161,6 +168,8 @@ public class MatchService {
         response.setFormat(match.getFormat());
         response.setTotalOvers(match.getTotalOvers());
         response.setMaxPlayersPerTeam(match.getMaxPlayersPerTeam());
+        response.setAbandonmentReason(match.getAbandonmentReason());
+        response.setAbandonedAt(match.getAbandonedAt());
 
         if (match.getSeries() != null) {
             response.setSeriesId(match.getSeries().getId());
@@ -202,5 +211,44 @@ public class MatchService {
                         new ResourceNotFoundException("Match not found"));
 
         return toMatchResponse(match);
+    }
+
+    @Transactional
+    public MatchResponse abandonMatch(Long matchId, String reason) {
+
+        Match match = matchRepository.findByIdForUpdate(matchId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Match not found"));
+
+        if (match.getStatus() == MatchStatus.ABANDONED) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "This match is already abandoned."
+                );
+        }
+
+        if (match.getStatus() == MatchStatus.COMPLETED
+                || match.getStatus() == MatchStatus.CANCELLED) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Completed or cancelled matches cannot be abandoned."
+                );
+        }
+
+        String normalizedReason = reason == null ? "" : reason.trim();
+
+        if (normalizedReason.length() < 10
+                || normalizedReason.length() > 1000) {
+                throw new IllegalArgumentException(
+                        "The explanation must contain between 10 and 1000 characters."
+                );
+        }
+
+        match.setStatus(MatchStatus.ABANDONED);
+        match.setAbandonmentReason(normalizedReason);
+        match.setAbandonedAt(Instant.now());
+
+        return toMatchResponse(matchRepository.save(match));
     }
 }

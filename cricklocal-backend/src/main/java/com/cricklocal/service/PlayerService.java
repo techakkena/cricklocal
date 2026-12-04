@@ -102,6 +102,65 @@ public class PlayerService {
         return toPlayerResponse(player);
     }
 
+    @Transactional
+public PlayerResponse updatePlayer(
+        Long playerId,
+        CreatePlayerRequest request) {
+
+    Player player = playerRepository.findById(playerId)
+            .orElseThrow(() ->
+                    new ResourceNotFoundException(
+                            "Player not found: " + playerId));
+
+    player.setFirstName(request.getFirstName());
+    player.setLastName(request.getLastName());
+    player.setDisplayName(request.getDisplayName());
+    player.setPhone(request.getPhone());
+    player.setBattingStyle(request.getBattingStyle());
+    player.setBowlingStyle(request.getBowlingStyle());
+    player.setRole(request.getRole());
+
+    return toPlayerResponse(playerRepository.save(player));
+}
+
+@Transactional
+public PlayerResponse deactivatePlayer(Long playerId) {
+
+    Player player = playerRepository.findById(playerId)
+            .orElseThrow(() ->
+                    new ResourceNotFoundException(
+                            "Player not found: " + playerId));
+
+    if (!Boolean.TRUE.equals(player.getActive())) {
+        return toPlayerResponse(player);
+    }
+
+    boolean hasActiveTeamMembership =
+            !teamPlayerRepository.findByPlayerAndActiveTrue(player).isEmpty();
+
+    if (hasActiveTeamMembership) {
+        throw new IllegalArgumentException(
+                "Remove the player from all active team rosters before deactivating");
+    }
+
+    player.setActive(false);
+
+    return toPlayerResponse(playerRepository.save(player));
+}
+
+    @Transactional
+    public PlayerResponse activatePlayer(Long playerId) {
+
+        Player player = playerRepository.findById(playerId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Player not found: " + playerId));
+
+        player.setActive(true);
+
+        return toPlayerResponse(playerRepository.save(player));
+    }
+
     private PlayerResponse toPlayerResponse(Player player) {
 
         PlayerResponse response = new PlayerResponse();

@@ -1,3 +1,4 @@
+import { usePermissions } from "../context/PermissionContext";
 import { FormEvent, useEffect, useState } from "react";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
@@ -13,6 +14,7 @@ import {
 import {
   createMatch,
   getMatches,
+  abandonMatch,
 } from "../api/matchesApi";
 import { getSeries } from "../api/seriesApi";
 import { getTeams } from "../api/teamsApi";
@@ -70,6 +72,8 @@ function getTeamName(
 }
 
 export default function Matches() {
+  const { hasPermission } = usePermissions();
+  const canEditMatches = hasPermission("MATCHES", "EDIT");
   const [matches, setMatches] = useState<MatchResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -82,6 +86,14 @@ export default function Matches() {
   const [series, setSeries] = useState<SeriesResponse[]>([]);
   const [referenceDataLoading, setReferenceDataLoading] = useState(false);
   const [referenceDataError, setReferenceDataError] = useState("");
+  const [isAbandonOpen, setIsAbandonOpen] = useState(false);
+
+  const [selectedMatchToAbandon, setSelectedMatchToAbandon] =
+    useState<MatchResponse | null>(null);
+
+  const [abandonReason, setAbandonReason] = useState("");
+  const [abandoning, setAbandoning] = useState(false);
+  const [abandonError, setAbandonError] = useState("");
 
   const [form, setForm] = useState({
     name: "",
@@ -168,6 +180,63 @@ export default function Matches() {
     setIsCreateOpen(false);
     setCreateError("");
     setReferenceDataError("");
+  }
+
+  function openAbandonModal(match: MatchResponse) {
+  setSelectedMatchToAbandon(match);
+  setAbandonReason("");
+  setAbandonError("");
+  setIsAbandonOpen(true);
+}
+
+function closeAbandonModal() {
+  if (abandoning) return;
+
+  setIsAbandonOpen(false);
+  setSelectedMatchToAbandon(null);
+  setAbandonReason("");
+  setAbandonError("");
+}
+
+async function handleAbandonMatch(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    if (!selectedMatchToAbandon) return;
+
+    const reason = abandonReason.trim();
+
+    if (reason.length < 10) {
+      setAbandonError(
+        "Please provide a proper explanation of at least 10 characters."
+      );
+      return;
+    }
+
+    try {
+      setAbandoning(true);
+      setAbandonError("");
+
+      await abandonMatch(
+        selectedMatchToAbandon.id,
+        reason
+      );
+
+      setIsAbandonOpen(false);
+      setSelectedMatchToAbandon(null);
+      setAbandonReason("");
+
+      await loadMatches();
+    } catch (err) {
+      setAbandonError(
+        err instanceof Error
+          ? err.message
+          : "Unable to abandon match."
+      );
+    } finally {
+      setAbandoning(false);
+    }
   }
 
   function handleFormChange(
@@ -396,10 +465,8 @@ export default function Matches() {
                     >
                       Actions
                     </TableCell>
-
                   </TableRow>
                 </TableHeader>
-
                 <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
                   {matches.map((match) => (
                     <TableRow key={match.id}>
@@ -416,7 +483,6 @@ export default function Matches() {
                           </span>
                         </div>
                       </TableCell>
-
                       <TableCell className="px-4 py-3 text-start text-gray-700 text-theme-sm dark:text-gray-300">
                         <div className="whitespace-nowrap">
                           <span className="font-medium">
@@ -459,21 +525,45 @@ export default function Matches() {
                       </TableCell>
 
                       <TableCell className="px-4 py-3 text-start">
-                        <Badge
-                          size="sm"
-                          color={getStatusBadgeColor(match.status)}
+                        <div className="flex flex-col items-start gap-2">
+                          <Badge
+                            size="sm"
+                            color={getStatusBadgeColor(match.status)}
+                          >
+                            {match.status}
+                          </Badge>
+
+                          {match.status === "ABANDONED" && match.abandonmentReason && (
+                            <p
+                              className="max-w-[260px] text-xs text-gray-500 dark:text-gray-400"
+                              title={match.abandonmentReason}
+                            >
+                              Reason: {match.abandonmentReason}
+                            </p>
+                          )}
+                        </div>
+                      </TableCell>
+                     <TableCell className="px-4 py-4 text-start">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          to={`/matches/${match.id}`}
+                          className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
                         >
-                          {match.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="px-4 py-4 text-start">
-                      <Link
-                        to={`/matches/${match.id}`}
-                        className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
-                      >
-                        Manage
-                      </Link>
-                      </TableCell>
+                          Manage
+                        </Link>
+                        {canEditMatches &&
+                          (match.status === "SCHEDULED" || match.status === "LIVE") && (
+                            <button
+                              type="button"
+                              onClick={() => openAbandonModal(match)}
+                              className="inline-flex items-center justify-center rounded-lg border border-error-500 px-3 py-2 text-xs font-medium text-error-600 transition hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10"
+                            >
+                              Abandon Match
+                            </button>
+                          )}
+
+                      </div>
+                    </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -482,7 +572,6 @@ export default function Matches() {
           )}
         </div>
       </div>
-
       <Modal
         isOpen={isCreateOpen}
         onClose={closeCreateModal}
@@ -762,6 +851,93 @@ export default function Matches() {
               {creating ? "Creating..." : "Create Match"}
             </button>
           </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={isAbandonOpen}
+        onClose={closeAbandonModal}
+        className="max-w-[640px] p-5 sm:p-8"
+      >
+        <form onSubmit={handleAbandonMatch} className="space-y-5">
+
+          <div>
+            <h3 className="text-xl font-semibold text-gray-800 dark:text-white/90">
+              Abandon Match
+            </h3>
+
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Provide a proper explanation for changing the match status to ABANDONED.
+            </p>
+
+            {selectedMatchToAbandon && (
+              <div className="mt-4 rounded-lg bg-gray-50 p-3 dark:bg-white/[0.03]">
+                <p className="font-medium text-gray-800 dark:text-white/90">
+                  {selectedMatchToAbandon.name}
+                </p>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Match #{selectedMatchToAbandon.id}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="abandon-reason"
+              className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+            >
+              Explanation for abandoning the match *
+            </label>
+
+            <textarea
+              id="abandon-reason"
+              value={abandonReason}
+              onChange={(event) => setAbandonReason(event.target.value)}
+              placeholder="Example: Match abandoned due to heavy rainfall and unsafe ground conditions..."
+              rows={5}
+              minLength={10}
+              maxLength={1000}
+              required
+              disabled={abandoning}
+              className="w-full rounded-lg border border-gray-300 bg-transparent p-3 text-sm text-gray-800 outline-none transition focus:border-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+            />
+
+            <div className="mt-1 flex justify-between">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Minimum 10 characters. Maximum 1000.
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {abandonReason.length}/1000
+              </p>
+            </div>
+          </div>
+
+          {abandonError && (
+            <div className="rounded-lg border border-error-200 bg-error-50 p-3 text-sm text-error-600 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-400">
+              {abandonError}
+            </div>
+          )}
+
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={closeAbandonModal}
+              disabled={abandoning}
+              className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              disabled={abandoning || abandonReason.trim().length < 10}
+              className="rounded-lg bg-error-500 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-error-600 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {abandoning ? "Abandoning..." : "Confirm Abandonment"}
+            </button>
+          </div>
+
         </form>
       </Modal>
     </>

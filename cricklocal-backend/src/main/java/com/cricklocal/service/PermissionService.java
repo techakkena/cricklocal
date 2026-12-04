@@ -299,6 +299,106 @@ public class PermissionService {
         );
     }
 
+
+    /**
+    * Returns the effective permission matrix for the currently
+    * authenticated user, including SUPER_ADMIN.
+    */
+    public UserPermissionResponse getEffectivePermissions(User user) {
+
+        if (user == null) {
+                throw new IllegalArgumentException("User cannot be null");
+        }
+
+        if (user.getAccountStatus() != UserAccountStatus.ACTIVE
+                || !Boolean.TRUE.equals(user.getActive())) {
+                throw new IllegalStateException("User account is inactive");
+        }
+
+        boolean isSuperAdmin = user.getRole() == UserRole.SUPER_ADMIN;
+
+        List<PermissionModule> modules =
+                permissionModuleRepository.findByActiveTrueOrderByIdAsc();
+
+        Map<String, Boolean> roleDefaults = new HashMap<>();
+        Map<String, Boolean> userOverrides = new HashMap<>();
+
+        if (!isSuperAdmin) {
+
+                List<RolePermission> rolePermissions =
+                        rolePermissionRepository.findByRole(user.getRole());
+
+                for (RolePermission permission : rolePermissions) {
+                String key = buildPermissionKey(
+                        permission.getModule().getModuleKey(),
+                        permission.getAction()
+                );
+
+                roleDefaults.put(key, permission.getAllowed());
+                }
+
+                List<UserPermissionOverride> overrides =
+                        userPermissionOverrideRepository.findByUser_Id(user.getId());
+
+                for (UserPermissionOverride override : overrides) {
+
+                if (override.getAllowed() == null) {
+                        continue;
+                }
+
+                String key = buildPermissionKey(
+                        override.getModule().getModuleKey(),
+                        override.getAction()
+                );
+
+                userOverrides.put(key, override.getAllowed());
+                }
+        }
+
+        List<PermissionItemResponse> permissions =
+                modules.stream()
+                        .flatMap(module ->
+                                java.util.Arrays.stream(PermissionAction.values())
+                                        .map(action -> {
+
+                                                String key = buildPermissionKey(
+                                                        module.getModuleKey(),
+                                                        action
+                                                );
+
+                                                Boolean roleDefault = isSuperAdmin
+                                                        ? Boolean.TRUE
+                                                        : roleDefaults.get(key);
+
+                                                Boolean override = isSuperAdmin
+                                                        ? null
+                                                        : userOverrides.get(key);
+
+                                                boolean effective = isSuperAdmin
+                                                        || (override != null
+                                                        ? override
+                                                        : Boolean.TRUE.equals(roleDefault));
+
+                                                return new PermissionItemResponse(
+                                                        module.getModuleKey(),
+                                                        module.getModuleName(),
+                                                        action,
+                                                        roleDefault,
+                                                        override,
+                                                        effective
+                                                );
+                                        })
+                        )
+                        .toList();
+
+        return new UserPermissionResponse(
+                user.getId(),
+                user.getEmail(),
+                user.getDisplayName(),
+                user.getRole(),
+                permissions
+        );
+    }
     /**
      * Create, update, or reset one user permission.
      *

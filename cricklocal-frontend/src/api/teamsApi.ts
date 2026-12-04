@@ -53,6 +53,28 @@ export function createTeam(
   return apiPost<TeamResponse>("/api/teams", request);
 }
 
+export function updateTeam(
+  teamId: number,
+  request: CreateTeamRequest,
+): Promise<TeamResponse> {
+  return apiPut<TeamResponse>(`/api/teams/${teamId}`, request);
+}
+
+export function deactivateTeam(
+  teamId: number,
+): Promise<TeamResponse> {
+  return apiDelete<TeamResponse>(`/api/teams/${teamId}`);
+}
+
+export function activateTeam(
+  teamId: number,
+): Promise<TeamResponse> {
+  return apiPut<TeamResponse>(
+    `/api/teams/${teamId}/activate`,
+    {},
+  );
+}
+
 export function getTeamPlayers(
   teamId: number,
 ): Promise<TeamRosterPlayerResponse[]> {
@@ -64,7 +86,7 @@ export function getTeamPlayers(
 export function getTeamCaptain(
   teamId: number,
 ): Promise<TeamCaptainResponse | null> {
-  return apiGet<TeamCaptainResponse>(
+  return apiGet<TeamCaptainResponse | null>(
     `/api/teams/${teamId}/captain`,
   );
 }
@@ -75,6 +97,17 @@ export function addPlayerToTeam(
   request: AddPlayerToTeamRequest,
 ): Promise<unknown> {
   return apiPost<unknown>(
+    `/api/teams/${teamId}/players/${playerId}`,
+    request,
+  );
+}
+
+export function updateTeamPlayer(
+  teamId: number,
+  playerId: number,
+  request: AddPlayerToTeamRequest,
+): Promise<TeamRosterPlayerResponse> {
+  return apiPut<TeamRosterPlayerResponse>(
     `/api/teams/${teamId}/players/${playerId}`,
     request,
   );

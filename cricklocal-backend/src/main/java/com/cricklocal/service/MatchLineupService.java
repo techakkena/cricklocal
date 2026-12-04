@@ -84,6 +84,11 @@ public class MatchLineupService {
                         new ResourceNotFoundException(
                                 "Player not found"));
 
+        if (!Boolean.TRUE.equals(player.getActive())) {
+                throw new IllegalArgumentException(
+                        "Inactive players cannot be selected for a match");
+        }
+
         // Once the Playing XI is locked, no further lineup changes are allowed.
         if (playingXIRepository.existsByMatchAndTeam(match, team)) {
                 throw new IllegalArgumentException(
@@ -283,6 +288,12 @@ public class MatchLineupService {
                                 new ResourceNotFoundException(
                                         "Incoming player not found"));
 
+                // Incoming player must be globally active.
+                if (!Boolean.TRUE.equals(inPlayer.getActive())) {
+                throw new IllegalArgumentException(
+                        "Inactive players cannot be used as substitute players");
+                }
+                
                 // Outgoing player must currently be part of this team's
                 // finalized Playing XI.
                 MatchLineup outgoingLineup =

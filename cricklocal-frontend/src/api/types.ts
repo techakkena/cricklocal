@@ -32,6 +32,8 @@ export interface MatchResponse {
   scheduledAt: string | null;
   venue: string | null;
   status: MatchStatus;
+  abandonmentReason: string | null;
+  abandonedAt: string | null;
   createdAt: string;
   teams: MatchTeamResponse[];
 }
@@ -109,8 +111,6 @@ export interface FieldingEventResponse {
 
   createdAt: string;
 }
-
-
 
 export interface ShortRunAdjustmentResponse {
   id: number;

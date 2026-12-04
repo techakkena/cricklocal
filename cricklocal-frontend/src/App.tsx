@@ -36,6 +36,10 @@ import PlayerRegistrationConfirm from "./pages/AuthPages/PlayerRegistrationConfi
 
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import AdminRoute from "./components/auth/AdminRoute";
+import { PermissionProvider } from "./context/PermissionContext";
+
+import SuperAdminRoute from "./components/auth/SuperAdminRoute";
+import UserPermissions from "./pages/SuperAdmin/UserPermissions";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -248,6 +252,16 @@ function AppContent() {
             />
           }
         />
+
+        {/* Super Admin */}
+        <Route
+          path="/admin/user-permissions"
+          element={
+            <SuperAdminRoute>
+              <UserPermissions />
+            </SuperAdminRoute>
+          }
+        />
       </Route>
 
       {/* Authentication */}
@@ -297,7 +311,13 @@ function AppContent() {
     return routes;
   }
 
-  return <AuthProvider>{routes}</AuthProvider>;
+  return (
+    <AuthProvider>
+      <PermissionProvider>
+        {routes}
+      </PermissionProvider>
+    </AuthProvider>
+  );
 }
 
 export default function App() {

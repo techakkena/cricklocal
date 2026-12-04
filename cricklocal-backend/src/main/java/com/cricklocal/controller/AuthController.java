@@ -1,7 +1,10 @@
 package com.cricklocal.controller;
 
+import com.cricklocal.dto.UserPermissionResponse;
 import com.cricklocal.entity.Player;
 import com.cricklocal.entity.User;
+import com.cricklocal.entity.UserAccountStatus;
+import com.cricklocal.service.PermissionService;
 import com.cricklocal.service.AdminAccessService;
 import com.cricklocal.service.AuthenticationService;
 import com.cricklocal.service.SuperAdminAuthorizationService;
@@ -19,17 +22,20 @@ public class AuthController {
     private final PlayerRepository playerRepository;
     private final AdminAccessService adminAccessService;
     private final SuperAdminAuthorizationService superAdminAuthorizationService;
+    private final PermissionService permissionService;
 
     public AuthController(
             AuthenticationService authenticationService,
             PlayerRepository playerRepository,
             AdminAccessService adminAccessService,
-            SuperAdminAuthorizationService superAdminAuthorizationService
+            SuperAdminAuthorizationService superAdminAuthorizationService,
+            PermissionService permissionService
     ) {
         this.authenticationService = authenticationService;
         this.playerRepository = playerRepository;
         this.adminAccessService = adminAccessService;
         this.superAdminAuthorizationService = superAdminAuthorizationService;
+        this.permissionService = permissionService;
     }
 
     @GetMapping("/api/auth/me")
@@ -103,4 +109,31 @@ public class AuthController {
             Boolean active,
             Boolean superAdmin
     ) {}
+
+    
+    @GetMapping("/api/auth/permissions")
+    public ResponseEntity<UserPermissionResponse> currentUserPermissions(
+                Authentication authentication) {
+
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
+                return ResponseEntity.status(401).build();
+        }
+
+        User user = authenticationService.getUserForGoogleLogin(oauth2User);
+
+        if (user == null) {
+                return ResponseEntity.status(401).build();
+        }
+
+        if (user.getAccountStatus() != UserAccountStatus.ACTIVE
+                || !Boolean.TRUE.equals(user.getActive())) {
+                return ResponseEntity.status(403).build();
+        }
+
+        return ResponseEntity.ok(
+                permissionService.getEffectivePermissions(user)
+        );
+    }
 }

@@ -79,6 +79,16 @@ export function createMatch(
   return apiPost<MatchResponse>("/api/matches", request);
 }
 
+export function abandonMatch(
+    matchId: number,
+    reason: string,
+  ): Promise<MatchResponse> {
+    return apiPost<MatchResponse>(
+      `/api/matches/${matchId}/abandon`,
+      { reason },
+    );
+}
+
 export function generateScoreOperatorAccess(
   matchId: number,
 ): Promise<GenerateScoreOperatorAccessResponse> {

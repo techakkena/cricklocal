@@ -1,5 +1,6 @@
 package com.cricklocal.controller;
 
+import com.cricklocal.dto.AbandonMatchRequest;
 import com.cricklocal.dto.CreateMatchRequest;
 import com.cricklocal.dto.MatchResponse;
 import com.cricklocal.entity.Match;
@@ -30,6 +31,18 @@ public class MatchController {
         Match match = matchService.createMatch(request);
 
         return matchService.getMatchById(match.getId());
+    }
+
+    @PostMapping("/{matchId}/abandon")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    public MatchResponse abandonMatch(
+            @PathVariable Long matchId,
+            @Valid @RequestBody AbandonMatchRequest request) {
+
+        return matchService.abandonMatch(
+                matchId,
+                request.getReason()
+        );
     }
 
     @GetMapping

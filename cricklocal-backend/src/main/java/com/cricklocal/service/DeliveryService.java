@@ -110,9 +110,12 @@ public class DeliveryService {
                         .orElseThrow(() ->
                                 new ResourceNotFoundException("Match not found"));
 
-                if (lockedMatch.getStatus() == MatchStatus.COMPLETED) {
+                if (lockedMatch.getStatus() == MatchStatus.COMPLETED
+                                || lockedMatch.getStatus() == MatchStatus.ABANDONED
+                                || lockedMatch.getStatus() == MatchStatus.CANCELLED) {
+
                         throw new IllegalStateException(
-                                "Cannot record deliveries after match completion");
+                                "Cannot record deliveries for a completed, abandoned, or cancelled match");
                 }
 
                 Innings innings = inningsRepository.findById(inningsId)
@@ -531,9 +534,12 @@ public class DeliveryService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Match not found"));
 
-        if (lockedMatch.getStatus() == MatchStatus.COMPLETED) {
+        if (lockedMatch.getStatus() == MatchStatus.COMPLETED
+                        || lockedMatch.getStatus() == MatchStatus.ABANDONED
+                        || lockedMatch.getStatus() == MatchStatus.CANCELLED) {
+
                 throw new IllegalStateException(
-                        "Cannot undo deliveries after match completion");
+                        "Cannot undo deliveries for a completed, abandoned, or cancelled match");
         }
 
         Innings innings = inningsRepository.findById(inningsId)

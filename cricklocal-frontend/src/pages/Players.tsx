@@ -1,3 +1,4 @@
+import { usePermissions } from "../context/PermissionContext";
 import { useEffect, useRef, useState } from "react";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
@@ -5,9 +6,12 @@ import Badge from "../components/ui/badge/Badge";
 import Button from "../components/ui/button/Button";
 import { Modal } from "../components/ui/modal";
 import {
+  activatePlayer,
   createPlayer,
+  deactivatePlayer,
   getPlayers,
   importPlayersExcel,
+  updatePlayer,
   validatePlayerExcel,
   type CreatePlayerRequest,
   type PlayerImportResponse,
@@ -81,10 +85,17 @@ function getInitials(player: PlayerResponse): string {
 }
 
 export default function Players() {
+  const { hasPermission } = usePermissions();
+  const canViewPlayers = hasPermission("PLAYERS", "VIEW");
+  const canCreatePlayer = hasPermission("PLAYERS", "CREATE");
+  const canEditPlayer = hasPermission("PLAYERS", "EDIT");
+  const canDeletePlayer = hasPermission("PLAYERS", "DELETE");
   const [players, setPlayers] = useState<PlayerResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [editingPlayerId, setEditingPlayerId] = useState<number | null>(null);
+  const [statusActionPlayerId, setStatusActionPlayerId] = useState<number | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [form, setForm] = useState<CreatePlayerRequest>(initialForm);
   const [formError, setFormError] = useState("");
@@ -101,8 +112,12 @@ export default function Players() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    loadPlayers();
-  }, []);
+    if (canViewPlayers) {
+      loadPlayers();
+    } else {
+      setLoading(false);
+    }
+  }, [canViewPlayers]);
 
   async function loadPlayers() {
     try {
@@ -121,6 +136,7 @@ export default function Players() {
   }
 
   function openCreateModal() {
+    setEditingPlayerId(null);
     setForm(initialForm);
     setFormError("");
     setIsCreateModalOpen(true);
@@ -132,8 +148,26 @@ export default function Players() {
     }
 
     setIsCreateModalOpen(false);
+    setEditingPlayerId(null);
     setForm(initialForm);
     setFormError("");
+  }
+
+  function openEditModal(player: PlayerResponse) {
+    setEditingPlayerId(player.id);
+
+    setForm({
+      firstName: player.firstName ?? "",
+      lastName: player.lastName ?? "",
+      displayName: player.displayName,
+      phone: player.phone ?? "",
+      battingStyle: player.battingStyle,
+      bowlingStyle: player.bowlingStyle,
+      role: player.role,
+    });
+
+    setFormError("");
+    setIsCreateModalOpen(true);
   }
 
   function handleInputChange(
@@ -161,18 +195,8 @@ export default function Players() {
       return;
     }
 
-    if (!form.battingStyle) {
-      setFormError("Batting style is required.");
-      return;
-    }
-
-    if (!form.bowlingStyle) {
-      setFormError("Bowling style is required.");
-      return;
-    }
-
-    if (!form.role) {
-      setFormError("Player role is required.");
+    if (!form.battingStyle || !form.bowlingStyle || !form.role) {
+      setFormError("Please complete all required player details.");
       return;
     }
 
@@ -180,7 +204,7 @@ export default function Players() {
       setCreating(true);
       setFormError("");
 
-      const createdPlayer = await createPlayer({
+      const request: CreatePlayerRequest = {
         firstName: form.firstName.trim(),
         lastName: form.lastName?.trim() || undefined,
         displayName: form.displayName.trim(),
@@ -188,16 +212,99 @@ export default function Players() {
         battingStyle: form.battingStyle,
         bowlingStyle: form.bowlingStyle,
         role: form.role,
-      });
+      };
 
-      setPlayers((current) => [createdPlayer, ...current]);
-      closeCreateModal();
+      if (editingPlayerId !== null) {
+        const updatedPlayer = await updatePlayer(
+          editingPlayerId,
+          request,
+        );
+
+        setPlayers((current) =>
+          current.map((player) =>
+            player.id === updatedPlayer.id
+              ? updatedPlayer
+              : player,
+          ),
+        );
+      } else {
+        const createdPlayer = await createPlayer(request);
+
+        setPlayers((current) => [
+          createdPlayer,
+          ...current,
+        ]);
+      }
+
+      setIsCreateModalOpen(false);
+      setForm(initialForm);
+      setEditingPlayerId(null);
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Failed to create player.",
+        err instanceof Error
+          ? err.message
+          : "Failed to save player.",
       );
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function handleDeactivatePlayer(player: PlayerResponse) {
+    const confirmed = window.confirm(
+      `Deactivate ${player.displayName}?\n\nThe player must first be removed from all active team rosters. Existing match history will be preserved.`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setStatusActionPlayerId(player.id);
+      setError("");
+
+      const updatedPlayer = await deactivatePlayer(player.id);
+
+      setPlayers((current) =>
+        current.map((item) =>
+          item.id === updatedPlayer.id
+            ? updatedPlayer
+            : item,
+        ),
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to deactivate player.",
+      );
+    } finally {
+      setStatusActionPlayerId(null);
+    }
+  }
+
+  async function handleActivatePlayer(playerId: number) {
+    try {
+      setStatusActionPlayerId(playerId);
+      setError("");
+
+      const updatedPlayer = await activatePlayer(playerId);
+
+      setPlayers((current) =>
+        current.map((item) =>
+          item.id === updatedPlayer.id
+            ? updatedPlayer
+            : item,
+        ),
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to activate player.",
+      );
+    } finally {
+      setStatusActionPlayerId(null);
     }
   }
 
@@ -317,17 +424,33 @@ export default function Players() {
     !validating &&
     !importing;
 
-  return (
-    <>
-      <PageMeta
-        title="Players | CricketLocal"
-        description="Manage CricketLocal players and player profiles."
-      />
+  if (!canViewPlayers) {
+          return (
+            <>
+              <PageMeta
+                title="Players | CricketLocal"
+                description="Player management."
+              />
 
-      <PageBreadcrumb pageTitle="Players" />
+              <PageBreadcrumb pageTitle="Players" />
 
-      <div className="space-y-6">
-        {/* Header */}
+              <div className="rounded-xl border border-error-200 bg-error-50 p-5 text-sm text-error-700 dark:border-error-900/40 dark:bg-error-900/10 dark:text-error-400">
+                You do not have permission to view players.
+              </div>
+            </>
+          );
+        }
+        return (
+          <>
+            <PageMeta
+              title="Players | CricketLocal"
+              description="Manage CricketLocal players and player profiles."
+            />
+
+            <PageBreadcrumb pageTitle="Players" />
+
+            <div className="space-y-6">
+            {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">
@@ -339,29 +462,30 @@ export default function Players() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <a
-              href="/templates/CricketLocal_Players_Template.xlsx"
-              download
-              className="inline-flex h-10 items-center justify-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
-            >
-              Download Excel Template
-            </a>
+          {canCreatePlayer && (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <a
+                href="/templates/CricketLocal_Players_Template.xlsx"
+                download
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
+              >
+                Download Excel Template
+              </a>
 
-            <button
-              type="button"
-              onClick={openImportModal}
-              className="inline-flex h-10 items-center justify-center rounded-lg border border-brand-500 px-4 text-sm font-medium text-brand-600 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
-            >
-              Upload Excel
-            </button>
+              <button
+                type="button"
+                onClick={openImportModal}
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-brand-500 px-4 text-sm font-medium text-brand-600 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
+              >
+                Upload Excel
+              </button>
 
-            <Button size="sm" onClick={openCreateModal}>
-              + Add Player
-            </Button>
-          </div>
+              <Button size="sm" onClick={openCreateModal}>
+                + Add Player
+              </Button>
+            </div>
+          )}
         </div>
-
         {/* Error */}
         {error && (
           <div className="rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 dark:border-error-900/40 dark:bg-error-900/10 dark:text-error-400">
@@ -412,7 +536,7 @@ export default function Players() {
 
               <div className="mt-4">
                 <Button size="sm" onClick={openCreateModal}>
-                  + Add Player
+                  + {editingPlayerId !== null ? "Edit Player" : "Add Player"}
                 </Button>
               </div>
             </div>
@@ -447,6 +571,9 @@ export default function Players() {
 
                     <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                       Status
+                    </th>
+                    <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                      Actions
                     </th>
                   </tr>
                 </thead>
@@ -529,6 +656,47 @@ export default function Players() {
                           {player.active ? "Active" : "Inactive"}
                         </Badge>
                       </td>
+                      <td className="px-5 py-4">
+                        <div className="flex flex-wrap gap-2">
+
+                          {canEditPlayer && (
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(player)}
+                              className="rounded-lg border border-brand-500 px-3 py-2 text-xs font-medium text-brand-600 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
+                            >
+                              Edit
+                            </button>
+                          )}
+
+                          {player.active && canDeletePlayer && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeactivatePlayer(player)}
+                              disabled={statusActionPlayerId === player.id}
+                              className="rounded-lg border border-error-500 px-3 py-2 text-xs font-medium text-error-600 transition hover:bg-error-50 disabled:opacity-50 dark:text-error-400"
+                            >
+                              {statusActionPlayerId === player.id
+                                ? "Deactivating..."
+                                : "Deactivate"}
+                            </button>
+                          )}
+
+                          {!player.active && canEditPlayer && (
+                            <button
+                              type="button"
+                              onClick={() => handleActivatePlayer(player.id)}
+                              disabled={statusActionPlayerId === player.id}
+                              className="rounded-lg border border-success-500 px-3 py-2 text-xs font-medium text-success-600 transition hover:bg-success-50 disabled:opacity-50 dark:text-success-400"
+                            >
+                              {statusActionPlayerId === player.id
+                                ? "Activating..."
+                                : "Activate"}
+                            </button>
+                          )}
+
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -547,7 +715,7 @@ export default function Players() {
         <form onSubmit={handleCreatePlayer}>
           <div className="mb-6">
             <h2 className="text-xl font-semibold text-gray-800 dark:text-white/90">
-              Add Player
+              {editingPlayerId !== null ? "Edit Player" : "Add Player"}
             </h2>
 
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
@@ -728,7 +896,13 @@ export default function Players() {
               disabled={creating}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-brand-300 disabled:opacity-50"
             >
-              {creating ? "Creating..." : "Create Player"}
+              {creating
+              ? editingPlayerId !== null
+                ? "Saving..."
+                : "Creating..."
+              : editingPlayerId !== null
+                ? "Save Changes"
+                : "Create Player"}
             </button>
           </div>
         </form>

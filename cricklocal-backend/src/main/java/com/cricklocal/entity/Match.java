@@ -44,6 +44,12 @@ public class Match {
     @Column(nullable = false, length = 30)
     private MatchStatus status = MatchStatus.SCHEDULED;
 
+    @Column(name = "abandonment_reason", length = 1000)
+    private String abandonmentReason;
+
+    @Column(name = "abandoned_at")
+    private Instant abandonedAt;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -126,6 +132,22 @@ public class Match {
 
     public void setStatus(MatchStatus status) {
         this.status = status;
+    }
+
+    public String getAbandonmentReason() {
+        return abandonmentReason;
+    }
+
+    public void setAbandonmentReason(String abandonmentReason) {
+        this.abandonmentReason = abandonmentReason;
+    }
+
+    public Instant getAbandonedAt() {
+        return abandonedAt;
+    }
+
+    public void setAbandonedAt(Instant abandonedAt) {
+        this.abandonedAt = abandonedAt;
     }
 
     public Instant getCreatedAt() {

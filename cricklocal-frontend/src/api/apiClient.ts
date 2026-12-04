@@ -22,7 +22,17 @@ export async function apiGet<T>(path: string): Promise<T> {
     throw new Error(message);
   }
 
-  return response.json() as Promise<T>;
+  if (response.status === 204) {
+  return null as T;
+  }
+
+  const responseText = await response.text();
+
+  if (!responseText.trim()) {
+    return null as T;
+  }
+
+  return JSON.parse(responseText) as T;
 }
 
 export async function apiPost<T>(

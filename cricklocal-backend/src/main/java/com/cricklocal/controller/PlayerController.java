@@ -32,6 +32,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 
 
 import java.util.List;
@@ -100,22 +102,50 @@ public class PlayerController {
         return playerService.createLocalPlayer(request);
     }
 
+    @PutMapping("/{playerId:\\d+}")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    public ResponseEntity<PlayerResponse> updatePlayer(
+                @PathVariable Long playerId,
+                @Valid @RequestBody CreatePlayerRequest request) {
+
+        return ResponseEntity.ok(
+                playerService.updatePlayer(playerId, request));
+        }
+
+        @DeleteMapping("/{playerId:\\d+}")
+        @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).DELETE)")
+        public ResponseEntity<PlayerResponse> deactivatePlayer(
+                @PathVariable Long playerId) {
+
+        return ResponseEntity.ok(
+                playerService.deactivatePlayer(playerId));
+        }
+
+        @PutMapping("/{playerId:\\d+}/activate")
+        @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+        public ResponseEntity<PlayerResponse> activatePlayer(
+                @PathVariable Long playerId) {
+
+        return ResponseEntity.ok(
+                playerService.activatePlayer(playerId));
+        }
+
     @GetMapping
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<PlayerResponse> getAllPlayers() {
-        return playerService.getAllPlayers();
+                return playerService.getAllPlayers();
     }
 
     @GetMapping("/global")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<PlayerResponse> getGlobalPlayers() {
-        return playerService.getGlobalPlayers();
+                return playerService.getGlobalPlayers();
     }
 
     @GetMapping("/local")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<PlayerResponse> getLocalPlayers() {
-        return playerService.getLocalPlayers();
+                return playerService.getLocalPlayers();
     }
 
     @GetMapping("/{playerId:\\d+}")
@@ -123,7 +153,7 @@ public class PlayerController {
     public PlayerResponse getPlayerById(
                 @PathVariable Long playerId) {
 
-        return playerService.getPlayerById(playerId);
+                return playerService.getPlayerById(playerId);
     }
 
     @PostMapping("/import/validate")
@@ -131,7 +161,7 @@ public class PlayerController {
     public PlayerImportResponse validatePlayerImport(
             @RequestParam("file") MultipartFile file) {
 
-        return playerImportService.validateExcel(file);
+                return playerImportService.validateExcel(file);
     }
 
     @PostMapping("/import")

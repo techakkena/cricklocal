@@ -1,3 +1,4 @@
+import { usePermissions } from "../context/PermissionContext";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
@@ -12,10 +13,14 @@ import {
 } from "../components/ui/table";
 import {
   createTeam,
+  updateTeam,
+  deactivateTeam,
+  activateTeam,
   getTeams,
   getTeamPlayers,
   getTeamCaptain,
   addPlayerToTeam,
+  updateTeamPlayer,
   removePlayerFromTeam,
   setTeamCaptain,
   importTeamsExcel,
@@ -42,7 +47,19 @@ function formatCreatedDate(createdAt: string) {
 }
 
 export default function Teams() {
+  const {
+    hasPermission,
+    loading: permissionsLoading,
+  } = usePermissions();
+  
+  const canViewTeams = hasPermission("TEAMS", "VIEW");
+  const canCreateTeam = hasPermission("TEAMS", "CREATE");
+  const canEditTeam = hasPermission("TEAMS", "EDIT");
+  const canDeleteTeam = hasPermission("TEAMS", "DELETE");
   const [teams, setTeams] = useState<TeamResponse[]>([]);
+  const [editingTeam, setEditingTeam] = useState<TeamResponse | null>(null);
+  const [deactivatingTeamId, setDeactivatingTeamId] = useState<number | null>(null);
+  const [activatingTeamId, setActivatingTeamId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -61,9 +78,7 @@ export default function Teams() {
 
   const [isPlayersOpen, setIsPlayersOpen] = useState(false);
   const [selectedTeam, setSelectedTeam] = useState<TeamResponse | null>(null);
-  const [teamPlayers, setTeamPlayers] = useState<
-    TeamRosterPlayerResponse[]
-  >([]);
+  const [teamPlayers, setTeamPlayers] = useState<TeamRosterPlayerResponse[]>([]);
   const [allPlayers, setAllPlayers] = useState<PlayerResponse[]>([]);
   const [playersLoading, setPlayersLoading] = useState(false);
   const [refreshingRoster, setRefreshingRoster] = useState(false);
@@ -74,8 +89,10 @@ export default function Teams() {
   const [playerActionError, setPlayerActionError] = useState("");
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [jerseyNumber, setJerseyNumber] = useState("");
+  const [editingRosterPlayer, setEditingRosterPlayer] = useState<TeamRosterPlayerResponse | null>(null);
+  const [editedJerseyNumber, setEditedJerseyNumber] = useState("");
+  const [updatingJersey, setUpdatingJersey] = useState(false);
   const [captain, setCaptain] = useState<TeamCaptainResponse | null>(null);
-
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState({
@@ -101,9 +118,19 @@ export default function Teams() {
   }
 
   useEffect(() => {
+    if (permissionsLoading) {
+      return;
+    }
+
     let cancelled = false;
 
     async function loadInitialTeams() {
+      if (!canViewTeams) {
+        setLoading(false);
+        setError("You do not have permission to view Teams.");
+        return;
+      }
+
       try {
         setLoading(true);
         setError("");
@@ -116,7 +143,9 @@ export default function Teams() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof Error ? err.message : "Unable to load teams.",
+            err instanceof Error
+              ? err.message
+              : "Unable to load teams."
           );
         }
       } finally {
@@ -126,12 +155,12 @@ export default function Teams() {
       }
     }
 
-    loadInitialTeams();
+    void loadInitialTeams();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [permissionsLoading, canViewTeams]);
 
   async function openPlayersModal(team: TeamResponse) {
     try {
@@ -176,7 +205,7 @@ export default function Teams() {
   }
 
   function closePlayersModal() {
-    if (playersLoading || addingPlayer || settingCaptain) {
+    if (playersLoading || addingPlayer || settingCaptain || updatingJersey) {
       return;
     }
 
@@ -328,6 +357,87 @@ export default function Teams() {
       }
   }
 
+  function openEditJerseyModal(player: TeamRosterPlayerResponse) {
+    setPlayerActionError("");
+    setIsPlayersOpen(false);
+    setEditingRosterPlayer(player);
+    setEditedJerseyNumber(String(player.jerseyNumber));
+  }
+
+  function closeEditJerseyModal() {
+    if (updatingJersey) {
+      return;
+    }
+
+    setEditingRosterPlayer(null);
+    setEditedJerseyNumber("");
+    setPlayerActionError("");
+    setIsPlayersOpen(true);
+  }
+
+  async function handleUpdateTeamPlayerJersey(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    if (!selectedTeam || !editingRosterPlayer) {
+      return;
+    }
+
+    const number = Number(editedJerseyNumber);
+
+    if (
+      editedJerseyNumber.trim() === "" ||
+      !Number.isInteger(number) ||
+      number < 0 ||
+      number > 99
+    ) {
+      setPlayerActionError(
+        "Jersey number must be a whole number from 0 to 99.",
+      );
+      return;
+    }
+
+    try {
+      setUpdatingJersey(true);
+      setPlayerActionError("");
+
+      const updatedPlayer = await updateTeamPlayer(
+        selectedTeam.id,
+        editingRosterPlayer.playerId,
+        { jerseyNumber: number },
+      );
+
+      setTeamPlayers((current) =>
+        current.map((player) =>
+          player.playerId === updatedPlayer.playerId
+            ? updatedPlayer
+            : player,
+        ),
+      );
+
+      // Keep the captain card synchronized if the captain's jersey changes.
+      setCaptain((current) =>
+        current?.playerId === updatedPlayer.playerId
+          ? { ...current, jerseyNumber: updatedPlayer.jerseyNumber }
+          : current,
+      );
+
+      setEditingRosterPlayer(null);
+      setEditedJerseyNumber("");
+      setPlayerActionError("");
+      setIsPlayersOpen(true);
+    } catch (err) {
+      setPlayerActionError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update jersey number.",
+      );
+    } finally {
+      setUpdatingJersey(false);
+    }
+  }
+
   const assignedPlayerIds = new Set(teamPlayers.map((player) => player.playerId));
   const availablePlayers = allPlayers.filter(
     (player) => !assignedPlayerIds.has(player.id) && player.active,
@@ -343,11 +453,25 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
 
   function openCreateModal() {
     setCreateError("");
+    setEditingTeam(null);
     setForm({
       name: "",
       shortName: "",
       city: "",
     });
+    setIsCreateOpen(true);
+  }
+
+  function openEditModal(team: TeamResponse) {
+    setCreateError("");
+    setEditingTeam(team);
+
+    setForm({
+      name: team.name,
+      shortName: team.shortName,
+      city: team.city ?? "",
+    });
+
     setIsCreateOpen(true);
   }
 
@@ -358,6 +482,7 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
 
     setIsCreateOpen(false);
     setCreateError("");
+    setEditingTeam(null);
   }
 
   function handleFormChange(
@@ -370,20 +495,60 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
     }));
   }
 
+  
   async function handleCreateTeam(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    const normalizedName = form.name.trim().toLowerCase();
+    const normalizedShortName = form.shortName.trim().toLowerCase();
+
+    // Check duplicate team name (including inactive teams).
+    const duplicateTeamName = teams.some(
+      (team) =>
+        team.id !== editingTeam?.id &&
+        team.name.trim().toLowerCase() === normalizedName
+    );
+
+    if (duplicateTeamName) {
+      const message = `Team name "${form.name.trim()}" already exists. Please enter a different team name.`;
+      setCreateError(message);
+      window.alert(message);
+      return;
+    }
+
+    // Check duplicate short name.
+    const duplicateShortName = teams.some(
+      (team) =>
+        team.id !== editingTeam?.id &&
+        team.shortName.trim().toLowerCase() === normalizedShortName
+    );
+
+    if (duplicateShortName) {
+      const message = `Team short name "${form.shortName.trim()}" already exists. Please enter a different short name.`;
+      setCreateError(message);
+      window.alert(message);
+      return;
+    }
 
     try {
       setCreating(true);
       setCreateError("");
 
-      await createTeam({
+      const request = {
         name: form.name.trim(),
         shortName: form.shortName.trim(),
         city: form.city.trim() || undefined,
-      });
+      };
+
+      if (editingTeam) {
+        await updateTeam(editingTeam.id, request);
+      } else {
+        await createTeam(request);
+      }
 
       setIsCreateOpen(false);
+      setEditingTeam(null);
+
       setForm({
         name: "",
         shortName: "",
@@ -392,11 +557,78 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
 
       await loadTeams();
     } catch (err) {
-      setCreateError(
-        err instanceof Error ? err.message : "Unable to create team.",
-      );
+      const message =
+        err instanceof Error ? err.message : "Unable to save team.";
+
+      setCreateError(message);
+
+      if (/already exists|duplicate|unique/i.test(message)) {
+        window.alert(message);
+      }
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function handleDeactivateTeam(team: TeamResponse) {
+    if (!canDeleteTeam || deactivatingTeamId !== null) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to deactivate ${team.name}?\n\nThe team will be marked inactive. Existing match history and player records will be preserved.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setDeactivatingTeamId(team.id);
+      setError("");
+
+      await deactivateTeam(team.id);
+
+      await loadTeams();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to deactivate team."
+      );
+    } finally {
+      setDeactivatingTeamId(null);
+    }
+  }
+
+  async function handleActivateTeam(team: TeamResponse) {
+    if (!canEditTeam || activatingTeamId !== null) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to activate ${team.name}?`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setActivatingTeamId(team.id);
+      setError("");
+
+      await activateTeam(team.id);
+
+      await loadTeams();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to activate team."
+      );
+    } finally {
+      setActivatingTeamId(null);
     }
   }
 
@@ -542,30 +774,33 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
                   ? "Loading..."
                   : `${teams.length} team${teams.length === 1 ? "" : "s"}`}
               </div>
+              {canCreateTeam && (
+                <>
+                  <a
+                    href="/templates/CricketLocal_Teams_Template.xlsx"
+                    download
+                    className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
+                  >
+                    Download Excel Template
+                  </a>
 
-              <a
-                href="/templates/CricketLocal_Teams_Template.xlsx"
-                download
-                className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
-              >
-                Download Excel Template
-              </a>
+                  <button
+                    type="button"
+                    onClick={openImportModal}
+                    className="inline-flex items-center justify-center rounded-lg border border-brand-500 px-4 py-2.5 text-sm font-medium text-brand-600 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
+                  >
+                    Upload Excel
+                  </button>
 
-              <button
-                type="button"
-                onClick={openImportModal}
-                className="inline-flex items-center justify-center rounded-lg border border-brand-500 px-4 py-2.5 text-sm font-medium text-brand-600 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
-              >
-                Upload Excel
-              </button>
-
-              <button
-                type="button"
-                onClick={openCreateModal}
-                className="inline-flex items-center justify-center rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-brand-600"
-              >
-                + Create Team
-              </button>
+                  <button
+                    type="button"
+                    onClick={openCreateModal}
+                    className="inline-flex items-center justify-center rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-brand-600"
+                  >
+                    + Create Team
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
@@ -637,55 +872,168 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
                     </TableCell>
                   </TableRow>
                 </TableHeader>
-
                 <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
-                  {teams.map((team) => (
-                    <TableRow key={team.id}>
-                      <TableCell className="px-5 py-4 text-start sm:px-6">
-                        <div>
-                          <span className="block font-medium text-gray-800 text-theme-sm dark:text-white/90">
-                            {team.name}
-                          </span>
-                          <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
-                            Team #{team.id}
-                          </span>
-                        </div>
-                      </TableCell>
+                {teams.map((team) => (
+                  <TableRow key={team.id}>
+                    {/* Team */}
+                    <TableCell className="px-5 py-4 text-start sm:px-6">
+                      <div>
+                        <span className="block font-medium text-gray-800 text-theme-sm dark:text-white/90">
+                          {team.name}
+                        </span>
+                        <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+                          Team #{team.id}
+                        </span>
+                      </div>
+                    </TableCell>
 
-                      <TableCell className="px-4 py-3 text-start text-gray-500 text-theme-sm dark:text-gray-400">
-                        {team.shortName}
-                      </TableCell>
+                    {/* Short Name */}
+                    <TableCell className="px-4 py-3 text-start text-gray-500 text-theme-sm dark:text-gray-400">
+                      {team.shortName}
+                    </TableCell>
 
-                      <TableCell className="px-4 py-3 text-start text-gray-500 text-theme-sm dark:text-gray-400">
-                        {team.city || "—"}
-                      </TableCell>
+                    {/* City */}
+                    <TableCell className="px-4 py-3 text-start text-gray-500 text-theme-sm dark:text-gray-400">
+                      {team.city || "—"}
+                    </TableCell>
 
-                      <TableCell className="px-4 py-3 text-start text-gray-500 text-theme-sm dark:text-gray-400">
-                        <Badge
-                          size="sm"
-                          color={team.active ? "success" : "error"}
-                        >
-                          {team.active ? "Active" : "Inactive"}
-                        </Badge>
-                      </TableCell>
+                    {/* Status */}
+                    <TableCell className="px-4 py-3 text-start text-gray-500 text-theme-sm dark:text-gray-400">
+                      <Badge
+                        size="sm"
+                        color={team.active ? "success" : "error"}
+                      >
+                        {team.active ? "Active" : "Inactive"}
+                      </Badge>
+                    </TableCell>
 
-                      <TableCell className="px-4 py-3 text-start text-gray-500 text-theme-sm dark:text-gray-400">
-                        {formatCreatedDate(team.createdAt)}
-                      </TableCell>
+                    {/* Created Date */}
+                    <TableCell className="px-4 py-3 text-start text-gray-500 text-theme-sm dark:text-gray-400">
+                      {formatCreatedDate(team.createdAt)}
+                    </TableCell>
 
-                      <TableCell className="px-4 py-3 text-start">
-                        <button
-                          type="button"
-                          onClick={() => openPlayersModal(team)}
-                          className="inline-flex items-center justify-center rounded-lg border border-brand-500 px-3 py-2 text-xs font-medium text-brand-600 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
-                        >
-                          Manage Players
-                        </button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                    {/* Actions */}
+                    <TableCell className="px-4 py-3 text-start">
+                      <div className="flex flex-wrap gap-2">
+                        {canViewTeams && (
+                          <button
+                            type="button"
+                            onClick={() => openPlayersModal(team)}
+                            className="rounded-lg border border-brand-500 px-3 py-2 text-xs font-medium text-brand-600 transition hover:bg-brand-50 dark:text-brand-400"
+                          >
+                            Manage Players
+                          </button>
+                        )}
+                        {/* Edit Team Player Jersey Modal */}
+                          <Modal
+                            isOpen={editingRosterPlayer !== null}
+                            onClose={closeEditJerseyModal}
+                            className="max-w-[450px] p-5 sm:p-7"
+                          >
+                            <form onSubmit={handleUpdateTeamPlayerJersey}>
+                              <div className="pr-8">
+                                <h3 className="text-xl font-semibold text-gray-800 dark:text-white/90">
+                                  Edit Jersey Number
+                                </h3>
+
+                                <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                                  {editingRosterPlayer?.displayName}
+                                </p>
+                              </div>
+
+                              {playerActionError && (
+                                <div className="mt-5 rounded-lg border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 dark:border-error-900/40 dark:bg-error-900/10 dark:text-error-400">
+                                  {playerActionError}
+                                </div>
+                              )}
+
+                              <div className="mt-5">
+                                <label
+                                  htmlFor="edit-roster-jersey"
+                                  className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                                >
+                                  Jersey Number
+                                </label>
+
+                                <input
+                                  id="edit-roster-jersey"
+                                  type="number"
+                                  min="0"
+                                  max="99"
+                                  value={editedJerseyNumber}
+                                  onChange={(event) =>
+                                    setEditedJerseyNumber(event.target.value)
+                                  }
+                                  required
+                                  disabled={updatingJersey}
+                                  className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+                                />
+
+                                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                                  Jersey number must be between 0 and 99 and unique within this team.
+                                </p>
+                              </div>
+
+                              <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                                <button
+                                  type="button"
+                                  onClick={closeEditJerseyModal}
+                                  disabled={updatingJersey}
+                                  className="rounded-lg border border-gray-300 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300"
+                                >
+                                  Cancel
+                                </button>
+
+                                <button
+                                  type="submit"
+                                  disabled={updatingJersey}
+                                  className="rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                                >
+                                  {updatingJersey ? "Saving..." : "Save Changes"}
+                                </button>
+                              </div>
+                            </form>
+                          </Modal>
+                        {canEditTeam && team.active && (
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(team)}
+                            className="rounded-lg border border-blue-500 px-3 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-50 dark:text-blue-400"
+                          >
+                            Edit
+                          </button>
+                        )}
+
+                        {canDeleteTeam && team.active && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeactivateTeam(team)}
+                            disabled={deactivatingTeamId !== null}
+                            className="rounded-lg border border-error-500 px-3 py-2 text-xs font-medium text-error-600 transition hover:bg-error-50 disabled:opacity-50 dark:text-error-400"
+                          >
+                            {deactivatingTeamId === team.id
+                              ? "Deactivating..."
+                              : "Deactivate"}
+                          </button>
+                        )}
+                        {!team.active && canEditTeam && (
+                          <button
+                            type="button"
+                            onClick={() => handleActivateTeam(team)}
+                            disabled={activatingTeamId !== null}
+                            className="rounded-lg border border-success-500 px-3 py-2 text-xs font-medium text-success-600 disabled:opacity-50"
+                          >
+                            {activatingTeamId === team.id
+                              ? "Activating..."
+                              : "Activate"}
+                          </button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+             </Table>
             </div>
           )}
         </div>
@@ -819,10 +1167,67 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
                                   <TableCell className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">#{player.jerseyNumber}</TableCell>
                                   <TableCell className="px-4 py-3"><Badge size="sm" color={player.active ? "success" : "error"}>{player.active ? "Active" : "Inactive"}</Badge></TableCell>
                                   <TableCell className="px-4 py-3">{isCaptain ? <Badge size="sm" color="warning">Captain</Badge> : <span className="text-xs text-gray-500 dark:text-gray-400">—</span>}</TableCell>
-                                  <TableCell className="px-4 py-3"><div className="flex flex-wrap gap-2">
-                                    <button type="button" onClick={() => handleSetCaptain(player.playerId)} disabled={!player.active || isCaptain || settingCaptain || removingPlayerId !== null} className="rounded-lg border border-brand-500 px-3 py-2 text-xs font-medium text-brand-600 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-brand-400 dark:hover:bg-brand-500/10">{isCaptain ? "Current Captain" : settingCaptain ? "Setting..." : "Make Captain"}</button>
-                                    <button type="button" onClick={() => handleRemovePlayer(player.playerId, player.displayName)} disabled={!player.active || settingCaptain || addingPlayer || removingPlayerId !== null} className="rounded-lg border border-error-500 px-3 py-2 text-xs font-medium text-error-600 transition hover:bg-error-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-error-400 dark:hover:bg-error-500/10">{removingPlayerId === player.playerId ? "Removing..." : "Remove"}</button>
-                                  </div></TableCell>
+                                  <TableCell className="px-4 py-3">
+                                    <div className="flex flex-wrap gap-2">
+
+                                      {canEditTeam && (
+                                        <button
+                                          type="button"
+                                          onClick={() => openEditJerseyModal(player)}
+                                          disabled={
+                                            !player.active ||
+                                            updatingJersey ||
+                                            removingPlayerId !== null
+                                          }
+                                          className="rounded-lg border border-blue-500 px-3 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400"
+                                        >
+                                          Edit Jersey
+                                        </button>
+                                      )}
+
+                                      {canEditTeam && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSetCaptain(player.playerId)}
+                                          disabled={
+                                            !player.active ||
+                                            isCaptain ||
+                                            settingCaptain ||
+                                            removingPlayerId !== null
+                                          }
+                                          className="rounded-lg border border-brand-500 px-3 py-2 text-xs font-medium text-brand-600 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
+                                        >
+                                          {isCaptain
+                                            ? "Current Captain"
+                                            : settingCaptain
+                                              ? "Setting..."
+                                              : "Make Captain"}
+                                        </button>
+                                      )}
+
+                                      {canDeleteTeam && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleRemovePlayer(player.playerId, player.displayName)
+                                          }
+                                          disabled={
+                                            !player.active ||
+                                            settingCaptain ||
+                                            addingPlayer ||
+                                            updatingJersey ||
+                                            removingPlayerId !== null
+                                          }
+                                          className="rounded-lg border border-error-500 px-3 py-2 text-xs font-medium text-error-600 transition hover:bg-error-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-error-400 dark:hover:bg-error-500/10"
+                                        >
+                                          {removingPlayerId === player.playerId
+                                            ? "Removing..."
+                                            : "Remove"}
+                                        </button>
+                                      )}
+
+                                    </div>
+                                  </TableCell>
                                 </TableRow>
                               );
                             })}
@@ -851,10 +1256,12 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
       >
         <div className="pr-10">
           <h3 className="text-xl font-semibold text-gray-800 dark:text-white/90">
-            Create Team
+            {editingTeam ? "Edit Team" : "Create Team"}
           </h3>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Register a new CricketLocal team.
+            {editingTeam
+              ? "Update the team details."
+              : "Register a new CricketLocal team."}
           </p>
         </div>
 
@@ -942,7 +1349,13 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
               disabled={creating}
               className="inline-flex h-11 items-center justify-center rounded-lg bg-brand-500 px-5 text-sm font-medium text-white transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {creating ? "Creating..." : "Create Team"}
+              {creating
+                ? editingTeam
+                  ? "Saving..."
+                  : "Creating..."
+                : editingTeam
+                  ? "Save Changes"
+                  : "Create Team"}
             </button>
           </div>
         </form>

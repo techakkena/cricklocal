@@ -51,3 +51,7 @@ export async function resetUserPermissions(
     `/api/admin/permissions/users/${userId}/reset`
   );
 }
+
+export async function getCurrentUserPermissions(): Promise<UserPermissionResponse> {
+  return apiGet<UserPermissionResponse>("/api/auth/permissions");
+}

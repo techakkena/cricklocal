@@ -8,4 +8,12 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
     boolean existsByName(String name);
 
     boolean existsByShortName(String shortName);
+
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByShortNameIgnoreCase(String shortName);
+
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
+
+    boolean existsByShortNameIgnoreCaseAndIdNot(String shortName, Long id);
 }
