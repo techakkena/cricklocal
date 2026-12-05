@@ -4345,11 +4345,9 @@ class CricklocalBackendApplicationTests {
                                                 .authentication(authentication)
                                 )
                 )
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message")
-                        .value(
-                                "Player cannot be removed because they are part of a finalized Playing XI"
-                        ));
+                .value(org.hamcrest.Matchers.containsString("SCHEDULED match")));
 
                 /*
                 * The team membership must remain active.
@@ -4686,9 +4684,10 @@ class CricklocalBackendApplicationTests {
 						"jerseyNumber": 27
 						}
 						"""))
-			.andExpect(status().isBadRequest())
+			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.message")
-					.value("Player is already assigned to another team in this series"));
+					.value("Player is already allocated to another team in an active series. "
+                                                + "A player must represent the same team throughout a series."));
 
 		assertFalse(
 				teamPlayerRepository.findByTeamAndPlayer(secondTeam, player)
@@ -4772,7 +4771,7 @@ class CricklocalBackendApplicationTests {
         }
 
 	@Test
-	void addPlayerToTeamShouldAllowInactiveMembershipInSameSeries() throws Exception {
+	void addPlayerToTeamShouldAllowPlayerReleasedByDeactivatedTeamInSameSeries() throws Exception {
 		String testId = String.valueOf(System.currentTimeMillis());
 
 		Team firstTeam = new Team();
@@ -4780,6 +4779,8 @@ class CricklocalBackendApplicationTests {
 		firstTeam.setShortName("IS1" + testId);
 		firstTeam.setCity("Nellore");
 		firstTeam = teamRepository.save(firstTeam);
+                firstTeam.setActive(false);
+                firstTeam = teamRepository.saveAndFlush(firstTeam);
 
 		Team secondTeam = new Team();
 		secondTeam.setName("Inactive Series Team Two " + testId);

@@ -79,6 +79,11 @@ public class MatchLineupService {
                         new ResourceNotFoundException(
                                 "Team not found"));
 
+        if (!Boolean.TRUE.equals(team.getActive())) {
+                throw new IllegalArgumentException(
+                        "An inactive team cannot prepare a match lineup");
+        }
+
         Player player = playerRepository.findById(request.getPlayerId())
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
@@ -99,6 +104,29 @@ public class MatchLineupService {
         if (matchTeamRepository.findByMatchAndTeam(match, team).isEmpty()) {
                 throw new IllegalArgumentException(
                         "Team does not belong to this match");
+        }
+
+        // A player may not be selected for another active team. The series
+        // check also includes prior (inactive) membership rows while that
+        // series remains active, so a mid-series team switch is blocked.
+        if (teamPlayerRepository.existsAssignmentInAnotherTeamOfActiveSeries(
+                player,
+                team)) {
+                throw new IllegalArgumentException(
+                        "Player is already allocated to another team in an active series");
+        }
+
+        boolean assignedToAnotherActiveTeam =
+                teamPlayerRepository.findByPlayerAndActiveTrue(player)
+                        .stream()
+                        .anyMatch(membership ->
+                                !membership.getTeam().getId().equals(team.getId())
+                                        && Boolean.TRUE.equals(membership.getTeam().getActive()));
+
+        if (assignedToAnotherActiveTeam) {
+                throw new IllegalArgumentException(
+                        "Player is already allotted to another active team. "
+                                + "Remove the previous team assignment before selecting this player.");
         }
 
         // 2. Existing team members can be selected directly.
@@ -494,6 +522,30 @@ public class MatchLineupService {
                         .filter(lineup ->
                                 Boolean.TRUE.equals(lineup.getPlaying()))
                         .toList();
+
+        // A player cannot appear in both teams' selected squads for one match.
+        java.util.Set<Long> playersSelectedByOtherTeams =
+                matchLineupRepository.findByMatch(match)
+                        .stream()
+                        .filter(lineup ->
+                                !lineup.getTeam().getId().equals(team.getId()))
+                        .filter(lineup -> Boolean.TRUE.equals(lineup.getPlaying()))
+                        .map(lineup -> lineup.getPlayer().getId())
+                        .collect(java.util.stream.Collectors.toSet());
+
+        List<String> duplicatePlayerNames = playingXI.stream()
+                .filter(lineup -> playersSelectedByOtherTeams.contains(
+                        lineup.getPlayer().getId()))
+                .map(lineup -> lineup.getPlayer().getDisplayName())
+                .distinct()
+                .toList();
+
+        if (!duplicatePlayerNames.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Match cannot proceed because these players are selected in both teams: "
+                                + String.join(", ", duplicatePlayerNames)
+                                + ". Remove each player from one team's squad and finalize again.");
+        }
 
         if (match.getFormat() == MatchFormat.CUSTOM) {
 

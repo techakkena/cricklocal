@@ -41,6 +41,12 @@ type TeamState = {
   shortName: string;
 };
 
+type DuplicateSquadPlayer = {
+  playerId: number;
+  playerName: string;
+  teamNames: string[];
+};
+
 export default function MatchPreparation() {
   const { matchId } = useParams<{ matchId: string }>();
   const numericMatchId = Number(matchId);
@@ -209,6 +215,52 @@ export default function MatchPreparation() {
     [match],
   );
 
+  // Detect players selected in the Playing XI of more than one team.
+  // Use distinct team IDs so duplicate legacy rows for the same team do not
+  // incorrectly trigger the cross-team warning.
+  const duplicateSquadPlayers: DuplicateSquadPlayer[] = useMemo(() => {
+    const selectedPlayers = new Map<
+      number,
+      { playerName: string; teamIds: Set<number> }
+    >();
+
+    lineup
+      .filter((item) => item.playing)
+      .forEach((item) => {
+        const existing = selectedPlayers.get(item.playerId);
+        if (existing) {
+          existing.teamIds.add(item.teamId);
+        } else {
+          selectedPlayers.set(item.playerId, {
+            playerName: item.playerName,
+            teamIds: new Set([item.teamId]),
+          });
+        }
+      });
+
+    return Array.from(selectedPlayers.entries())
+      .filter(([, value]) => value.teamIds.size > 1)
+      .map(([playerId, value]) => ({
+        playerId,
+        playerName: value.playerName,
+        teamNames: Array.from(value.teamIds).map((teamId) => {
+          const team = teams.find((candidate) => candidate.teamId === teamId);
+          return team?.shortName || team?.teamName || `Team ${teamId}`;
+        }),
+      }));
+  }, [lineup, teams]);
+
+  const duplicateSquadPlayerIds = useMemo(
+    () => new Set(duplicateSquadPlayers.map((player) => player.playerId)),
+    [duplicateSquadPlayers],
+  );
+
+  const duplicateSquadMessage = duplicateSquadPlayers.length
+    ? `Match cannot proceed. These players are selected in both team squads: ${duplicateSquadPlayers
+        .map((player) => `${player.playerName} (${player.teamNames.join(" / ")})`)
+        .join(", ")}. Remove each player from one team's squad and finalize again.`
+    : "";
+
   function getTeamLineup(teamId: number) {
     return lineup.filter((item) => item.teamId === teamId);
   }
@@ -234,6 +286,25 @@ export default function MatchPreparation() {
   ) {
     if (finalized[teamId]) {
       return;
+    }
+
+    if (playing) {
+      const selectedForAnotherTeam = lineup.find(
+        (item) =>
+          item.playerId === playerId &&
+          item.teamId !== teamId &&
+          item.playing,
+      );
+
+      if (selectedForAnotherTeam) {
+        const otherTeam = teams.find(
+          (team) => team.teamId === selectedForAnotherTeam.teamId,
+        );
+        setError(
+          `${selectedForAnotherTeam.playerName} is already selected in ${otherTeam?.shortName || otherTeam?.teamName || "the other team's"} squad. Remove the player from that squad before selecting them here.`,
+        );
+        return;
+      }
     }
 
     const currentCount = getTeamLineup(teamId).filter(
@@ -407,6 +478,11 @@ export default function MatchPreparation() {
   }
 
   async function handleFinalize(teamId: number) {
+    if (duplicateSquadPlayers.length > 0) {
+      setError(duplicateSquadMessage);
+      return;
+    }
+
     const teamLineup = getTeamLineup(teamId).filter(
       (item) => item.playing,
     );
@@ -556,6 +632,11 @@ export default function MatchPreparation() {
   }
 
   async function handleRecordToss() {
+    if (duplicateSquadPlayers.length > 0) {
+      setError(duplicateSquadMessage);
+      return;
+    }
+
     if (!tossWinnerId || !tossDecision) {
       setError("Please select the toss-winning team and decision.");
       return;
@@ -662,6 +743,11 @@ export default function MatchPreparation() {
   }
 
   async function handleStartFirstInnings() {
+    if (duplicateSquadPlayers.length > 0) {
+      setError(duplicateSquadMessage);
+      return;
+    }
+
     if (!bothFinalized) {
       setError("Both teams must finalize their Playing XI first.");
       return;
@@ -800,6 +886,31 @@ export default function MatchPreparation() {
           </div>
         </div>
 
+        {duplicateSquadPlayers.length > 0 && (
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="rounded-xl border border-error-300 bg-error-50 p-4 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-300"
+          >
+            <h4 className="font-semibold">
+              Duplicate players detected in both team squads
+            </h4>
+            <p className="mt-1">
+              The match cannot proceed until each duplicate player is removed
+              from one team's squad.
+            </p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {duplicateSquadPlayers.map((player) => (
+                <li key={player.playerId}>
+                  <span className="font-semibold">{player.playerName}</span>
+                  {" — "}
+                  {player.teamNames.join(" and ")}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {error && (
           <div className="rounded-xl border border-error-200 bg-error-50 p-4 text-sm text-error-600 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-400">
             {error}
@@ -933,9 +1044,16 @@ export default function MatchPreparation() {
                             />
 
                             <div>
-                              <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                                {player.displayName}
-                              </p>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+                                  {player.displayName}
+                                </p>
+                                {duplicateSquadPlayerIds.has(player.id) && (
+                                  <Badge size="sm" color="error">
+                                    Duplicate
+                                  </Badge>
+                                )}
+                              </div>
 
                               <p className="text-xs text-gray-500 dark:text-gray-400">
                                 {player.role}
@@ -1052,9 +1170,10 @@ export default function MatchPreparation() {
                   <button
                     type="button"
                     disabled={
-                      isFinalized ||
-                      finalizingTeam === team.teamId ||
-                      (match?.format === "CUSTOM"
+                       isFinalized ||
+                       duplicateSquadPlayers.length > 0 ||
+                       finalizingTeam === team.teamId ||
+                       (match?.format === "CUSTOM"
                         ? playingCount < (match?.maxPlayersPerTeam ?? 11)
                         : playingCount !== (match?.maxPlayersPerTeam ?? 11)) ||
                       !captains[team.teamId] ||
@@ -1281,8 +1400,9 @@ export default function MatchPreparation() {
                 <button
                   type="button"
                   disabled={
-                    !bothFinalized ||
-                    !tossWinnerId ||
+                     !bothFinalized ||
+                     duplicateSquadPlayers.length > 0 ||
+                     !tossWinnerId ||
                     !tossDecision ||
                     recordingToss
                   }
@@ -1297,6 +1417,13 @@ export default function MatchPreparation() {
                 {!bothFinalized && (
                   <div className="mt-4 rounded-lg bg-gray-50 p-3 text-xs text-gray-500 dark:bg-white/[0.03] dark:text-gray-400">
                     Toss is locked until both teams finalize their Playing XI.
+                  </div>
+                )}
+
+                {duplicateSquadPlayers.length > 0 && (
+                  <div className="mt-4 rounded-lg border border-error-200 bg-error-50 p-3 text-xs text-error-700 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-300">
+                    Toss is blocked until the duplicate players are removed
+                    from one team's squad.
                   </div>
                 )}
               </>
@@ -1330,7 +1457,7 @@ export default function MatchPreparation() {
           </div>
         )}
 
-        {toss && bothFinalized && !currentInnings && (
+        {toss && bothFinalized && !currentInnings && duplicateSquadPlayers.length === 0 && (
           <div className="rounded-2xl border border-green-200 bg-green-50 p-5 dark:border-green-900/40 dark:bg-green-950/20">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -1352,7 +1479,7 @@ export default function MatchPreparation() {
               <button
                 type="button"
                 onClick={() => void handleStartFirstInnings()}
-                disabled={startingInnings}
+                 disabled={startingInnings || duplicateSquadPlayers.length > 0}
                 className="inline-flex h-11 items-center justify-center rounded-lg bg-success-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-success-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {startingInnings

@@ -290,10 +290,13 @@ export default function Teams() {
 
         setPlayerActionError(message);
 
-        if (message.includes("Jersey number is already assigned")) {
-          window.alert(
-            `Duplicate jersey number\n\nJersey #${number} is already assigned to an active player.`,
-          );
+        if (
+          message.includes("Jersey number is already assigned") ||
+          message.toLowerCase().includes("scheduled") ||
+          message.toLowerCase().includes("active series") ||
+          message.toLowerCase().includes("already registered")
+        ) {
+          window.alert(message);
         }
       } finally {
       setAddingPlayer(false);
@@ -347,11 +350,16 @@ export default function Teams() {
 
         await refreshRoster();
       } catch (err) {
-        setPlayerActionError(
-          err instanceof Error
-            ? err.message
-            : "Unable to remove player from team.",
-        );
+        const message = err instanceof Error
+          ? err.message
+          : "Unable to remove player from team.";
+
+        setPlayerActionError(message);
+
+        if (message.toLowerCase().includes("scheduled") ||
+            message.toLowerCase().includes("live match")) {
+          window.alert(message);
+        }
       } finally {
         setRemovingPlayerId(null);
       }
@@ -440,16 +448,11 @@ export default function Teams() {
 
   const assignedPlayerIds = new Set(teamPlayers.map((player) => player.playerId));
   const availablePlayers = allPlayers.filter(
-    (player) => !assignedPlayerIds.has(player.id) && player.active,
+    (player) =>
+      player.active &&
+      !assignedPlayerIds.has(player.id) &&
+      (player.teams?.length ?? 0) === 0,
   );
-
-  const selectedPlayer = allPlayers.find(
-  (player) => player.id === Number(selectedPlayerId),
-);
-
-const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
-  (team) => team.teamId !== selectedTeam?.id,
-) ?? [];
 
   function openCreateModal() {
     setCreateError("");
@@ -576,7 +579,7 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
     }
 
     const confirmed = window.confirm(
-      `Are you sure you want to deactivate ${team.name}?\n\nThe team will be marked inactive. Existing match history and player records will be preserved.`
+      `Are you sure you want to deactivate ${team.name}?\n\nThe team will be marked inactive, its active roster memberships will be released, and its captain will be cleared. Existing match history and scorecards will be preserved.`
     );
 
     if (!confirmed) {
@@ -588,6 +591,10 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
       setError("");
 
       await deactivateTeam(team.id);
+
+      window.alert(
+        `${team.name} has been deactivated. Its active roster players are now released and may be assigned to another eligible team. Scheduled-match and active-series restrictions still apply.`
+      );
 
       await loadTeams();
     } catch (err) {
@@ -1092,7 +1099,7 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
                   <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
                     <h4 className="font-semibold text-gray-800 dark:text-white/90">Assign Player</h4>
                     <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                      Add an existing CricketLocal player to this team.
+                      Only active, unassigned players are listed. Players with an active team assignment must first be released from that team after any scheduled fixture is completed.
                     </p>
                     <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-[1fr_160px_auto]">
                       <div>
@@ -1115,19 +1122,9 @@ const otherTeamsForSelectedPlayer = selectedPlayer?.teams.filter(
                       </div>
                     </div>
                     {availablePlayers.length === 0 && (
-                      <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">All active global players are already assigned to this team.</p>
-                    )}
-                    {otherTeamsForSelectedPlayer.length > 0 && (
-                      <div className="mt-3 rounded-lg border border-warning-200 bg-warning-50 px-4 py-3 dark:border-warning-500/20 dark:bg-warning-500/10">
-                        <p className="text-sm font-medium text-warning-700 dark:text-warning-400">⚠ Player already registered with another team</p>
-                        <div className="mt-1 space-y-1">
-                          {otherTeamsForSelectedPlayer.map((team) => (
-                            <p key={team.teamId} className="text-xs text-warning-600 dark:text-warning-300">
-                              {team.teamName} ({team.shortName}){team.jerseyNumber !== null ? ` — Jersey #${team.jerseyNumber}` : ""}
-                            </p>
-                          ))}
-                        </div>
-                      </div>
+                      <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+                        No unassigned active players are currently available. Remove a player from their previous team after its scheduled fixtures are completed, or deactivate that team to release its roster.
+                      </p>
                     )}
                   </div>
 

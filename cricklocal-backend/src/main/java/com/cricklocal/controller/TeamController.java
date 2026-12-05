@@ -5,7 +5,10 @@ import com.cricklocal.dto.CreateTeamRequest;
 import com.cricklocal.dto.TeamImportResponse;
 import com.cricklocal.dto.TeamResponse;
 import com.cricklocal.entity.Team;
+import com.cricklocal.entity.TeamPlayer;
+import com.cricklocal.enums.MatchStatus;
 import com.cricklocal.repository.TeamRepository;
+import com.cricklocal.repository.TeamPlayerRepository;
 import com.cricklocal.service.TeamImportService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -13,8 +16,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.time.Instant;
 
 @RestController
 @RequestMapping("/api/teams")
@@ -22,13 +27,16 @@ public class TeamController {
 
     private final TeamRepository teamRepository;
     private final TeamImportService teamImportService;
+    private final TeamPlayerRepository teamPlayerRepository;
 
     public TeamController(
             TeamRepository teamRepository,
-            TeamImportService teamImportService) {
+            TeamImportService teamImportService,
+            TeamPlayerRepository teamPlayerRepository) {
 
         this.teamRepository = teamRepository;
         this.teamImportService = teamImportService;
+        this.teamPlayerRepository = teamPlayerRepository;
     }
 
     // CREATE TEAM
@@ -87,15 +95,58 @@ public class TeamController {
     // SOFT DELETE / DEACTIVATE TEAM
     @DeleteMapping("/{teamId}")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).DELETE)")
+    @Transactional
     public TeamResponse deactivateTeam(@PathVariable Long teamId) {
 
         Team team = findTeam(teamId);
 
+        Instant releasedAt = Instant.now();
+
+        List<TeamPlayer> activeRoster =
+                teamPlayerRepository.findByTeamAndActiveTrue(team);
+
+        // Do not release players who have scheduled or live fixtures.
+        for (TeamPlayer teamPlayer : activeRoster) {
+
+            var openMatches =
+                    teamPlayerRepository.findOpenMatchesForPlayer(
+                            teamPlayer.getPlayer(),
+                            List.of(
+                                    MatchStatus.SCHEDULED,
+                                    MatchStatus.LIVE
+                            )
+                    );
+
+            if (!openMatches.isEmpty()) {
+
+                var match = openMatches.get(0);
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Cannot deactivate team " + team.getName()
+                                + " because player "
+                                + teamPlayer.getPlayer().getDisplayName()
+                                + " has a " + match.getStatus()
+                                + " match: " + match.getName()
+                                + ". Complete, abandon, or cancel the fixture first."
+                );
+            }
+        }
+
+        // Release roster only after all fixture checks pass.
+        activeRoster.forEach(teamPlayer -> {
+            teamPlayer.setActive(false);
+            teamPlayer.setLeftAt(releasedAt);
+        });
+
+        team.setCaptain(null);
         team.setActive(false);
+
+        teamPlayerRepository.saveAll(activeRoster);
 
         return toTeamResponse(teamRepository.save(team));
     }
-
+    
     // ACTIVATE TEAM
     @PutMapping("/{teamId}/activate")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).EDIT)")

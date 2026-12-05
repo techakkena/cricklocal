@@ -3,9 +3,11 @@ package com.cricklocal.controller;
 import com.cricklocal.dto.AddPlayerToTeamRequest;
 import com.cricklocal.dto.TeamCaptainResponse;
 import com.cricklocal.dto.TeamRosterPlayerResponse;
+import com.cricklocal.entity.Match;
 import com.cricklocal.entity.Player;
 import com.cricklocal.entity.Team;
 import com.cricklocal.entity.TeamPlayer;
+import com.cricklocal.enums.MatchStatus;
 import com.cricklocal.repository.MatchLineupRepository;
 import com.cricklocal.repository.PlayerRepository;
 import com.cricklocal.repository.TeamPlayerRepository;
@@ -15,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 
 import java.time.Instant;
@@ -24,6 +27,9 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/teams")
 public class TeamPlayerController {
+
+    private static final List<MatchStatus> BLOCKING_MATCH_STATUSES =
+            List.of(MatchStatus.SCHEDULED, MatchStatus.LIVE);
 
     private final TeamRepository teamRepository;
     private final PlayerRepository playerRepository;
@@ -54,6 +60,11 @@ public class TeamPlayerController {
                 .orElseThrow(() ->
                         new IllegalArgumentException("Team not found"));
 
+        if (!Boolean.TRUE.equals(team.getActive())) {
+            throw new IllegalArgumentException(
+                    "Players cannot be assigned to an inactive team");
+        }
+
         Player player = playerRepository.findById(playerId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Player not found"));
@@ -63,6 +74,8 @@ public class TeamPlayerController {
                      "Inactive players cannot be added to a team");
         }
 
+        ensurePlayerCanBeAssignedToTeam(player, team);
+
         Optional<TeamPlayer> existingMembership =
                 teamPlayerRepository.findByTeamAndPlayer(team, player);
 
@@ -71,18 +84,6 @@ public class TeamPlayerController {
             TeamPlayer teamPlayer = existingMembership.get();
 
             if (!Boolean.TRUE.equals(teamPlayer.getActive())) {
-
-                boolean activeOnAnotherTeamOfSameSeries =
-                        teamPlayerRepository
-                                .existsActiveMembershipInAnotherTeamOfSameSeries(
-                                        player,
-                                        team);
-
-                if (activeOnAnotherTeamOfSameSeries) {
-                    throw new IllegalArgumentException(
-                            "Player is already assigned to another team in this series");
-                }
-
                 if (teamPlayerRepository
                         .existsByTeamAndJerseyNumberAndActiveTrue(
                                 team,
@@ -107,18 +108,6 @@ public class TeamPlayerController {
             throw new IllegalArgumentException(
                     "Player is already a member of this team");
         }
-
-        boolean activeOnAnotherTeamOfSameSeries =
-                teamPlayerRepository
-                        .existsActiveMembershipInAnotherTeamOfSameSeries(
-                                player,
-                                team);
-
-        if (activeOnAnotherTeamOfSameSeries) {
-            throw new IllegalArgumentException(
-                    "Player is already assigned to another team in this series");
-        }
-
         if (teamPlayerRepository
                 .existsByTeamAndJerseyNumberAndActiveTrue(
                         team,
@@ -266,13 +255,15 @@ public class TeamPlayerController {
                     "Player is already inactive in this team");
         }
 
-        if (matchLineupRepository
-                .existsByTeamAndPlayerInFinalizedPlayingXI(
-                        team,
-                        player)) {
+        List<Match> openMatches =
+                teamPlayerRepository.findOpenMatchesForPlayer(
+                        player,
+                        BLOCKING_MATCH_STATUSES);
 
-            throw new IllegalArgumentException(
-                    "Player cannot be removed because they are part of a finalized Playing XI");
+        if (!openMatches.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    buildScheduledMatchMessage(player, openMatches.get(0)));
         }
 
         if (team.getCaptain() != null
@@ -333,6 +324,52 @@ public class TeamPlayerController {
         response.setActive(teamPlayer.getActive());
 
         return response;
+    }
+
+    private void ensurePlayerCanBeAssignedToTeam(
+                Player player,
+                Team targetTeam) {
+
+        // Rule 1: A player cannot switch teams within an active series.
+        if (teamPlayerRepository.existsAssignmentInAnotherTeamOfActiveSeries(
+                player,
+                targetTeam)) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Player is already allocated to another team in an active series. "
+                                + "A player must represent the same team throughout a series."
+                );
+        }
+
+        // Rule 2: A scheduled or live fixture prevents transfer.
+        // Check even if the previous team membership is inactive.
+        List<Match> openMatches =
+                teamPlayerRepository.findOpenMatchesForPlayer(
+                        player,
+                        BLOCKING_MATCH_STATUSES
+                );
+
+        if (!openMatches.isEmpty()) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        buildScheduledMatchMessage(player, openMatches.get(0))
+                );
+        }
+
+        // No blanket restriction on memberships in different series.
+        // A player may belong to different teams in different series.
+    }
+
+    private String buildScheduledMatchMessage(Player player, Match match) {
+        String scheduledAt = match.getScheduledAt() == null
+                ? "a time not specified"
+                : match.getScheduledAt().toString();
+
+        return "Cannot transfer " + player.getDisplayName()
+                + " because the player has a " + match.getStatus()
+                + " match '" + match.getName() + "' scheduled at " + scheduledAt
+                + ". Complete, abandon, or cancel the fixture before removing or reassigning this player.";
     }
 
     private TeamRosterPlayerResponse toTeamRosterPlayerResponse(
