@@ -4,7 +4,7 @@ export type MatchStatus =
   | "COMPLETED"
   | "ABANDONED";
 
-export type MatchTeamSide = "HOME" | "AWAY";
+export type MatchTeamSide = "TEAM_A" | "TEAM_B";
 
 export type InningsStatus =
   | "LIVE"

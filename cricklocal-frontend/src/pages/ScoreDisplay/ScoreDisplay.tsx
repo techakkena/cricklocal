@@ -597,8 +597,10 @@ export default function ScoreDisplay() {
     : "text-gray-500";
 
   if (match?.status === "SCHEDULED") {
-    const scheduledTeams = [...match.teams].sort((a, b) =>
-      a.side === "HOME" ? -1 : b.side === "HOME" ? 1 : 0,
+    const scheduledTeams = [...match.teams].sort(
+      (a, b) =>
+        (a.side === "TEAM_A" ? 0 : 1) -
+        (b.side === "TEAM_A" ? 0 : 1),
     );
 
     return (
@@ -607,7 +609,7 @@ export default function ScoreDisplay() {
           <header className="mb-6 flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">
-                CricketLocal
+                CrickLocal
               </p>
               <h1 className="mt-1 text-xl font-black tracking-tight text-white sm:text-2xl">
                 Match Centre
@@ -656,7 +658,7 @@ export default function ScoreDisplay() {
                     >
                       <div className="text-center">
                         <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">
-                          {team.side === "HOME" ? "Team A" : "Team B"}
+                          {team.side === "TEAM_A" ? "Team A" : "Team B"}
                         </p>
 
                         <h3 className="mt-2 text-2xl font-black text-white">

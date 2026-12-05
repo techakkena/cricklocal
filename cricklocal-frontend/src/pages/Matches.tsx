@@ -62,7 +62,7 @@ function getStatusBadgeColor(
 
 function getTeamName(
   match: MatchResponse,
-  side: "HOME" | "AWAY",
+  side: "TEAM_A" | "TEAM_B",
 ) {
   return (
     match.teams.find((team) => team.side === side)?.shortName ??
@@ -486,7 +486,7 @@ async function handleAbandonMatch(
                       <TableCell className="px-4 py-3 text-start text-gray-700 text-theme-sm dark:text-gray-300">
                         <div className="whitespace-nowrap">
                           <span className="font-medium">
-                            {getTeamName(match, "HOME")}
+                            {getTeamName(match, "TEAM_A")}
                           </span>
 
                           <span className="mx-2 text-gray-400">
@@ -494,7 +494,7 @@ async function handleAbandonMatch(
                           </span>
 
                           <span className="font-medium">
-                            {getTeamName(match, "AWAY")}
+                            {getTeamName(match, "TEAM_B")}
                           </span>
                         </div>
                       </TableCell>
