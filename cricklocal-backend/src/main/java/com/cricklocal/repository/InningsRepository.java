@@ -53,4 +53,6 @@ public interface InningsRepository
             Match match,
             Team battingTeam
     );
+
+    boolean existsByIdAndMatch_Id(Long inningsId, Long matchId);
 }

@@ -374,7 +374,7 @@ export default function ScoreDisplay() {
 
         const allInningsDeliveries = await Promise.all(
           response.innings.map((innings) =>
-            getInningsDeliveries(innings.inningsId),
+            getInningsDeliveries(innings.inningsId, token),
           ),
         );
 
@@ -397,12 +397,8 @@ export default function ScoreDisplay() {
             inningsDeliveries,
             currentState,
           ] = await Promise.all([
-            getInningsDeliveries(
-              liveInnings.inningsId,
-            ),
-            getInningsState(
-              liveInnings.inningsId,
-            ),
+            getInningsDeliveries(liveInnings.inningsId, token),
+            getInningsState(liveInnings.inningsId, token),
           ]);
 
           setDeliveries(inningsDeliveries);

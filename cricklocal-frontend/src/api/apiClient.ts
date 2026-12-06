@@ -1,9 +1,13 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
-export async function apiGet<T>(path: string): Promise<T> {
+export async function apiGet<T>(
+  path: string,
+  headers: Record<string, string> = {},
+): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     credentials: "include",
+    headers,
   });
 
   if (!response.ok) {
@@ -23,7 +27,7 @@ export async function apiGet<T>(path: string): Promise<T> {
   }
 
   if (response.status === 204) {
-  return null as T;
+    return null as T;
   }
 
   const responseText = await response.text();

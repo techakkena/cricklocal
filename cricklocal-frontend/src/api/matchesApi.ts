@@ -56,6 +56,14 @@ export interface ValidateScoreDisplayAccessResponse {
   expiresAt: string;
 }
 
+function displayTokenHeaders(
+  displayToken?: string,
+): Record<string, string> {
+  return displayToken
+    ? { "X-Public-Display-Token": displayToken }
+    : {};
+}
+
 export function validateScoreOperatorAccess(
   request: ValidateScoreOperatorAccessRequest,
 ): Promise<ValidateScoreOperatorAccessResponse> {
@@ -69,8 +77,14 @@ export function getMatches(): Promise<MatchResponse[]> {
   return apiGet<MatchResponse[]>("/api/matches");
 }
 
-export function getMatchById(matchId: number): Promise<MatchResponse> {
-  return apiGet<MatchResponse>(`/api/matches/${matchId}`);
+export function getMatchById(
+  matchId: number,
+  displayToken?: string,
+): Promise<MatchResponse> {
+  return apiGet<MatchResponse>(
+    `/api/matches/${matchId}`,
+    displayTokenHeaders(displayToken),
+  );
 }
 
 export function createMatch(
@@ -153,9 +167,11 @@ export function setInningsState(
 
 export function getInningsState(
   inningsId: number,
+  displayToken?: string,
 ): Promise<InningsStateResponse> {
   return apiGet<InningsStateResponse>(
     `/api/innings/${inningsId}/state`,
+    displayTokenHeaders(displayToken),
   );
 }
 
@@ -171,9 +187,11 @@ export function recordDelivery(
 
 export function getInningsDeliveries(
   inningsId: number,
+  displayToken?: string,
 ): Promise<DeliveryResponse[]> {
   return apiGet<DeliveryResponse[]>(
     `/api/innings/${inningsId}/deliveries`,
+    displayTokenHeaders(displayToken),
   );
 }
 
@@ -193,17 +211,21 @@ export function getMatchInnings(matchId: number): Promise<InningsResponse[]> {
 
 export function getMatchScorecard(
   matchId: number,
+  displayToken?: string,
 ): Promise<ScorecardResponse> {
   return apiGet<ScorecardResponse>(
     `/api/matches/${matchId}/scorecard`,
+    displayTokenHeaders(displayToken),
   );
 }
 
 export function getMatchLineup(
   matchId: number,
+  displayToken?: string,
 ): Promise<MatchLineupResponse[]> {
   return apiGet<MatchLineupResponse[]>(
     `/api/matches/${matchId}/lineup`,
+    displayTokenHeaders(displayToken),
   );
 }
 

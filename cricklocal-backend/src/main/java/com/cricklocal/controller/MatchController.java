@@ -60,9 +60,16 @@ public class MatchController {
     }
 
     @GetMapping("/{matchId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize(
+        "@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).VIEW)"
+        + " or @publicScoreDisplayAuthorizationService.canAccessMatch(#p0, #p1)"
+    )
     public MatchResponse getMatchById(
-            @PathVariable Long matchId) {
+            @PathVariable Long matchId,
+            @RequestHeader(
+                    name = "X-Public-Display-Token",
+                    required = false
+            ) String displayToken) {
 
         return matchService.getMatchById(matchId);
     }
