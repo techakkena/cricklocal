@@ -1,5 +1,13 @@
+import { Link } from "react-router";
 import { useEffect, useState } from "react";
-import { BoltIcon, CalenderIcon, FileIcon, GroupIcon } from "../../icons";
+
+import {
+  BoltIcon,
+  CalenderIcon,
+  FileIcon,
+  GroupIcon,
+} from "../../icons";
+
 import { getMatches } from "../../api/matchesApi";
 import { apiGet } from "../../api/apiClient";
 import type { MatchResponse } from "../../api/types";
@@ -8,6 +16,7 @@ type Metric = {
   label: string;
   value: number | null;
   icon: typeof BoltIcon;
+  path: string;
 };
 
 export default function DashboardMetrics() {
@@ -16,21 +25,25 @@ export default function DashboardMetrics() {
       label: "Live Matches",
       value: null,
       icon: BoltIcon,
+      path: "/matches?status=LIVE",
     },
     {
       label: "Upcoming Matches",
       value: null,
       icon: CalenderIcon,
+      path: "/matches?status=SCHEDULED",
     },
     {
       label: "Completed Matches",
       value: null,
       icon: FileIcon,
+      path: "/matches?status=COMPLETED",
     },
     {
       label: "Teams",
       value: null,
       icon: GroupIcon,
+      path: "/teams",
     },
   ]);
 
@@ -69,21 +82,25 @@ export default function DashboardMetrics() {
             label: "Live Matches",
             value: liveCount,
             icon: BoltIcon,
+            path: "/matches?status=LIVE",
           },
           {
             label: "Upcoming Matches",
             value: upcomingCount,
             icon: CalenderIcon,
+            path: "/matches?status=SCHEDULED",
           },
           {
             label: "Completed Matches",
             value: completedCount,
             icon: FileIcon,
+            path: "/matches?status=COMPLETED",
           },
           {
             label: "Teams",
             value: teams.length,
             icon: GroupIcon,
+            path: "/teams",
           },
         ]);
       } catch (err) {
@@ -97,7 +114,7 @@ export default function DashboardMetrics() {
       }
     }
 
-    loadMetrics();
+    void loadMetrics();
 
     return () => {
       cancelled = true;
@@ -110,9 +127,10 @@ export default function DashboardMetrics() {
         const Icon = metric.icon;
 
         return (
-          <div
+          <Link
             key={metric.label}
-            className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]"
+            to={metric.path}
+            className="block rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-brand-400 hover:shadow-md dark:border-gray-800 dark:bg-white/[0.03]"
           >
             <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/15 dark:text-brand-400">
               <Icon className="size-5" />
@@ -131,7 +149,7 @@ export default function DashboardMetrics() {
                 Unable to load
               </p>
             )}
-          </div>
+          </Link>
         );
       })}
     </div>

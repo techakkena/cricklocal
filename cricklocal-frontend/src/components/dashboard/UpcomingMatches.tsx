@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useEffect, useState } from "react";
 import { CalenderIcon } from "../../icons";
 import { getMatches } from "../../api/matchesApi";
@@ -110,12 +111,12 @@ export default function UpcomingMatches() {
           </div>
         </div>
 
-        <button
-          type="button"
+        <Link
+          to="/matches?status=SCHEDULED"
           className="text-sm font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400"
         >
           View All
-        </button>
+        </Link>
       </div>
 
       {loading && (
@@ -169,12 +170,12 @@ export default function UpcomingMatches() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                className="w-full rounded-lg border border-brand-500 px-4 py-2 text-sm font-medium text-brand-500 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10 sm:w-auto"
+              <Link
+                to={`/matches/${match.id}`}
+                className="inline-flex w-full items-center justify-center rounded-lg border border-brand-500 px-4 py-2 text-sm font-medium text-brand-500 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10 sm:w-auto"
               >
                 View Match
-              </button>
+              </Link>
             </div>
           ))}
         </div>

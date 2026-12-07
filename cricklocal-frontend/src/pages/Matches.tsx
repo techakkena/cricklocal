@@ -1,5 +1,6 @@
 import { usePermissions } from "../context/PermissionContext";
 import { FormEvent, useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
 import Badge from "../components/ui/badge/Badge";
@@ -23,7 +24,6 @@ import type {
   SeriesResponse,
   TeamResponse,
 } from "../api/types";
-import { Link } from "react-router";
 
 function formatDateTime(dateValue: string | null) {
   if (!dateValue) {
@@ -73,11 +73,26 @@ function getTeamName(
 
 export default function Matches() {
   const { hasPermission } = usePermissions();
+  const location = useLocation();
+
+  const requestedStatus = new URLSearchParams(
+    location.search,
+  ).get("status");
+
   const canEditMatches = hasPermission("MATCHES", "EDIT");
   const [matches, setMatches] = useState<MatchResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const activeStatusFilter = (
+    ["SCHEDULED", "LIVE", "COMPLETED", "ABANDONED"] as const
+  ).find((status) => status === requestedStatus) ?? null;
 
+  const visibleMatches = activeStatusFilter
+    ? matches.filter(
+        (match) => match.status === activeStatusFilter,
+      )
+    : matches;
+  
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -357,8 +372,8 @@ async function handleAbandonMatch(
               <div className="text-sm text-gray-500 dark:text-gray-400 sm:mr-2">
                 {loading
                   ? "Loading..."
-                  : `${matches.length} match${
-                      matches.length === 1 ? "" : "es"
+                  : `${visibleMatches.length} match${
+                      visibleMatches.length === 1 ? "" : "es"
                     }`}
               </div>
 
@@ -386,12 +401,28 @@ async function handleAbandonMatch(
             </div>
           )}
 
-          {!loading && !error && matches.length === 0 && (
+          {!loading && !error && visibleMatches.length === 0 && (
             <div className="p-8 text-center">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 No matches found.
               </p>
+          {!loading &&
+              !error &&
+              matches.length > 0 &&
+              visibleMatches.length === 0 && (
+                <div className="p-8 text-center">
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    No {activeStatusFilter?.toLowerCase()} matches found.
+                  </p>
 
+                  <Link
+                    to="/matches"
+                    className="mt-4 inline-flex rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+                  >
+                    View All Matches
+                  </Link>
+                </div>
+            )}
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 Create your first CricketLocal match to get started.
               </p>
@@ -468,7 +499,7 @@ async function handleAbandonMatch(
                   </TableRow>
                 </TableHeader>
                 <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
-                  {matches.map((match) => (
+                  {visibleMatches.map((match) => (
                     <TableRow key={match.id}>
                       <TableCell className="px-5 py-4 text-start sm:px-6">
                         <div>

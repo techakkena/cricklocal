@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useEffect, useState } from "react";
 import { apiGet } from "../../api/apiClient";
 
@@ -15,6 +16,7 @@ interface LeaderboardResponse {
 }
 
 type Performer = {
+  playerId: number;
   name: string;
   value: string;
   rank: number;
@@ -31,41 +33,50 @@ function PerformerList({
 }) {
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-      <div className="mb-5">
-        <h3 className="font-semibold text-gray-800 dark:text-white/90">
-          {title}
-        </h3>
+      <div className="mb-5 flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
+            {title}
+          </h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Current tournament leaders
+          </p>
+        </div>
 
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          Current tournament leaders
-        </p>
+        <Link
+          to="/players"
+          className="text-sm font-medium text-brand-500 hover:text-brand-600"
+        >
+          View Players
+        </Link>
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-gray-100 bg-gray-50 p-6 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/[0.02] dark:text-gray-400">
+        <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">
           {emptyMessage}
-        </div>
+        </p>
       ) : (
         <div className="space-y-3">
           {items.map((item) => (
-            <div
-              key={`${item.rank}-${item.name}`}
-              className="flex items-center justify-between rounded-xl border border-gray-100 p-3 dark:border-gray-800"
+            <Link
+              key={`${item.rank}-${item.playerId}`}
+              to={`/players?playerId=${item.playerId}`}
+              className="flex items-center justify-between rounded-lg p-3 transition hover:bg-gray-50 dark:hover:bg-white/[0.05]"
             >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-300">
                   {item.rank}
                 </span>
 
-                <span className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+                <span className="text-sm font-medium text-gray-800 dark:text-white/90">
                   {item.name}
                 </span>
               </div>
 
-              <span className="ml-3 shrink-0 text-sm font-semibold text-brand-600 dark:text-brand-400">
+              <span className="text-sm font-semibold text-gray-600 dark:text-gray-300">
                 {item.value}
               </span>
-            </div>
+            </Link>
           ))}
         </div>
       )}
@@ -98,18 +109,20 @@ export default function TopPerformers() {
 
         setTopBatters(
           runs.entries.map((entry) => ({
+            playerId: entry.playerId,
             name: entry.playerName,
             value: `${entry.primaryValue} runs`,
             rank: entry.rank,
-          })),
+          }))
         );
 
         setTopBowlers(
           wickets.entries.map((entry) => ({
+            playerId: entry.playerId,
             name: entry.playerName,
             value: `${entry.primaryValue} wickets`,
             rank: entry.rank,
-          })),
+          }))
         );
       } catch (err) {
         if (!cancelled) {
@@ -135,18 +148,21 @@ export default function TopPerformers() {
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
-          Loading top performers...
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Loading top batters...
+          </p>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
-          Loading top performers...
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Loading top bowlers...
+          </p>
         </div>
       </div>
     );
   }
-
   if (error) {
     return (
       <div className="rounded-2xl border border-error-200 bg-error-50 p-4 text-sm text-error-600 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-400">
@@ -154,7 +170,6 @@ export default function TopPerformers() {
       </div>
     );
   }
-
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <PerformerList

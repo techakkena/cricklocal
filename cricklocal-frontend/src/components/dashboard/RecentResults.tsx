@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useEffect, useState } from "react";
 import {
   getMatchScorecard,
@@ -116,12 +117,12 @@ export default function RecentResults() {
           </p>
         </div>
 
-        <button
-          type="button"
+        <Link
+          to="/matches?status=COMPLETED"
           className="text-sm font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400"
         >
           View All
-        </button>
+        </Link>
       </div>
 
       {loading && (
@@ -180,6 +181,14 @@ export default function RecentResults() {
               <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
                 {match.name}
               </p>
+              <div className="mt-3 flex justify-end">
+                <Link
+                  to={`/scorecards/${match.id}`}
+                  className="inline-flex items-center justify-center rounded-lg border border-brand-500 px-4 py-2 text-sm font-medium text-brand-500 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
+                >
+                  View Scorecard
+                </Link>
+              </div>
             </div>
           ))}
         </div>

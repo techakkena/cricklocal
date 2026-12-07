@@ -1,3 +1,4 @@
+import { Link, useLocation } from "react-router";
 import { usePermissions } from "../context/PermissionContext";
 import { useEffect, useRef, useState } from "react";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
@@ -85,12 +86,31 @@ function getInitials(player: PlayerResponse): string {
 }
 
 export default function Players() {
+  const location = useLocation();
   const { hasPermission } = usePermissions();
+
   const canViewPlayers = hasPermission("PLAYERS", "VIEW");
   const canCreatePlayer = hasPermission("PLAYERS", "CREATE");
   const canEditPlayer = hasPermission("PLAYERS", "EDIT");
   const canDeletePlayer = hasPermission("PLAYERS", "DELETE");
+
   const [players, setPlayers] = useState<PlayerResponse[]>([]);
+
+  const playerIdParam = new URLSearchParams(location.search).get("playerId");
+
+  const selectedPlayerId = playerIdParam
+    ? Number(playerIdParam)
+    : null;
+
+  const isPlayerFilterActive =
+    selectedPlayerId !== null &&
+    Number.isInteger(selectedPlayerId) &&
+    selectedPlayerId > 0;
+
+  const visiblePlayers: PlayerResponse[] = isPlayerFilterActive
+    ? players.filter((player) => player.id === selectedPlayerId)
+    : players;
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -412,7 +432,7 @@ export default function Players() {
       setImportError(
         err instanceof Error ? err.message : "Unable to import players.",
       );
-    } finally {
+        } finally {
       setImporting(false);
     }
   }
@@ -513,8 +533,8 @@ export default function Players() {
                 </h2>
 
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {players.length} player
-                  {players.length === 1 ? "" : "s"}
+                  {visiblePlayers.length} player
+                  {visiblePlayers.length === 1 ? "" : "s"}
                 </p>
               </div>
             </div>
@@ -524,21 +544,34 @@ export default function Players() {
             <div className="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
               Loading players...
             </div>
-          ) : players.length === 0 ? (
+            ) : visiblePlayers.length === 0 ? (
             <div className="px-5 py-12 text-center">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                No players found.
+                {isPlayerFilterActive
+                  ? "Selected player not found."
+                  : "No players found."}
               </p>
 
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                Add your first player to get started.
-              </p>
+              {isPlayerFilterActive ? (
+                <Link
+                  to="/players"
+                  className="mt-4 inline-flex rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+                >
+                  View All Players
+                </Link>
+              ) : (
+                <>
+                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    Add your first player to get started.
+                  </p>
 
-              <div className="mt-4">
-                <Button size="sm" onClick={openCreateModal}>
-                  + {editingPlayerId !== null ? "Edit Player" : "Add Player"}
-                </Button>
-              </div>
+                  <div className="mt-4">
+                    <Button size="sm" onClick={openCreateModal}>
+                      + Add Player
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -579,7 +612,7 @@ export default function Players() {
                 </thead>
 
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                  {players.map((player) => (
+                  {visiblePlayers.map((player) => (
                     <tr
                       key={player.id}
                       className="transition hover:bg-gray-50 dark:hover:bg-white/[0.02]"

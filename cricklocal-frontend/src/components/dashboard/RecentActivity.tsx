@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useEffect, useState } from "react";
 import { apiGet } from "../../api/apiClient";
 import type { MatchResponse } from "../../api/types";
@@ -21,6 +22,7 @@ type Activity = {
   title: string;
   description: string;
   createdAt: string;
+  path: string;
 };
 
 function formatRelativeTime(createdAt: string) {
@@ -67,6 +69,7 @@ function buildMatchActivity(match: MatchResponse): Activity {
       title: "Match completed",
       description: match.name,
       createdAt: match.createdAt,
+      path: `/matches/${match.id}`,
     };
   }
 
@@ -76,6 +79,7 @@ function buildMatchActivity(match: MatchResponse): Activity {
       title: "Match started",
       description: match.name,
       createdAt: match.createdAt,
+      path: `/matches/${match.id}`,
     };
   }
 
@@ -85,6 +89,7 @@ function buildMatchActivity(match: MatchResponse): Activity {
       title: "Match scheduled",
       description: match.name,
       createdAt: match.createdAt,
+      path: `/matches/${match.id}`,
     };
   }
 
@@ -93,6 +98,7 @@ function buildMatchActivity(match: MatchResponse): Activity {
     title: "Match updated",
     description: match.name,
     createdAt: match.createdAt,
+    path: `/matches/${match.id}`,
   };
 }
 
@@ -122,6 +128,7 @@ export default function RecentActivity() {
           title: "New player added",
           description: player.displayName,
           createdAt: player.createdAt,
+          path: "/players",
         }));
 
         const seriesActivities: Activity[] = series.map((item) => ({
@@ -129,6 +136,7 @@ export default function RecentActivity() {
           title: "Series created",
           description: item.name,
           createdAt: item.createdAt,
+          path: "/series",
         }));
 
         const recentActivities = [
@@ -212,18 +220,24 @@ export default function RecentActivity() {
 
               <div className="min-w-0 flex-1">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                  <h4 className="text-sm font-medium text-gray-800 dark:text-white/90">
+                  <Link
+                    to={activity.path}
+                    className="text-sm font-medium text-gray-800 transition hover:text-brand-500 dark:text-white/90 dark:hover:text-brand-400"
+                  >
                     {activity.title}
-                  </h4>
+                  </Link>
 
                   <span className="text-xs text-gray-400 dark:text-gray-500">
                     {formatRelativeTime(activity.createdAt)}
                   </span>
                 </div>
 
-                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                <Link
+                  to={activity.path}
+                  className="mt-1 block text-sm text-gray-500 transition hover:text-brand-500 dark:text-gray-400 dark:hover:text-brand-400"
+                >
                   {activity.description}
-                </p>
+                </Link>
               </div>
             </div>
           ))}

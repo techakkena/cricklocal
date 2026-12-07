@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useEffect, useState } from "react";
 import { BoltIcon } from "../../icons";
 import { getMatchInnings, getMatches } from "../../api/matchesApi";
@@ -82,14 +83,13 @@ export default function LiveMatches() {
           </div>
         </div>
 
-        <button
-          type="button"
+        <Link
+          to="/matches?status=LIVE"
           className="text-sm font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400"
         >
           View All
-        </button>
+        </Link>
       </div>
-
       {loading && (
         <div className="rounded-xl border border-gray-100 bg-gray-50 p-6 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/[0.02] dark:text-gray-400">
           Loading live matches...
@@ -188,12 +188,12 @@ export default function LiveMatches() {
                   {match.name}
                 </span>
 
-                <button
-                  type="button"
-                  className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+                <Link
+                  to={`/scorecards/${match.id}`}
+                  className="inline-flex items-center justify-center rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
                 >
                   Open Live Score
-                </button>
+                </Link>
               </div>
             </div>
           );
