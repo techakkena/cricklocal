@@ -2,7 +2,8 @@ export type MatchStatus =
   | "SCHEDULED"
   | "LIVE"
   | "COMPLETED"
-  | "ABANDONED";
+  | "ABANDONED"
+  | "CANCELLED";
 
 export type MatchTeamSide = "TEAM_A" | "TEAM_B";
 
@@ -241,6 +242,37 @@ export interface SeriesResponse {
   endDate: string | null;
   createdAt: string;
   teams: SeriesTeamResponse[];
+}
+
+export interface SeriesMatchResponse {
+  id: number;
+  matchNumber: number | null;
+  name: string;
+  scheduledAt: string | null;
+  venue: string | null;
+  status: MatchStatus;
+  teams: MatchTeamResponse[];
+  resultType: string | null;
+  winningTeamId: number | null;
+  winningTeamName: string | null;
+  resultText: string | null;
+}
+
+export interface SeriesStandingResponse {
+  teamId: number;
+  teamName: string;
+  shortName: string;
+  played: number;
+  won: number;
+  lost: number;
+  noResults: number;
+  points: number;
+}
+
+export interface SeriesDetailsResponse {
+  series: SeriesResponse;
+  matches: SeriesMatchResponse[];
+  standings: SeriesStandingResponse[];
 }
 
 export interface MatchLineupResponse {

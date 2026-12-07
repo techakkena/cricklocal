@@ -1,5 +1,8 @@
-import { apiDelete, apiGet, apiPost } from "./apiClient";
-import type { SeriesResponse } from "./types";
+import { apiDelete, apiGet, apiPost, apiPut } from "./apiClient";
+import type {
+  SeriesDetailsResponse,
+  SeriesResponse,
+} from "./types";
 
 export interface CreateSeriesRequest {
   name: string;
@@ -7,6 +10,8 @@ export interface CreateSeriesRequest {
   startDate: string;
   endDate?: string;
 }
+
+export interface UpdateSeriesRequest extends CreateSeriesRequest {}
 
 export interface AddTeamToSeriesRequest {
   teamId: number;
@@ -33,10 +38,30 @@ export function getSeriesById(seriesId: number): Promise<SeriesResponse> {
   return apiGet<SeriesResponse>(`/api/series/${seriesId}`);
 }
 
+export function getSeriesDetails(
+  seriesId: number,
+): Promise<SeriesDetailsResponse> {
+  return apiGet<SeriesDetailsResponse>(`/api/series/${seriesId}/details`);
+}
+
 export function createSeries(
   request: CreateSeriesRequest,
 ): Promise<SeriesResponse> {
   return apiPost<SeriesResponse>("/api/series", request);
+}
+
+export function updateSeries(
+  seriesId: number,
+  request: UpdateSeriesRequest,
+): Promise<SeriesResponse> {
+  return apiPut<SeriesResponse>(`/api/series/${seriesId}`, request);
+}
+
+export function deactivateSeries(seriesId: number): Promise<SeriesResponse> {
+  return apiPost<SeriesResponse>(
+    `/api/series/${seriesId}/deactivate`,
+    {},
+  );
 }
 
 export function addTeamToSeries(
@@ -49,6 +74,8 @@ export function addTeamToSeries(
   );
 }
 
+// Legacy series-player endpoints remain available for older clients.
+// New player roster changes should be performed through Teams.
 export function addPlayerToSeries(
   seriesId: number,
   request: AddPlayerToSeriesRequest,
