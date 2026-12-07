@@ -22,6 +22,7 @@ import Teams from "./pages/Teams";
 import Players from "./pages/Players";
 import PlayerRegistrations from "./pages/PlayerRegistrations";
 import Series from "./pages/Series";
+import SeriesDetails from "./pages/SeriesDetails";
 import Matches from "./pages/Matches";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import MatchPreparation from "./pages/MatchPreparation";
@@ -106,6 +107,7 @@ function AppContent() {
         />
 
         <Route path="/series" element={<Series />} />
+        <Route path="/series/:seriesId" element={<SeriesDetails />} />
         <Route path="/matches" element={<Matches />} />
 
         <Route
