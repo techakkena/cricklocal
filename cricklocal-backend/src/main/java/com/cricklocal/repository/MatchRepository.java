@@ -17,6 +17,8 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
             Integer matchNumber
     );
 
+    List<Match> findBySeriesOrderByMatchNumberAsc(Series series);
+
     @Query("""
         select m
         from Match m
