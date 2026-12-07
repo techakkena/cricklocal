@@ -165,6 +165,13 @@ export default function UpcomingMatches() {
                   </span>
                 </div>
 
+                {match.seriesName && (
+                  <p className="mt-1 text-xs font-medium text-brand-600 dark:text-brand-400">
+                    {match.seriesName}
+                    {match.matchNumber ? ` · Match ${match.matchNumber}` : ""}
+                  </p>
+                )}
+
                 <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
                   {match.name}
                 </p>
