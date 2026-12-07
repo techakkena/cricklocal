@@ -29,6 +29,7 @@ public class MatchResultService {
     private final MatchTeamRepository matchTeamRepository;
     private final InningsRepository inningsRepository;
     private final MatchLineupRepository matchLineupRepository;
+    private final SeriesStatusService seriesStatusService;
     
 
     public MatchResultService(
@@ -37,7 +38,8 @@ public class MatchResultService {
             TeamRepository teamRepository,
             MatchTeamRepository matchTeamRepository,
             InningsRepository inningsRepository,
-            MatchLineupRepository matchLineupRepository) {
+            MatchLineupRepository matchLineupRepository,
+            SeriesStatusService seriesStatusService) {
 
         this.matchRepository = matchRepository;
         this.matchResultRepository = matchResultRepository;
@@ -45,8 +47,10 @@ public class MatchResultService {
         this.matchTeamRepository = matchTeamRepository;
         this.inningsRepository = inningsRepository;
         this.matchLineupRepository = matchLineupRepository;
+        this.seriesStatusService = seriesStatusService;
     }
 
+    @Transactional
     public MatchResultResponse recordResult(
             Long matchId,
             RecordMatchResultRequest request) {
@@ -117,7 +121,8 @@ public class MatchResultService {
                         match.setStatus(MatchStatus.COMPLETED);
                 }
 
-                matchRepository.save(match);
+                Match savedMatch = matchRepository.save(match);
+                seriesStatusService.refreshForMatch(savedMatch);
 
         return toResponse(savedResult);
     }
@@ -226,7 +231,8 @@ public class MatchResultService {
         MatchResult savedResult = matchResultRepository.save(result);
 
         match.setStatus(MatchStatus.COMPLETED);
-        matchRepository.save(match);
+        Match savedMatch = matchRepository.save(match);
+        seriesStatusService.refreshForMatch(savedMatch);
 
         return toResponse(savedResult);
     }
