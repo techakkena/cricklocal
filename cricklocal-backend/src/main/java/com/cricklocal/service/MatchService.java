@@ -4,6 +4,7 @@ import com.cricklocal.dto.CreateMatchRequest;
 import com.cricklocal.dto.MatchResponse;
 import com.cricklocal.dto.MatchTeamResponse;
 import com.cricklocal.enums.MatchStatus;
+import com.cricklocal.enums.SeriesStatus;
 
 import java.time.Instant;
 
@@ -32,19 +33,22 @@ public class MatchService {
     private final TeamRepository teamRepository;
     private final SeriesRepository seriesRepository;
     private final SeriesTeamRepository seriesTeamRepository;
+    private final SeriesStatusService seriesStatusService;
 
     public MatchService(
         MatchRepository matchRepository,
         MatchTeamRepository matchTeamRepository,
         TeamRepository teamRepository,
         SeriesRepository seriesRepository,
-        SeriesTeamRepository seriesTeamRepository) {
+        SeriesTeamRepository seriesTeamRepository,
+        SeriesStatusService seriesStatusService) {
 
         this.matchRepository = matchRepository;
         this.matchTeamRepository = matchTeamRepository;
         this.teamRepository = teamRepository;
         this.seriesRepository = seriesRepository;
         this.seriesTeamRepository = seriesTeamRepository;
+        this.seriesStatusService = seriesStatusService;
     }
 
     @Transactional
@@ -73,6 +77,12 @@ public class MatchService {
                     .orElseThrow(() ->
                             new ResourceNotFoundException(
                                     "Series not found"));
+
+            if (series.getStatus() == SeriesStatus.COMPLETED
+                    || series.getStatus() == SeriesStatus.CANCELLED) {
+                throw new IllegalArgumentException(
+                        "Cannot add a fixture to a completed or deactivated series");
+            }
 
             if (request.getMatchNumber() == null) {
                 throw new IllegalArgumentException(
@@ -249,6 +259,8 @@ public class MatchService {
         match.setAbandonmentReason(normalizedReason);
         match.setAbandonedAt(Instant.now());
 
-        return toMatchResponse(matchRepository.save(match));
+        Match savedMatch = matchRepository.save(match);
+        seriesStatusService.refreshForMatch(savedMatch);
+        return toMatchResponse(savedMatch);
     }
 }
