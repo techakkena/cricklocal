@@ -68,7 +68,12 @@ public class SeriesStatusService {
         if (allRequiredMatchesFinal) {
             nextStatus = SeriesStatus.COMPLETED;
         } else if (fixtures.stream()
-                .anyMatch(match -> match.getStatus() == MatchStatus.LIVE)) {
+                .anyMatch(match ->
+                        match.getStatus() == MatchStatus.LIVE
+                                || match.getStatus() == MatchStatus.COMPLETED
+                                || match.getStatus() == MatchStatus.ABANDONED)) {
+            // A series remains in progress after its first final match
+            // until every configured fixture has a final outcome.
             nextStatus = SeriesStatus.LIVE;
         } else {
             nextStatus = SeriesStatus.PLANNED;
