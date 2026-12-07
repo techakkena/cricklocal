@@ -103,6 +103,12 @@ public class SeriesService {
         List<Match> existingMatches =
                 matchRepository.findBySeriesOrderByMatchNumberAsc(series);
 
+        if (series.getStatus() == SeriesStatus.COMPLETED
+                && !request.getTotalMatches().equals(series.getTotalMatches())) {
+            throw new IllegalArgumentException(
+                    "The total match count cannot be changed after a series is completed");
+        }
+
         if (request.getTotalMatches() < existingMatches.size()) {
             throw new IllegalArgumentException(
                     "Total matches cannot be less than the number of fixtures already created ("
