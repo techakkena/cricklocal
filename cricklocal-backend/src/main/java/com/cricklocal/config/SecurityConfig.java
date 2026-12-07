@@ -1,5 +1,6 @@
 package com.cricklocal.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -19,6 +20,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
+import java.util.Arrays;
 
 @EnableMethodSecurity
 @Configuration
@@ -33,14 +35,17 @@ public class SecurityConfig {
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
     private final ClientRegistrationRepository clientRegistrationRepository;
     private final AccountStatusAuthorizationFilter accountStatusAuthorizationFilter;
+    private final String corsAllowedOrigins;
 
     public SecurityConfig(
                 OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler,
                 ClientRegistrationRepository clientRegistrationRepository,
-                AccountStatusAuthorizationFilter accountStatusAuthorizationFilter) {
+                AccountStatusAuthorizationFilter accountStatusAuthorizationFilter,
+                @Value("${app.cors.allowed-origins}") String corsAllowedOrigins) {
         this.oAuth2LoginSuccessHandler = oAuth2LoginSuccessHandler;
         this.clientRegistrationRepository = clientRegistrationRepository;
         this.accountStatusAuthorizationFilter = accountStatusAuthorizationFilter;
+        this.corsAllowedOrigins = corsAllowedOrigins;
     }
 
     @Bean
@@ -118,10 +123,10 @@ public class SecurityConfig {
     CorsConfiguration configuration = new CorsConfiguration();
 
         configuration.setAllowedOrigins(
-                java.util.List.of(
-                        "http://localhost:5173",
-                        "https://cricklocal-gamma.vercel.app"
-                )
+                Arrays.stream(corsAllowedOrigins.split(","))
+                        .map(String::trim)
+                        .filter(origin -> !origin.isEmpty())
+                        .toList()
         );
 
         configuration.setAllowedMethods(
