@@ -10,6 +10,23 @@ import type {
   SeriesStatus,
 } from "../api/types";
 
+function formatDate(value: string | null) {
+  if (!value) {
+    return "—";
+  }
+
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
 function formatDateTime(value: string | null) {
   if (!value) {
     return "Schedule not set";
@@ -189,7 +206,7 @@ export default function SeriesDetails() {
                 </Badge>
               </div>
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {formatDateTime(series.startDate)}{series.endDate ? ` – ${formatDateTime(series.endDate)}` : ""}
+                {formatDate(series.startDate)}{series.endDate ? ` – ${formatDate(series.endDate)}` : ""}
               </p>
             </div>
             <div className="text-sm text-gray-500 dark:text-gray-400">
