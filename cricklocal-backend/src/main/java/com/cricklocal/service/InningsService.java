@@ -26,17 +26,20 @@ public class InningsService {
     private final TeamRepository teamRepository;
     private final MatchTeamRepository matchTeamRepository;
     private final InningsRepository inningsRepository;
+    private final SeriesStatusService seriesStatusService;
 
     public InningsService(
             MatchRepository matchRepository,
             TeamRepository teamRepository,
             MatchTeamRepository matchTeamRepository,
-            InningsRepository inningsRepository) {
+            InningsRepository inningsRepository,
+            SeriesStatusService seriesStatusService) {
 
         this.matchRepository = matchRepository;
         this.teamRepository = teamRepository;
         this.matchTeamRepository = matchTeamRepository;
         this.inningsRepository = inningsRepository;
+        this.seriesStatusService = seriesStatusService;
     }
 
     @Transactional
@@ -166,7 +169,8 @@ public class InningsService {
         
         if (match.getStatus() == MatchStatus.SCHEDULED) {
                 match.setStatus(MatchStatus.LIVE);
-                matchRepository.save(match);
+                Match savedMatch = matchRepository.save(match);
+                seriesStatusService.refreshForMatch(savedMatch);
         }
 
         return toResponse(savedInnings);
