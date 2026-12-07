@@ -248,7 +248,7 @@ export interface SeriesMatchResponse {
   id: number;
   matchNumber: number | null;
   name: string;
-  scheduledAt: string;
+  scheduledAt: string | null;
   venue: string | null;
   status: MatchStatus;
   teams: MatchTeamResponse[];
