@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.IntStream;
 
 @Service
 public class SeriesStatusService {
@@ -51,12 +53,15 @@ public class SeriesStatusService {
 
         boolean allRequiredMatchesFinal =
                 requiredMatches > 0
-                        && fixtures.size() >= requiredMatches
-                        && fixtures.stream()
-                                .limit(requiredMatches)
-                                .allMatch(match ->
-                                        match.getStatus() == MatchStatus.COMPLETED
-                                                || match.getStatus() == MatchStatus.ABANDONED);
+                        && IntStream.rangeClosed(1, requiredMatches)
+                                .allMatch(matchNumber -> fixtures.stream()
+                                        .filter(match -> Objects.equals(
+                                                match.getMatchNumber(), matchNumber))
+                                        .findFirst()
+                                        .map(match ->
+                                                match.getStatus() == MatchStatus.COMPLETED
+                                                        || match.getStatus() == MatchStatus.ABANDONED)
+                                        .orElse(false));
 
         SeriesStatus nextStatus;
 
