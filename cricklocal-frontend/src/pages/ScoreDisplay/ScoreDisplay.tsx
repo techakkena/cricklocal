@@ -363,9 +363,9 @@ export default function ScoreDisplay() {
           lineupResponse,
           matchResponse,
         ] = await Promise.all([
-          getMatchScorecard(access.matchId),
-          getMatchLineup(access.matchId),
-          getMatchById(access.matchId),
+          getMatchScorecard(access.matchId, token),
+          getMatchLineup(access.matchId, token),
+          getMatchById(access.matchId, token),
         ]);
 
         setScorecard(response);

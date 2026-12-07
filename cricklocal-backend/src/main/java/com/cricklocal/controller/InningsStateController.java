@@ -48,9 +48,16 @@ public class InningsStateController {
     }
 
     @GetMapping("/{inningsId}/state")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public InningsStateResponse getState(
-            @PathVariable Long inningsId) {
+    @PreAuthorize(
+        "@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)"
+        + " or @publicScoreDisplayAuthorizationService.canAccessInnings(#p0, #p1)"
+        )
+        public InningsStateResponse getState(
+                @PathVariable Long inningsId,
+                @RequestHeader(
+                        name = "X-Public-Display-Token",
+                        required = false
+                ) String displayToken) {
 
         return inningsStateService.getState(inningsId);
     }

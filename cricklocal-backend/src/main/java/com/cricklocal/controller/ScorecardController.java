@@ -16,9 +16,16 @@ public class ScorecardController {
     }
 
     @GetMapping("/{matchId}/scorecard")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SCORECARDS', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize(
+        "@permissionAuthorizationService.isAllowed(authentication, 'SCORECARDS', T(com.cricklocal.entity.PermissionAction).VIEW)"
+        + " or @publicScoreDisplayAuthorizationService.canAccessMatch(#p0, #p1)"
+    )
     public ScorecardResponse getScorecard(
-            @PathVariable Long matchId) {
+            @PathVariable Long matchId,
+            @RequestHeader(
+                    name = "X-Public-Display-Token",
+                    required = false
+            ) String displayToken) {
 
         return scorecardService.getScorecard(matchId);
     }

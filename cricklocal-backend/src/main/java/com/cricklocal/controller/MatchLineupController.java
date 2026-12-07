@@ -38,9 +38,16 @@ public class MatchLineupController {
     }
 
     @GetMapping("/{matchId}/lineup")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public List<MatchLineupResponse> getMatchLineup(
-            @PathVariable Long matchId) {
+    @PreAuthorize(
+        "@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).VIEW)"
+        + " or @publicScoreDisplayAuthorizationService.canAccessMatch(#p0, #p1)"
+        )
+        public List<MatchLineupResponse> getMatchLineup(
+                @PathVariable Long matchId,
+                @RequestHeader(
+                        name = "X-Public-Display-Token",
+                        required = false
+                ) String displayToken) {
 
         return matchLineupService.getMatchLineup(matchId);
     }

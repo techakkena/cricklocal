@@ -57,9 +57,16 @@ public class DeliveryController {
     }
 
     @GetMapping("/{inningsId}/deliveries")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public List<DeliveryResponse> getDeliveries(
-            @PathVariable Long inningsId) {
+    @PreAuthorize(
+        "@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)"
+        + " or @publicScoreDisplayAuthorizationService.canAccessInnings(#p0, #p1)"
+        )
+        public List<DeliveryResponse> getDeliveries(
+                @PathVariable Long inningsId,
+                @RequestHeader(
+                        name = "X-Public-Display-Token",
+                        required = false
+                ) String displayToken) {
 
         return deliveryService.getDeliveries(inningsId);
     }
