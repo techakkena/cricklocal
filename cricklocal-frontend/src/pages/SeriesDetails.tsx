@@ -1,0 +1,358 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import PageBreadcrumb from "../components/common/PageBreadCrumb";
+import PageMeta from "../components/common/PageMeta";
+import Badge from "../components/ui/badge/Badge";
+import { getSeriesDetails } from "../api/seriesApi";
+import type {
+  SeriesDetailsResponse,
+  SeriesMatchResponse,
+  SeriesStatus,
+} from "../api/types";
+
+function formatDateTime(value: string | null) {
+  if (!value) {
+    return "Schedule not set";
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "Schedule not set";
+  }
+
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function getSeriesBadgeColor(
+  status: SeriesStatus,
+): "success" | "warning" | "error" | "info" {
+  switch (status) {
+    case "LIVE":
+      return "success";
+    case "COMPLETED":
+      return "info";
+    case "CANCELLED":
+      return "error";
+    default:
+      return "warning";
+  }
+}
+
+function getMatchBadgeColor(
+  status: SeriesMatchResponse["status"],
+): "success" | "warning" | "error" | "info" {
+  switch (status) {
+    case "LIVE":
+      return "success";
+    case "COMPLETED":
+      return "info";
+    case "ABANDONED":
+    case "CANCELLED":
+      return "error";
+    default:
+      return "warning";
+  }
+}
+
+function FixtureTeams({ match }: { match: SeriesMatchResponse }) {
+  if (match.teams.length === 0) {
+    return <span className="text-sm text-gray-500">Teams not assigned</span>;
+  }
+
+  return (
+    <div className="space-y-1">
+      {match.teams.map((team) => (
+        <div key={team.teamId} className="text-sm font-medium text-gray-800 dark:text-white/90">
+          {team.teamName}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function SeriesDetails() {
+  const { seriesId } = useParams<{ seriesId: string }>();
+  const navigate = useNavigate();
+  const [details, setDetails] = useState<SeriesDetailsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadDetails() {
+      if (!seriesId || !Number.isInteger(Number(seriesId))) {
+        setError("Invalid series identifier.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setError("");
+        const response = await getSeriesDetails(Number(seriesId));
+        if (!cancelled) {
+          setDetails(response);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "Unable to load series details.",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadDetails();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [seriesId]);
+
+  if (loading) {
+    return (
+      <>
+        <PageMeta title="Series Details | CricketLocal" description="Series fixtures, results and standings." />
+        <PageBreadcrumb pageTitle="Series Details" />
+        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
+          Loading series details...
+        </div>
+      </>
+    );
+  }
+
+  if (error || !details) {
+    return (
+      <>
+        <PageMeta title="Series Details | CricketLocal" description="Series fixtures, results and standings." />
+        <PageBreadcrumb pageTitle="Series Details" />
+        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/[0.03]">
+          <p className="text-sm text-error-600 dark:text-error-400">
+            {error || "Series not found."}
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("/series")}
+            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
+          >
+            Back to Series
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  const { series, matches, standings } = details;
+  const finalMatches = matches.filter(
+    (match) => match.status === "COMPLETED" || match.status === "ABANDONED",
+  ).length;
+  const upcomingMatches = matches.filter(
+    (match) => match.status === "SCHEDULED",
+  ).length;
+  const liveMatches = matches.filter((match) => match.status === "LIVE").length;
+
+  return (
+    <>
+      <PageMeta
+        title={`${series.name} | CricketLocal`}
+        description="Series fixtures, match results and points table."
+      />
+      <PageBreadcrumb pageTitle="Series Details" />
+
+      <div className="space-y-6">
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <Link
+                to="/series"
+                className="text-sm font-medium text-brand-500 hover:text-brand-600"
+              >
+                ← Back to Series
+              </Link>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <h2 className="text-xl font-semibold text-gray-800 dark:text-white/90">
+                  {series.name}
+                </h2>
+                <Badge size="sm" color={getSeriesBadgeColor(series.status)}>
+                  {series.status}
+                </Badge>
+              </div>
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                {formatDateTime(series.startDate)}{series.endDate ? ` – ${formatDateTime(series.endDate)}` : ""}
+              </p>
+            </div>
+            <div className="text-sm text-gray-500 dark:text-gray-400">
+              Series #{series.id}
+            </div>
+          </div>
+
+          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="rounded-xl bg-gray-50 p-4 dark:bg-white/[0.04]">
+              <p className="text-xs text-gray-500 dark:text-gray-400">Total Fixtures</p>
+              <p className="mt-1 text-2xl font-semibold text-gray-800 dark:text-white/90">
+                {series.totalMatches}
+              </p>
+            </div>
+            <div className="rounded-xl bg-gray-50 p-4 dark:bg-white/[0.04]">
+              <p className="text-xs text-gray-500 dark:text-gray-400">Final Outcomes</p>
+              <p className="mt-1 text-2xl font-semibold text-gray-800 dark:text-white/90">
+                {finalMatches}
+              </p>
+            </div>
+            <div className="rounded-xl bg-gray-50 p-4 dark:bg-white/[0.04]">
+              <p className="text-xs text-gray-500 dark:text-gray-400">Upcoming</p>
+              <p className="mt-1 text-2xl font-semibold text-gray-800 dark:text-white/90">
+                {upcomingMatches}
+              </p>
+            </div>
+            <div className="rounded-xl bg-gray-50 p-4 dark:bg-white/[0.04]">
+              <p className="text-xs text-gray-500 dark:text-gray-400">Live Now</p>
+              <p className="mt-1 text-2xl font-semibold text-gray-800 dark:text-white/90">
+                {liveMatches}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+          <div className="border-b border-gray-100 px-5 py-4 dark:border-gray-800">
+            <h3 className="font-semibold text-gray-800 dark:text-white/90">
+              Fixtures & Results
+            </h3>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Completed and abandoned matches remain in the series history.
+            </p>
+          </div>
+
+          {matches.length === 0 ? (
+            <div className="p-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              No fixtures have been created for this series yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-100 dark:divide-gray-800">
+              {matches.map((match) => (
+                <div
+                  key={match.id}
+                  className="flex flex-col gap-4 px-5 py-4 lg:flex-row lg:items-center lg:justify-between"
+                >
+                  <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:gap-5">
+                    <div className="min-w-20">
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        Match {match.matchNumber ?? "—"}
+                      </p>
+                      <Badge size="sm" color={getMatchBadgeColor(match.status)}>
+                        {match.status}
+                      </Badge>
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-gray-800 dark:text-white/90">
+                        {match.name}
+                      </p>
+                      <div className="mt-2">
+                        <FixtureTeams match={match} />
+                      </div>
+                      {match.resultText && (
+                        <p className="mt-2 text-sm font-medium text-brand-600 dark:text-brand-400">
+                          {match.resultText}
+                        </p>
+                      )}
+                      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                        {formatDateTime(match.scheduledAt)}
+                        {match.venue ? ` · ${match.venue}` : ""}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 gap-2">
+                    {match.status === "COMPLETED" ? (
+                      <Link
+                        to={`/scorecards/${match.id}`}
+                        className="rounded-lg bg-brand-50 px-3 py-2 text-sm font-medium text-brand-600 hover:bg-brand-100 dark:bg-brand-500/10 dark:text-brand-400"
+                      >
+                        View Scorecard
+                      </Link>
+                    ) : (
+                      <Link
+                        to={`/matches/${match.id}`}
+                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                      >
+                        {match.status === "SCHEDULED" ? "View Match" : "Match Details"}
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+          <div className="border-b border-gray-100 px-5 py-4 dark:border-gray-800">
+            <h3 className="font-semibold text-gray-800 dark:text-white/90">
+              Points Table
+            </h3>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Win: 2 points · Abandoned, tied or no-result: 1 point per team
+            </p>
+          </div>
+
+          {standings.length === 0 ? (
+            <div className="p-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              Add participating teams to display the points table.
+            </div>
+          ) : (
+            <div className="max-w-full overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-100 dark:divide-gray-800">
+                <thead className="bg-gray-50 dark:bg-white/[0.03]">
+                  <tr>
+                    {["Team", "P", "W", "L", "NR", "Pts"].map((heading) => (
+                      <th
+                        key={heading}
+                        className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                      >
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  {standings.map((standing, index) => (
+                    <tr key={standing.teamId}>
+                      <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-800 dark:text-white/90">
+                        <span className="mr-2 text-xs text-gray-400">{index + 1}.</span>
+                        {standing.teamName}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{standing.played}</td>
+                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{standing.won}</td>
+                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{standing.lost}</td>
+                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{standing.noResults}</td>
+                      <td className="px-4 py-3 text-sm font-bold text-gray-900 dark:text-white">{standing.points}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {upcomingMatches > 0 && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            The {upcomingMatches} scheduled fixture{upcomingMatches === 1 ? "" : "s"} will also appear in Dashboard → Upcoming Matches.
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
