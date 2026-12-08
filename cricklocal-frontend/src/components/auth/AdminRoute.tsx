@@ -19,7 +19,10 @@ export default function AdminRoute({
     return <Navigate to="/signin" replace />;
   }
 
-  if (!user.adminAccess.active) {
+  if (
+    user.role !== "SUPER_ADMIN" &&
+    user.adminAccess?.active !== true
+  ) {
     return <Navigate to="/" replace />;
   }
 

@@ -1,3 +1,4 @@
+import { usePermissions } from "../context/PermissionContext";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
@@ -50,7 +51,22 @@ type DuplicateSquadPlayer = {
 export default function MatchPreparation() {
   const { matchId } = useParams<{ matchId: string }>();
   const numericMatchId = Number(matchId);
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
 
+  const canViewMatchPreparation =
+    hasPermission("MATCHES", "VIEW") &&
+    hasPermission("PLAYERS", "VIEW") &&
+    hasPermission("MATCH_PREPARATION", "VIEW");
+
+  const canViewLiveScoring = hasPermission("LIVE_SCORING", "VIEW");
+  const canEditMatchPreparation = hasPermission("MATCH_PREPARATION", "EDIT");
+  const canCreateInnings = hasPermission("LIVE_SCORING", "CREATE");
+
+  const canEditOperatorAccess = hasPermission("MATCH_CENTER", "EDIT");
+  const canDeleteOperatorAccess = hasPermission("MATCH_CENTER", "DELETE");
+
+  const canEditDisplayAccess = hasPermission("SCORECARDS", "EDIT");
+  const canDeleteDisplayAccess = hasPermission("SCORECARDS", "DELETE");
   const [match, setMatch] = useState<MatchResponse | null>(null);
   const [players, setPlayers] = useState<PlayerResponse[]>([]);
   const [lineup, setLineup] = useState<MatchLineupResponse[]>([]);
@@ -100,23 +116,35 @@ export default function MatchPreparation() {
       setLoading(false);
       return;
     }
+    if (permissionsLoading) {
+      setLoading(true);
+      return;
+    }
+
+    if (!canViewMatchPreparation) {
+      setMatch(null);
+      setError(
+        "You do not have all required permissions to view match preparation.",
+      );
+      setLoading(false);
+      return;
+    }
 
   async function loadPreparation() {
     try {
       setLoading(true);
       setError("");
 
-      const [
-        matchResponse,
-        playersResponse,
-        lineupResponse,
-        inningsResponse,
-      ] = await Promise.all([
+      const [matchResponse, playersResponse, lineupResponse] =
+      await Promise.all([
         getMatchById(numericMatchId),
         getPlayers(),
         getMatchLineup(numericMatchId),
-        getMatchInnings(numericMatchId),
       ]);
+
+    const inningsResponse = canViewLiveScoring
+      ? await getMatchInnings(numericMatchId)
+      : [];
 
       setMatch(matchResponse);
       setPlayers(playersResponse);
@@ -202,8 +230,13 @@ export default function MatchPreparation() {
     }
   }
 
-    void loadPreparation();
-  }, [numericMatchId]);
+  void loadPreparation();
+  }, [
+    numericMatchId,
+    permissionsLoading,
+    canViewMatchPreparation,
+    canViewLiveScoring,
+  ]);
 
   const teams: TeamState[] = useMemo(
     () =>
@@ -1030,6 +1063,7 @@ export default function MatchPreparation() {
                               type="checkbox"
                               checked={playing}
                               disabled={
+                                !canEditMatchPreparation ||
                                 isFinalized ||
                                 savingPlayer === player.id
                               }
@@ -1095,7 +1129,7 @@ export default function MatchPreparation() {
 
                       <select
                         value={captains[team.teamId] ?? ""}
-                        disabled={isFinalized}
+                        disabled={!canEditMatchPreparation || isFinalized}
                         onChange={(event) => {
                           const playerId = Number(event.target.value);
 
@@ -1133,7 +1167,7 @@ export default function MatchPreparation() {
 
                       <select
                         value={wicketKeepers[team.teamId] ?? ""}
-                        disabled={isFinalized}
+                        disabled={!canEditMatchPreparation || isFinalized}
                         onChange={(event) => {
                           const playerId = Number(event.target.value);
 
@@ -1170,6 +1204,7 @@ export default function MatchPreparation() {
                   <button
                     type="button"
                     disabled={
+                       !canEditMatchPreparation ||
                        isFinalized ||
                        duplicateSquadPlayers.length > 0 ||
                        finalizingTeam === team.teamId ||
@@ -1257,6 +1292,7 @@ export default function MatchPreparation() {
                         <button
                           type="button"
                           disabled={
+                            !canEditMatchPreparation ||
                             replacingTeam === team.teamId ||
                             !replacementOut[team.teamId] ||
                             !replacementIn[team.teamId]
@@ -1362,7 +1398,11 @@ export default function MatchPreparation() {
                             : "",
                         )
                       }
-                      disabled={!bothFinalized || recordingToss}
+                      disabled={
+                        !canEditMatchPreparation ||
+                        !bothFinalized ||
+                        recordingToss
+                      }
                       className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 outline-none focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
                     >
                       <option value="">Select toss winner</option>
@@ -1479,7 +1519,11 @@ export default function MatchPreparation() {
               <button
                 type="button"
                 onClick={() => void handleStartFirstInnings()}
-                 disabled={startingInnings || duplicateSquadPlayers.length > 0}
+                disabled={
+                  !canCreateInnings ||
+                  startingInnings ||
+                  duplicateSquadPlayers.length > 0
+                }
                 className="inline-flex h-11 items-center justify-center rounded-lg bg-success-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-success-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {startingInnings
@@ -1513,14 +1557,16 @@ export default function MatchPreparation() {
 
           {!operatorAccess ? (
             <div className="mt-5">
-              <Button
-                onClick={() => void handleGenerateOperatorAccess()}
-                disabled={generatingOperatorAccess}
-              >
-                {generatingOperatorAccess
-                  ? "Generating..."
-                  : "Generate Operator Access"}
-              </Button>
+              {canEditOperatorAccess && (
+                <Button
+                  onClick={() => void handleGenerateOperatorAccess()}
+                  disabled={generatingOperatorAccess}
+                >
+                  {generatingOperatorAccess
+                    ? "Generating..."
+                    : "Generate Operator Access"}
+                </Button>
+              )}
             </div>
           ) : (
             <div className="mt-5 space-y-4">
@@ -1595,17 +1641,17 @@ export default function MatchPreparation() {
               </p>
 
               <div className="flex justify-end">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void handleRevokeOperatorAccess()}
-                  disabled={revokingOperatorAccess}
-                  className="text-error-600 ring-error-300 hover:bg-error-50"
-                >
-                  {revokingOperatorAccess
-                    ? "Revoking..."
-                    : "Revoke Access"}
-                </Button>
+                {canDeleteOperatorAccess && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleRevokeOperatorAccess()}
+                    disabled={revokingOperatorAccess}
+                    className="text-error-600 ring-error-300 hover:bg-error-50"
+                  >
+                    {revokingOperatorAccess ? "Revoking..." : "Revoke Access"}
+                  </Button>
+                )}
               </div>
             </div>
           )}
@@ -1633,13 +1679,14 @@ export default function MatchPreparation() {
 
           {!displayAccess ? (
             <div className="mt-5">
-              <Button
-                size="sm"
-                onClick={() => void handleGenerateDisplayAccess()}
-              >
-                Generate Public Display Link
-              </Button>
-
+              {canEditDisplayAccess && (
+                <Button
+                  size="sm"
+                  onClick={() => void handleGenerateDisplayAccess()}
+                >
+                  Generate Public Display Link
+                </Button>
+              )}
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                 Generate this link once and share it with viewers on any number of devices.
               </p>
@@ -1685,7 +1732,8 @@ export default function MatchPreparation() {
               </p>
 
               <div className="flex justify-end">
-                <Button
+                {canDeleteDisplayAccess && (
+                  <Button
                   size="sm"
                   variant="outline"
                   onClick={() => void handleRevokeDisplayAccess()}
@@ -1696,6 +1744,7 @@ export default function MatchPreparation() {
                     ? "Revoking..."
                     : "Revoke Access"}
                 </Button>
+               )}
               </div>
             </div>
           )}

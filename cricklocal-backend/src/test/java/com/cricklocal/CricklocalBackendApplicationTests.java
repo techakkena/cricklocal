@@ -2649,37 +2649,45 @@ class CricklocalBackendApplicationTests {
         }
 
 	@Test
-	void apiShouldReturnStandardErrorResponseForValidationFailure()
-			throws Exception {
+        void apiShouldReturnStandardErrorResponseForValidationFailure()
+                        throws Exception {
 
-			mockMvc.perform(
-					org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-							.post("/api/teams")
-							.contentType(
-									org.springframework.http.MediaType.APPLICATION_JSON)
-							.content("""
-									{
-										"name": "",
-										"shortName": "TEST"
-									}
-									"""))
-					.andExpect(
-							org.springframework.test.web.servlet.result.MockMvcResultMatchers
-									.status()
-									.isBadRequest())
-					.andExpect(
-							org.springframework.test.web.servlet.result.MockMvcResultMatchers
-									.jsonPath("$.status")
-									.value(400))
-					.andExpect(
-							org.springframework.test.web.servlet.result.MockMvcResultMatchers
-									.jsonPath("$.message")
-									.value("Team name is required"))
-					.andExpect(
-							org.springframework.test.web.servlet.result.MockMvcResultMatchers
-									.jsonPath("$.timestamp")
-									.exists());
-	}
+                Authentication authentication = createAdminAuthentication();
+
+                mockMvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                .post("/api/teams")
+                                .with(
+                                        SecurityMockMvcRequestPostProcessors
+                                                .authentication(authentication)
+                                )
+                                .contentType(
+                                        org.springframework.http.MediaType.APPLICATION_JSON
+                                )
+                                .content("""
+                                        {
+                                                "name": "",
+                                                "shortName": "TEST"
+                                        }
+                                        """)
+                )
+                .andExpect(
+                        org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                .status().isBadRequest()
+                )
+                .andExpect(
+                        org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                .jsonPath("$.status").value(400)
+                )
+                .andExpect(
+                        org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                .jsonPath("$.message").value("Team name is required")
+                )
+                .andExpect(
+                        org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                .jsonPath("$.timestamp").exists()
+                );
+        }
 
 	@Test
 	void apiShouldReturnStandardErrorResponseForInvalidInningsTeams()
@@ -8536,7 +8544,7 @@ class CricklocalBackendApplicationTests {
                         1L
                 )
         )
-        .andExpect(status().is3xxRedirection());
+        .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -9283,7 +9291,7 @@ class CricklocalBackendApplicationTests {
         mockMvc.perform(
                 get("/api/players/registrations/summary")
         )
-        .andExpect(status().is3xxRedirection());
+        .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -9295,7 +9303,7 @@ class CricklocalBackendApplicationTests {
                         .MockMvcRequestBuilders
                         .get("/api/players/registrations")
         )
-        .andExpect(status().is3xxRedirection());
+        .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -9952,7 +9960,7 @@ class CricklocalBackendApplicationTests {
                         1L
                 )
         )
-        .andExpect(status().is3xxRedirection());
+        .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -10218,7 +10226,7 @@ class CricklocalBackendApplicationTests {
         mockMvc.perform(
                 get("/api/players/registrations/export")
         )
-        .andExpect(status().is3xxRedirection());
+        .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -10543,7 +10551,7 @@ class CricklocalBackendApplicationTests {
                         1L
                 )
         )
-        .andExpect(status().is3xxRedirection());
+        .andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -1,3 +1,4 @@
+import { usePermissions } from "../context/PermissionContext";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
@@ -69,6 +70,12 @@ function getStatusBadgeColor(
 }
 
 export default function Series() {
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
+
+  const canViewSeries = hasPermission("SERIES", "VIEW");
+  const canCreateSeries = hasPermission("SERIES", "CREATE");
+  const canEditSeries = hasPermission("SERIES", "EDIT");
+  const canViewTeams = hasPermission("TEAMS", "VIEW");
   const [series, setSeries] = useState<SeriesResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -106,6 +113,17 @@ export default function Series() {
     let cancelled = false;
 
     async function loadInitialSeries() {
+      if (permissionsLoading) {
+        setLoading(true);
+        return;
+      }
+
+      if (!canViewSeries) {
+        setSeries([]);
+        setError("You do not have permission to view series.");
+        setLoading(false);
+        return;
+      }
       try {
         setLoading(true);
         setError("");
@@ -131,7 +149,7 @@ export default function Series() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [permissionsLoading, canViewSeries]);
 
   function openCreateModal() {
     setEditingSeries(null);
@@ -327,6 +345,7 @@ export default function Series() {
                   ? "Loading..."
                   : `${series.length} series${series.length === 1 ? "" : "es"}`}
               </div>
+              {canCreateSeries && (
               <button
                 type="button"
                 onClick={openCreateModal}
@@ -334,6 +353,7 @@ export default function Series() {
               >
                 + Create Series
               </button>
+            )}
             </div>
           </div>
 
@@ -434,8 +454,8 @@ export default function Series() {
                           >
                             Details
                           </Link>
-
-                          {(item.status === "PLANNED" || item.status === "LIVE") && (
+                           {canEditSeries &&
+                            canViewTeams && (item.status === "PLANNED" || item.status === "LIVE") && (
                             <button
                               type="button"
                               onClick={() => openManageTeamsModal(item)}
@@ -444,8 +464,7 @@ export default function Series() {
                               Manage Teams
                             </button>
                           )}
-
-                          {item.status !== "CANCELLED" && (
+                          {canEditSeries && item.status !== "CANCELLED" && (
                             <button
                               type="button"
                               onClick={() => openEditModal(item)}
@@ -455,7 +474,7 @@ export default function Series() {
                             </button>
                           )}
 
-                          {(item.status === "PLANNED" || item.status === "LIVE") && (
+                          {canEditSeries && (item.status === "PLANNED" || item.status === "LIVE") && (
                             <button
                               type="button"
                               onClick={() => handleDeactivateSeries(item)}

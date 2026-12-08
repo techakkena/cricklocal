@@ -1,3 +1,4 @@
+import { usePermissions } from "../context/PermissionContext";
 import { useEffect, useMemo, useState } from "react";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
@@ -49,6 +50,9 @@ function getTeamNames(player: PlayerResponse) {
 }
 
 export default function LocalPlayers() {
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
+
+  const canViewLocalPlayers = hasPermission("LOCAL_PLAYERS", "VIEW");
   const [players, setPlayers] = useState<PlayerResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -58,6 +62,16 @@ export default function LocalPlayers() {
     let cancelled = false;
 
     async function loadLocalPlayers() {
+      if (permissionsLoading) {
+        return;
+      }
+
+      if (!canViewLocalPlayers) {
+        setPlayers([]);
+        setError("You do not have permission to view local players.");
+        setLoading(false);
+        return;
+      }
       try {
         setLoading(true);
         setError("");
@@ -87,7 +101,7 @@ export default function LocalPlayers() {
     return () => {
       cancelled = true;
     };
-  }, []);
+    }, [permissionsLoading, canViewLocalPlayers]);
 
   const filteredPlayers = useMemo(() => {
     const query = search.trim().toLowerCase();

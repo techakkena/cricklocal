@@ -5,6 +5,7 @@ import com.cricklocal.entity.User;
 import com.cricklocal.service.AdminAccessService;
 import com.cricklocal.service.AuthenticationService;
 import com.cricklocal.service.ScoreDisplayAccessService;
+import com.cricklocal.service.PermissionAuthorizationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -19,15 +20,18 @@ public class ScoreDisplayAccessController {
     private final ScoreDisplayAccessService displayAccessService;
     private final AuthenticationService authenticationService;
     private final AdminAccessService adminAccessService;
+    private final PermissionAuthorizationService permissionAuthorizationService;
 
     public ScoreDisplayAccessController(
             ScoreDisplayAccessService displayAccessService,
             AuthenticationService authenticationService,
-            AdminAccessService adminAccessService
+            AdminAccessService adminAccessService,
+            PermissionAuthorizationService permissionAuthorizationService
     ) {
         this.displayAccessService = displayAccessService;
         this.authenticationService = authenticationService;
         this.adminAccessService = adminAccessService;
+        this.permissionAuthorizationService = permissionAuthorizationService;
     }
 
     @PostMapping("/{matchId}/score-display/access")
@@ -63,6 +67,7 @@ public class ScoreDisplayAccessController {
     }
 
     @DeleteMapping("/{matchId}/score-display/access")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SCORECARDS', T(com.cricklocal.entity.PermissionAction).DELETE)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeAccess(
             @PathVariable Long matchId,
@@ -72,23 +77,27 @@ public class ScoreDisplayAccessController {
         displayAccessService.revokeAccess(matchId);
     }
 
-    private void requireAdmin(Authentication authentication) {
+   private void requireAdmin(Authentication authentication) {
 
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
-            throw new AccessDeniedException(
-                    "Admin access required"
-            );
+                throw new AccessDeniedException("Admin access required");
         }
 
         User user =
                 authenticationService.getUserForGoogleLogin(oauth2User);
 
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
-            throw new AccessDeniedException(
-                    "Admin access required"
-            );
+        if (user == null) {
+                throw new AccessDeniedException("Authenticated user not found");
+        }
+
+        boolean isSuperAdmin =
+                permissionAuthorizationService.isSuperAdmin(authentication);
+
+        if (!isSuperAdmin
+                && !adminAccessService.hasActiveAdminAccess(user)) {
+                throw new AccessDeniedException("Admin access required");
         }
     }
 

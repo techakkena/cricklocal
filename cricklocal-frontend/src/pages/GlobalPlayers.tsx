@@ -1,3 +1,4 @@
+import { usePermissions } from "../context/PermissionContext";
 import { useEffect, useMemo, useState } from "react";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
@@ -53,6 +54,11 @@ function getTeamNames(player: PlayerResponse) {
 }
 
 export default function GlobalPlayers() {
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
+
+  const canViewGlobalPlayers = hasPermission("GLOBAL_PLAYERS", "VIEW");
+  const canViewRegistrations = hasPermission("PLAYER_REGISTRATIONS", "VIEW");
+  const canInvitePlayers = hasPermission("PLAYER_REGISTRATIONS", "EDIT");
   const [players, setPlayers] = useState<PlayerResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -71,14 +77,26 @@ export default function GlobalPlayers() {
     let cancelled = false;
 
     async function loadGlobalPlayers() {
+      if (permissionsLoading) {
+        return;
+      }
+
+      if (!canViewGlobalPlayers) {
+        setPlayers([]);
+        setRegistrationStatuses({});
+        setError("You do not have permission to view global players.");
+        setLoading(false);
+        return;
+      }
       try {
         setLoading(true);
         setError("");
 
-        const [response, registrations] = await Promise.all([
-          getGlobalPlayers(),
-          getPlayerRegistrationManagement(),
-        ]);
+        const response = await getGlobalPlayers();
+
+        const registrations = canViewRegistrations
+          ? await getPlayerRegistrationManagement()
+          : [];
 
         const statusMap = Object.fromEntries(
           registrations.map((registration) => [
@@ -114,7 +132,7 @@ export default function GlobalPlayers() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [permissionsLoading, canViewGlobalPlayers, canViewRegistrations]);
 
   const filteredPlayers = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -311,12 +329,14 @@ export default function GlobalPlayers() {
                       >
                         Registered
                       </TableCell>
-                      <TableCell
-                        isHeader
-                        className="px-4 py-3 text-start font-medium text-gray-500 text-theme-xs dark:text-gray-400"
-                      >
-                        Actions
-                      </TableCell>
+                      {canInvitePlayers && (
+                        <TableCell
+                          isHeader
+                          className="px-4 py-3 text-start font-medium text-gray-500 text-theme-xs dark:text-gray-400"
+                        >
+                          Actions
+                        </TableCell>
+                      )}
                     </TableRow>
                   </TableHeader>
 
@@ -367,8 +387,9 @@ export default function GlobalPlayers() {
                         <TableCell className="px-4 py-3 text-start text-gray-500 text-theme-sm dark:text-gray-400">
                           {formatCreatedDate(player.createdAt)}
                         </TableCell>
+                        {canInvitePlayers && (
                         <TableCell className="px-4 py-3 text-start">
-                         <button
+                          <button
                             type="button"
                             onClick={() => handleInvite(player.id)}
                             disabled={
@@ -387,6 +408,7 @@ export default function GlobalPlayers() {
                                   : "Invite"}
                           </button>
                         </TableCell>
+                      )}
                           </TableRow>
                           );
                         })}

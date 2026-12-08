@@ -37,7 +37,9 @@ import PlayerRegistrationConfirm from "./pages/AuthPages/PlayerRegistrationConfi
 
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import AdminRoute from "./components/auth/AdminRoute";
-import { PermissionProvider } from "./context/PermissionContext";
+import {PermissionProvider, usePermissions } from "./context/PermissionContext";
+
+import type { PermissionAction } from "./api/types";
 
 import SuperAdminRoute from "./components/auth/SuperAdminRoute";
 import UserPermissions from "./pages/SuperAdmin/UserPermissions";
@@ -60,6 +62,64 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   return <>{children}</>;
+}
+
+type PermissionRequirement = {
+  moduleKey: string;
+  action?: PermissionAction;
+};
+
+function PermissionRoute({
+  children,
+  requirements,
+}: {
+  children: React.ReactNode;
+  requirements: PermissionRequirement[];
+}) {
+  const { hasPermission, loading } = usePermissions();
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <p className="text-sm text-gray-500">
+          Checking permissions...
+        </p>
+      </div>
+    );
+  }
+  const allowed = requirements.every((requirement) =>
+    hasPermission(
+      requirement.moduleKey,
+      requirement.action ?? "VIEW",
+    ),
+  );
+
+  if (!allowed) {
+    return (
+      <div className="m-6 rounded-xl border border-error-200 bg-error-50 p-6 dark:border-error-500/20 dark:bg-error-500/10">
+        <h3 className="font-semibold text-error-600 dark:text-error-400">
+          Access Restricted
+        </h3>
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+          You do not have permission to access this page.
+          Please contact your administrator.
+        </p>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
+function withViewPermission(
+    moduleKey: string,
+    element: React.ReactNode,
+  ) {
+    return (
+      <PermissionRoute requirements={[{ moduleKey }]}>
+        {element}
+      </PermissionRoute>
+    );
 }
 
 function AppContent() {
@@ -87,172 +147,229 @@ function AppContent() {
           </ProtectedRoute>
         }
       >
-        <Route path="/" element={<Home />} />
+        <Route
+          path="/"
+          element={withViewPermission("DASHBOARD", <Home />)}
+        />
 
         <Route path="/profile" element={<UserProfiles />} />
 
         {/* Manage */}
-        <Route path="/teams" element={<Teams />} />
-        <Route path="/players" element={<Players />} />
-        <Route path="/global-players" element={<GlobalPlayers />} />
-        <Route path="/local-players" element={<LocalPlayers />} />
-
+        <Route
+          path="/teams"
+          element={
+            <PermissionRoute requirements={[{ moduleKey: "TEAMS" }]}>
+              <Teams />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/players"
+          element={withViewPermission("PLAYERS", <Players />)}
+        />
+        <Route
+          path="/global-players"
+          element={
+            <PermissionRoute requirements={[{ moduleKey: "GLOBAL_PLAYERS" }]}>
+              <GlobalPlayers />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/local-players"
+          element={withViewPermission("LOCAL_PLAYERS", <LocalPlayers />)}
+        />
         <Route
           path="/player-registrations"
           element={
             <AdminRoute>
-              <PlayerRegistrations />
+              <PermissionRoute
+                requirements={[{ moduleKey: "PLAYER_REGISTRATIONS" }]}
+              >
+                <PlayerRegistrations />
+              </PermissionRoute>
             </AdminRoute>
           }
         />
-
-        <Route path="/series" element={<Series />} />
-        <Route path="/series/:seriesId" element={<SeriesDetails />} />
-        <Route path="/matches" element={<Matches />} />
-
+        <Route
+          path="/series"
+          element={withViewPermission("SERIES", <Series />)}
+        />
+        <Route
+          path="/series/:seriesId"
+          element={
+            <PermissionRoute requirements={[{ moduleKey: "SERIES" }]}>
+              <SeriesDetails />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/matches"
+          element={withViewPermission("MATCHES", <Matches />)}
+        />
         <Route
           path="/matches/:matchId"
-          element={<MatchPreparation />}
+          element={
+            <PermissionRoute
+              requirements={[
+                { moduleKey: "MATCHES" },
+                { moduleKey: "PLAYERS" },
+                { moduleKey: "MATCH_PREPARATION" },
+              ]}
+            >
+              <MatchPreparation />
+            </PermissionRoute>
+          }
         />
-
         <Route
           path="/scorecards/:matchId"
-          element={<ScorecardDetails />}
+          element={withViewPermission("SCORECARDS", <ScorecardDetails />)}
         />
-
         {/* Match Center */}
         <Route
           path="/matches/upcoming"
-          element={
+          element={withViewPermission(
+            "MATCH_CENTER",
             <PlaceholderPage
               title="Upcoming Matches"
               description="View scheduled and upcoming matches."
-            />
-          }
+            />,
+          )}
         />
 
         <Route
           path="/matches/live"
-          element={
+          element={withViewPermission(
+            "MATCH_CENTER",
             <PlaceholderPage
               title="Live Matches"
               description="View matches currently in progress."
-            />
-          }
+            />,
+          )}
         />
-
-        <Route
+                <Route
           path="/matches/history"
-          element={
+          element={withViewPermission(
+            "HISTORY",
             <PlaceholderPage
               title="Match History"
               description="Browse completed and historical matches."
-            />
-          }
+            />,
+          )}
         />
 
         {/* Match */}
         <Route
           path="/live-scoring"
-          element={
+          element={withViewPermission(
+            "LIVE_SCORING",
             <PlaceholderPage
               title="Live Scoring"
               description="Record ball-by-ball cricket scoring."
-            />
-          }
+            />,
+          )}
         />
 
         <Route
           path="/scorecards"
-          element={
+          element={withViewPermission(
+            "SCORECARDS",
             <PlaceholderPage
               title="Scorecards"
               description="View complete match scorecards and results."
-            />
-          }
+            />,
+          )}
         />
 
         {/* Statistics */}
         <Route
           path="/statistics/batting"
-          element={
+          element={withViewPermission(
+            "STATISTICS",
             <PlaceholderPage
               title="Batting Statistics"
               description="Explore batting statistics and performance."
-            />
-          }
+            />,
+          )}
         />
 
         <Route
           path="/statistics/bowling"
-          element={
+          element={withViewPermission(
+            "STATISTICS",
             <PlaceholderPage
               title="Bowling Statistics"
               description="Explore bowling statistics and performance."
-            />
-          }
+            />,
+          )}
         />
 
         <Route
           path="/statistics/fielding"
-          element={
+          element={withViewPermission(
+            "STATISTICS",
             <PlaceholderPage
               title="Fielding Statistics"
               description="Explore fielding statistics and performance."
-            />
-          }
+            />,
+          )}
         />
 
         <Route
           path="/statistics/leaderboards"
-          element={
+          element={withViewPermission(
+            "LEADERBOARDS",
             <PlaceholderPage
               title="Leaderboards"
               description="View CricketLocal player leaderboards."
-            />
-          }
+            />,
+          )}
         />
 
         {/* History */}
         <Route
           path="/history/matches"
-          element={
+          element={withViewPermission(
+            "HISTORY",
             <PlaceholderPage
               title="Match History"
               description="Browse CricketLocal match history."
-            />
-          }
+            />,
+          )}
         />
 
         <Route
           path="/history/players"
-          element={
+          element={withViewPermission(
+            "HISTORY",
             <PlaceholderPage
               title="Player History"
               description="Browse player match history and career activity."
-            />
-          }
+            />,
+          )}
         />
 
         <Route
           path="/history/teams"
-          element={
+          element={withViewPermission(
+            "HISTORY",
             <PlaceholderPage
               title="Team History"
               description="Browse team history and past performances."
-            />
-          }
+            />,
+          )}
         />
 
         {/* Settings */}
         <Route
           path="/settings"
-          element={
+          element={withViewPermission(
+            "SETTINGS",
             <PlaceholderPage
               title="Settings"
               description="Configure CricketLocal application settings."
-            />
-          }
+            />,
+          )}
         />
 
         {/* Super Admin */}

@@ -72,14 +72,28 @@ function getTeamName(
 }
 
 export default function Matches() {
-  const { hasPermission } = usePermissions();
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
+
+  const canViewMatches = hasPermission("MATCHES", "VIEW");
+  const canCreateMatches = hasPermission("MATCHES", "CREATE");
+  const canEditMatches = hasPermission("MATCHES", "EDIT");
+
+  const canViewTeams = hasPermission("TEAMS", "VIEW");
+  const canViewSeries = hasPermission("SERIES", "VIEW");
+
+  // The Manage page currently loads data from all these modules.
+  const canOpenMatchPreparation =
+    canViewMatches &&
+    hasPermission("MATCH_PREPARATION", "VIEW") &&
+    hasPermission("PLAYERS", "VIEW");
+
+  const canCreateMatch = canCreateMatches && canViewTeams;
   const location = useLocation();
 
   const requestedStatus = new URLSearchParams(
     location.search,
   ).get("status");
 
-  const canEditMatches = hasPermission("MATCHES", "EDIT");
   const [matches, setMatches] = useState<MatchResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -146,7 +160,7 @@ export default function Matches() {
 
       const [teamsResponse, seriesResponse] = await Promise.all([
         getTeams(),
-        getSeries(),
+        canViewSeries ? getSeries() : Promise.resolve([] as SeriesResponse[]),
       ]);
 
       setTeams(teamsResponse);
@@ -163,8 +177,20 @@ export default function Matches() {
   }
 
   useEffect(() => {
+    if (permissionsLoading) {
+      setLoading(true);
+      return;
+    }
+
+    if (!canViewMatches) {
+      setMatches([]);
+      setError("You do not have permission to view matches.");
+      setLoading(false);
+      return;
+    }
+
     void loadMatches();
-  }, []);
+  }, [permissionsLoading, canViewMatches]);
 
   function openCreateModal() {
     setCreateError("");
@@ -376,7 +402,7 @@ async function handleAbandonMatch(
                       visibleMatches.length === 1 ? "" : "es"
                     }`}
               </div>
-
+              {canCreateMatch && (
               <button
                 type="button"
                 onClick={openCreateModal}
@@ -384,6 +410,7 @@ async function handleAbandonMatch(
               >
                 + Create Match
               </button>
+              )}
             </div>
           </div>
 
@@ -427,6 +454,7 @@ async function handleAbandonMatch(
                 Create your first CricketLocal match to get started.
               </p>
 
+              {canCreateMatch && (
               <button
                 type="button"
                 onClick={openCreateModal}
@@ -434,6 +462,7 @@ async function handleAbandonMatch(
               >
                 + Create Match
               </button>
+              )}
             </div>
           )}
 
@@ -576,12 +605,14 @@ async function handleAbandonMatch(
                       </TableCell>
                      <TableCell className="px-4 py-4 text-start">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                          to={`/matches/${match.id}`}
-                          className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
-                        >
-                          Manage
-                        </Link>
+                        {canOpenMatchPreparation && (
+                          <Link
+                            to={`/matches/${match.id}`}
+                            className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
+                          >
+                            Manage
+                          </Link>
+                        )}
                         {canEditMatches &&
                           (match.status === "SCHEDULED" || match.status === "LIVE") && (
                             <button

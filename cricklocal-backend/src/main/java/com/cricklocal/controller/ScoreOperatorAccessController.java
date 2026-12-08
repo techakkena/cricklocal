@@ -10,6 +10,7 @@ import com.cricklocal.service.AdminAccessService;
 import com.cricklocal.service.AuthenticationService;
 import com.cricklocal.service.ScoreOperatorAccessService;
 import com.cricklocal.service.ScoreOperatorSessionService;
+import com.cricklocal.service.PermissionAuthorizationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -25,17 +26,19 @@ public class ScoreOperatorAccessController {
     private final ScoreOperatorSessionService sessionService;
     private final AuthenticationService authenticationService;
     private final AdminAccessService adminAccessService;
-
+    private final PermissionAuthorizationService permissionAuthorizationService;
     public ScoreOperatorAccessController(
             ScoreOperatorAccessService accessService,
             ScoreOperatorSessionService sessionService,
             AuthenticationService authenticationService,
-            AdminAccessService adminAccessService
+            AdminAccessService adminAccessService,
+            PermissionAuthorizationService permissionAuthorizationService
     ) {
         this.accessService = accessService;
         this.sessionService = sessionService;
         this.authenticationService = authenticationService;
         this.adminAccessService = adminAccessService;
+        this.permissionAuthorizationService = permissionAuthorizationService;
     }
 
     @PostMapping("/{matchId}/score-operator/access")
@@ -98,43 +101,30 @@ public class ScoreOperatorAccessController {
     private User requireAdmin(Authentication authentication) {
 
         if (authentication == null
-                || !authentication.isAuthenticated()) {
-
-            throw new IllegalStateException(
-                    "User is not authenticated"
-            );
-        }
-
-        if (!(authentication.getPrincipal()
-                instanceof OAuth2User oauth2User)) {
-
-            throw new IllegalStateException(
-                    "Unsupported authentication provider"
-            );
+                || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
+                throw new ForbiddenException("User is not authenticated");
         }
 
         User user =
-                authenticationService
-                        .getUserForGoogleLogin(oauth2User);
+                authenticationService.getUserForGoogleLogin(oauth2User);
 
         if (user == null) {
-            throw new IllegalStateException(
-                    "Authenticated user not found"
-            );
+                throw new ForbiddenException("Authenticated user not found");
         }
+
+        boolean isSuperAdmin =
+                permissionAuthorizationService.isSuperAdmin(authentication);
 
         if (!Boolean.TRUE.equals(user.getActive())) {
-            throw new IllegalStateException(
-                    "User is inactive"
-            );
+                throw new ForbiddenException("User is inactive");
         }
 
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
-            throw new ForbiddenException(
-                    "Active admin access is required"
-            );
+        if (!isSuperAdmin
+                && !adminAccessService.hasActiveAdminAccess(user)) {
+                throw new ForbiddenException("Active admin access is required");
         }
 
         return user;
-    }
+   }
 }
