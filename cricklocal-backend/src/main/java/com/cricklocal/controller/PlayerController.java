@@ -8,6 +8,7 @@ import com.cricklocal.dto.PlayerRegistrationDetailResponse;
 import com.cricklocal.dto.PlayerRegistrationRegenerateResponse;
 import com.cricklocal.dto.PlayerRegistrationLinkResponse;
 import com.cricklocal.entity.User;
+import com.cricklocal.entity.UserRole;
 import com.cricklocal.exception.ForbiddenException;
 import com.cricklocal.service.AuthenticationService;
 import com.cricklocal.service.AdminAccessService;
@@ -95,7 +96,7 @@ public class PlayerController {
 
     @PostMapping("/local")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).CREATE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LOCAL_PLAYERS', T(com.cricklocal.entity.PermissionAction).CREATE)")
     public PlayerResponse createLocalPlayer(
                 @Valid @RequestBody CreatePlayerRequest request) {
 
@@ -137,13 +138,13 @@ public class PlayerController {
     }
 
     @GetMapping("/global")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'GLOBAL_PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<PlayerResponse> getGlobalPlayers() {
                 return playerService.getGlobalPlayers();
     }
 
     @GetMapping("/local")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LOCAL_PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<PlayerResponse> getLocalPlayers() {
                 return playerService.getLocalPlayers();
     }
@@ -182,11 +183,7 @@ public class PlayerController {
         User user =
                 authenticationService.getUserForGoogleLogin(oauth2User);
 
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
-            throw new ForbiddenException(
-                    "Active admin access is required"
-            );
-        }
+        requireAdminOrSuperAdminAccess(user);
 
         return playerImportService.importExcel(
                 file,
@@ -212,11 +209,7 @@ public class PlayerController {
         User user =
                 authenticationService.getUserForGoogleLogin(oauth2User);
 
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
-            throw new ForbiddenException(
-                    "Active admin access is required"
-            );
-        }
+        requireAdminOrSuperAdminAccess(user);
 
         return playerRegistrationManagementService.getRegistrations();
     }
@@ -243,10 +236,7 @@ public class PlayerController {
                 authenticationService
                         .getUserForGoogleLogin(oauth2User);
 
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
-            throw new ForbiddenException(
-                    "Active admin access is required");
-        }
+        requireAdminOrSuperAdminAccess(user);
 
         return playerRegistrationSummaryService.getSummary();
     }
@@ -274,10 +264,7 @@ public class PlayerController {
                 authenticationService
                         .getUserForGoogleLogin(oauth2User);
 
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
-            throw new ForbiddenException(
-                    "Active admin access is required");
-        }
+        requireAdminOrSuperAdminAccess(user);
 
         return playerRegistrationDetailService
                 .getRegistrationDetail(playerId);
@@ -307,10 +294,7 @@ public class PlayerController {
                 authenticationService
                         .getUserForGoogleLogin(oauth2User);
 
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
-            throw new ForbiddenException(
-                    "Active admin access is required");
-        }
+        requireAdminOrSuperAdminAccess(user);
 
         return playerRegistrationRegenerateService
                 .regenerateInvitation(playerId, user);
@@ -340,10 +324,7 @@ public class PlayerController {
                 authenticationService
                         .getUserForGoogleLogin(oauth2User);
 
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
-                throw new ForbiddenException(
-                        "Active admin access is required");
-        }
+        requireAdminOrSuperAdminAccess(user);
 
         return playerRegistrationRegenerateService
                 .createInvitation(playerId, user);
@@ -382,10 +363,7 @@ public class PlayerController {
                     "User is inactive");
         }
 
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
-            throw new ForbiddenException(
-                    "Active admin access is required");
-        }
+        requireAdminOrSuperAdminAccess(user);
 
         byte[] excel =
                 playerRegistrationExcelExportService
@@ -435,44 +413,52 @@ public class PlayerController {
                     "User is inactive");
         }
 
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
-            throw new ForbiddenException(
-                    "Active admin access is required");
-        }
+        requireAdminOrSuperAdminAccess(user);
 
         return playerRegistrationLinkService
                 .getRegistrationLink(playerId);
     }
 
     @PostMapping("/registrations/backfill-invitations")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYER_REGISTRATIONS', T(com.cricklocal.entity.PermissionAction).EDIT")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYER_REGISTRATIONS', T(com.cricklocal.entity.PermissionAction).EDIT)")
     public PlayerRegistrationInvitationBackfillService
-                .PlayerRegistrationInvitationBackfillResponse
-                backfillPlayerRegistrationInvitations(
-                        Authentication authentication) {
+                        .PlayerRegistrationInvitationBackfillResponse
+                        backfillPlayerRegistrationInvitations(
+                                Authentication authentication) {
 
-        if (authentication == null
-                || !authentication.isAuthenticated()) {
-                throw new IllegalStateException(
-                        "User is not authenticated");
+                if (authentication == null
+                        || !authentication.isAuthenticated()) {
+                        throw new IllegalStateException(
+                                "User is not authenticated");
+                }
+
+                if (!(authentication.getPrincipal()
+                        instanceof OAuth2User oauth2User)) {
+                        throw new IllegalStateException(
+                                "Unsupported authentication provider");
+                }
+
+                User user =
+                        authenticationService
+                                .getUserForGoogleLogin(oauth2User);
+
+                requireAdminOrSuperAdminAccess(user);
+
+
+                return playerRegistrationInvitationBackfillService
+                        .backfill(user);
         }
 
-        if (!(authentication.getPrincipal()
-                instanceof OAuth2User oauth2User)) {
-                throw new IllegalStateException(
-                        "Unsupported authentication provider");
+        private void requireAdminOrSuperAdminAccess(User user) {
+                if (user == null) {
+                        throw new ForbiddenException("Authenticated user not found");
+                }
+
+                if (user.getRole() != UserRole.SUPER_ADMIN
+                        && !adminAccessService.hasActiveAdminAccess(user)) {
+                        throw new ForbiddenException(
+                                "Active admin access is required"
+                        );
+                }
         }
-
-        User user =
-                authenticationService
-                        .getUserForGoogleLogin(oauth2User);
-
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
-                throw new ForbiddenException(
-                        "Active admin access is required");
-        }
-
-        return playerRegistrationInvitationBackfillService
-                .backfill(user);
-    }
 }

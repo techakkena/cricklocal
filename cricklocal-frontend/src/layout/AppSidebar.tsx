@@ -1,3 +1,4 @@
+import { usePermissions } from "../context/PermissionContext";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { Link, useLocation } from "react-router";
@@ -100,15 +101,66 @@ const superAdminItems: NavItem[] = [
   },
 ];
 
+const menuPermissionByPath: Record<string, string> = {
+  "/": "DASHBOARD",
+  "/teams": "TEAMS",
+  "/players": "PLAYERS",
+  "/global-players": "GLOBAL_PLAYERS",
+  "/local-players": "LOCAL_PLAYERS",
+  "/player-registrations": "PLAYER_REGISTRATIONS",
+  "/series": "SERIES",
+  "/matches": "MATCHES",
+
+  "/matches/upcoming": "MATCH_CENTER",
+  "/matches/live": "MATCH_CENTER",
+  "/matches/history": "HISTORY",
+
+  "/live-scoring": "LIVE_SCORING",
+  "/scorecards": "SCORECARDS",
+
+  "/statistics/batting": "STATISTICS",
+  "/statistics/bowling": "STATISTICS",
+  "/statistics/fielding": "STATISTICS",
+  "/statistics/leaderboards": "LEADERBOARDS",
+
+  "/history/matches": "HISTORY",
+  "/history/players": "HISTORY",
+  "/history/teams": "HISTORY",
+
+  "/settings": "SETTINGS",
+};
 
 const AppSidebar: React.FC = () => {
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const location = useLocation();
   const { user } = useAuth();
-
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
   const isAdmin = user?.adminAccess?.active === true;
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
 
+  const canSeePath = (path: string): boolean => {
+    if (permissionsLoading) {
+      return false;
+    }
+
+    if (path === "/admin/user-permissions") {
+      return isSuperAdmin;
+    }
+
+    if (
+      path === "/player-registrations" &&
+      !isAdmin &&
+      !isSuperAdmin
+    ) {
+      return false;
+    }
+
+    const moduleKey = menuPermissionByPath[path];
+
+    return moduleKey
+      ? hasPermission(moduleKey, "VIEW")
+      : false;
+  };
 
   const [openSubmenu, setOpenSubmenu] = useState<{
     type: "main" | "others" | "superAdmin";
@@ -186,9 +238,17 @@ const AppSidebar: React.FC = () => {
   ) => (
     <ul className="flex flex-col gap-4">
       {items.map((nav, index) => {
-        if (nav.name === "Player Registrations" && !isAdmin) {
-          return null;
-        }
+  if (nav.path && !canSeePath(nav.path)) {
+    return null;
+  }
+
+  const visibleSubItems = nav.subItems
+    ? nav.subItems.filter((subItem) => canSeePath(subItem.path))
+    : [];
+
+  if (nav.subItems && visibleSubItems.length === 0) {
+    return null;
+  }
 
         return (
           <li key={nav.name}>
@@ -279,7 +339,7 @@ const AppSidebar: React.FC = () => {
                   }}
                 >
                   <ul className="mt-2 space-y-1 ml-9">
-                    {nav.subItems.map((subItem) => (
+                    {visibleSubItems.map((subItem) => (
                       <li key={subItem.name}>
                         <Link
                           to={subItem.path}

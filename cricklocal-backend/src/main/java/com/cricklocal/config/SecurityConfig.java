@@ -6,7 +6,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
 import org.springframework.security.access.expression.method.MethodSecurityExpressionHandler;
-import org.springframework.security.access.expression.method.MethodSecurityExpressionHandler;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.client.web.AuthorizationRequestRepository;
@@ -20,6 +19,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import java.util.Arrays;
 
 @EnableMethodSecurity
@@ -61,29 +63,46 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
 
-                        // Public APIs
-                        .requestMatchers(
-                                "/api/player-registration/invitations/**",
-                                "/api/matches/*/scorecard"
-                        ).permitAll()
-
-                        // Registration/import APIs require authentication.
-                        // Admin entitlement is checked by the controller.
-                        .requestMatchers(
-                                "/api/players/registrations/**",
-                                "/api/players/import/**"
-                        ).authenticated()
-
-                        // Existing APIs are migrated incrementally.
-                        .requestMatchers("/api/**").permitAll()
-
-                        // OAuth endpoints
+                        // OAuth login and callback
                         .requestMatchers(
                                 "/oauth2/**",
                                 "/login/**"
                         ).permitAll()
 
+                        // Public registration invitation lookup
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/player-registration/invitations/*"
+                        ).permitAll()
+
+                        // Public scorecard, protected by its method-level permission
+                        // or a valid public display token
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/matches/*/scorecard"
+                        ).permitAll()
+
+                        // Public token validation endpoints
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/matches/score-display/access/*"
+                        ).permitAll()
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/matches/score-operator/access/validate"
+                        ).permitAll()
+
+                        // All remaining APIs require authentication
+                        .requestMatchers("/api/**").authenticated()
+
                         .anyRequest().permitAll()
+                )
+                .exceptionHandling(exception -> exception
+                        .defaultAuthenticationEntryPointFor(
+                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
+                                request -> request.getServletPath().startsWith("/api/")
+                        )
                 )
 
                 .oauth2Login(oauth2 -> oauth2

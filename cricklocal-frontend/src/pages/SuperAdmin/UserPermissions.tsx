@@ -224,10 +224,19 @@ export default function UserPermissions() {
     allowed: boolean | null
   ) {
     const key = permissionKey(permission);
-
     const originalOverride = permission.override;
 
-    if (allowed === originalOverride) {
+    const baselineValue =
+      originalOverride === null
+        ? permission.effective
+        : originalOverride;
+
+    const returnsToBaseline =
+      allowed === null
+        ? originalOverride === null
+        : allowed === baselineValue;
+
+    if (returnsToBaseline) {
       setPendingChanges((current) => {
         const next = { ...current };
         delete next[key];

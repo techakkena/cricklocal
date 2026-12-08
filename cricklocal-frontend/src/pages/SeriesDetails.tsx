@@ -1,3 +1,4 @@
+import { usePermissions } from "../context/PermissionContext";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
@@ -96,6 +97,11 @@ function FixtureTeams({ match }: { match: SeriesMatchResponse }) {
 export default function SeriesDetails() {
   const { seriesId } = useParams<{ seriesId: string }>();
   const navigate = useNavigate();
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
+
+  const canViewSeries = hasPermission("SERIES", "VIEW");
+  const canViewMatches = hasPermission("MATCHES", "VIEW");
+  const canViewScorecards = hasPermission("SCORECARDS", "VIEW");
   const [details, setDetails] = useState<SeriesDetailsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -106,6 +112,17 @@ export default function SeriesDetails() {
     async function loadDetails() {
       if (!seriesId || !Number.isInteger(Number(seriesId))) {
         setError("Invalid series identifier.");
+        setLoading(false);
+        return;
+      }
+      if (permissionsLoading) {
+        setLoading(true);
+        return;
+      }
+
+      if (!canViewSeries) {
+        setDetails(null);
+        setError("You do not have permission to view series details.");
         setLoading(false);
         return;
       }
@@ -135,7 +152,7 @@ export default function SeriesDetails() {
     return () => {
       cancelled = true;
     };
-  }, [seriesId]);
+  }, [seriesId, permissionsLoading, canViewSeries]);
 
   if (loading) {
     return (
@@ -293,14 +310,16 @@ export default function SeriesDetails() {
                   </div>
 
                   <div className="flex shrink-0 gap-2">
-                    {match.status === "COMPLETED" ? (
+                    {match.status === "COMPLETED" && canViewScorecards && (
                       <Link
                         to={`/scorecards/${match.id}`}
                         className="rounded-lg bg-brand-50 px-3 py-2 text-sm font-medium text-brand-600 hover:bg-brand-100 dark:bg-brand-500/10 dark:text-brand-400"
                       >
                         View Scorecard
                       </Link>
-                    ) : (
+                    )}
+
+                    {match.status !== "COMPLETED" && canViewMatches && (
                       <Link
                         to={`/matches/${match.id}`}
                         className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
