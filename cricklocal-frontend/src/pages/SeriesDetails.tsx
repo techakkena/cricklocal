@@ -4,7 +4,14 @@ import { Link, useNavigate, useParams } from "react-router";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
 import Badge from "../components/ui/badge/Badge";
-import { getSeriesDetails } from "../api/seriesApi";
+import {
+  getSeriesDetails,
+  getSeriesPublicAccess,
+  generateSeriesPublicAccess,
+  revokeSeriesPublicAccess,
+} from "../api/seriesApi";
+
+import type { SeriesPublicAccessResponse } from "../api/seriesApi";
 import type {
   SeriesDetailsResponse,
   SeriesMatchResponse,
@@ -180,10 +187,20 @@ export default function SeriesDetails() {
   const canViewSeries = hasPermission("SERIES", "VIEW");
   const canViewMatches = hasPermission("MATCHES", "VIEW");
   const canViewScorecards = hasPermission("SCORECARDS", "VIEW");
+  const canEditSeries = hasPermission("SERIES", "EDIT");
+
+  const [publicAccess, setPublicAccess] =
+    useState<SeriesPublicAccessResponse | null>(null);
+  const [publicLinkLoading, setPublicLinkLoading] = useState(false);
+  const [publicLinkBusy, setPublicLinkBusy] = useState(false);
+  const [publicLinkMessage, setPublicLinkMessage] = useState("");
+  const [publicLinkError, setPublicLinkError] = useState("");
+
   const [details, setDetails] = useState<SeriesDetailsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Load series details
   useEffect(() => {
     let cancelled = false;
 
@@ -193,6 +210,7 @@ export default function SeriesDetails() {
         setLoading(false);
         return;
       }
+
       if (permissionsLoading) {
         setLoading(true);
         return;
@@ -208,14 +226,18 @@ export default function SeriesDetails() {
       try {
         setLoading(true);
         setError("");
+
         const response = await getSeriesDetails(Number(seriesId));
+
         if (!cancelled) {
           setDetails(response);
         }
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof Error ? err.message : "Unable to load series details.",
+            err instanceof Error
+              ? err.message
+              : "Unable to load series details.",
           );
         }
       } finally {
@@ -231,6 +253,123 @@ export default function SeriesDetails() {
       cancelled = true;
     };
   }, [seriesId, permissionsLoading, canViewSeries]);
+
+  // Load existing public-link status for users with SERIES.EDIT
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadPublicAccess() {
+      if (
+        !seriesId ||
+        !Number.isInteger(Number(seriesId)) ||
+        permissionsLoading ||
+        !canEditSeries
+      ) {
+        return;
+      }
+
+      try {
+        setPublicLinkLoading(true);
+        setPublicLinkError("");
+
+        const response = await getSeriesPublicAccess(Number(seriesId));
+
+        if (!cancelled) {
+          setPublicAccess(response);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setPublicLinkError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load public-link status.",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setPublicLinkLoading(false);
+        }
+      }
+    }
+
+    loadPublicAccess();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [seriesId, permissionsLoading, canEditSeries]);
+
+  // Generate or retrieve the active public link
+  async function handleGeneratePublicLink() {
+    if (!seriesId) return;
+
+    try {
+      setPublicLinkBusy(true);
+      setPublicLinkError("");
+      setPublicLinkMessage("");
+
+      const response = await generateSeriesPublicAccess(Number(seriesId));
+
+      setPublicAccess(response);
+      setPublicLinkMessage("Public series link is ready.");
+    } catch (err) {
+      setPublicLinkError(
+        err instanceof Error
+          ? err.message
+          : "Unable to generate public link.",
+      );
+    } finally {
+      setPublicLinkBusy(false);
+    }
+  }
+
+  // Copy the public link
+  async function handleCopyPublicLink() {
+    if (!publicAccess?.active || !publicAccess.accessToken) return;
+
+    const publicUrl =
+      `${window.location.origin}/series/public/${publicAccess.accessToken}`;
+
+    try {
+      await navigator.clipboard.writeText(publicUrl);
+      setPublicLinkMessage("Public link copied successfully.");
+      setPublicLinkError("");
+    } catch {
+      setPublicLinkError("Unable to copy the link. Please copy it manually.");
+    }
+  }
+
+  // Revoke the active public link
+  async function handleRevokePublicLink() {
+    if (!seriesId) return;
+
+    if (
+      !window.confirm(
+        "Are you sure you want to revoke this public series link?",
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setPublicLinkBusy(true);
+      setPublicLinkError("");
+      setPublicLinkMessage("");
+
+      await revokeSeriesPublicAccess(Number(seriesId));
+
+      const response = await getSeriesPublicAccess(Number(seriesId));
+      setPublicAccess(response);
+
+      setPublicLinkMessage("Public series link has been revoked.");
+    } catch (err) {
+      setPublicLinkError(
+        err instanceof Error ? err.message : "Unable to revoke public link.",
+      );
+    } finally {
+      setPublicLinkBusy(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -375,7 +514,77 @@ export default function SeriesDetails() {
             </div>
           </div>
         </div>
+        {canEditSeries && (
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+          <div>
+            <h3 className="font-semibold text-gray-800 dark:text-white/90">
+              Public Series Link
+            </h3>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Share this link with anyone to view series fixtures, results,
+              points table and player performance without signing in.
+            </p>
+          </div>
 
+          {publicLinkLoading ? (
+            <p className="mt-4 text-sm text-gray-500">
+              Checking public-link status...
+            </p>
+          ) : publicAccess?.active && publicAccess.accessToken ? (
+            <div className="mt-4 space-y-3">
+              <input
+                type="text"
+                readOnly
+                value={`${window.location.origin}/series/public/${publicAccess.accessToken}`}
+                className="w-full rounded-lg border border-gray-300 bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+              />
+
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={handleCopyPublicLink}
+                  disabled={publicLinkBusy}
+                  className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                >
+                  Copy Public Link
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRevokePublicLink}
+                  disabled={publicLinkBusy}
+                  className="rounded-lg border border-error-300 px-4 py-2 text-sm font-medium text-error-600 hover:bg-error-50 disabled:opacity-50 dark:border-error-500/30 dark:text-error-400"
+                >
+                  Revoke Link
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={handleGeneratePublicLink}
+                disabled={publicLinkBusy}
+                className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+              >
+                {publicLinkBusy ? "Generating..." : "Generate Public Link"}
+              </button>
+            </div>
+          )}
+
+          {publicLinkMessage && (
+            <p className="mt-3 text-sm text-green-600 dark:text-green-400">
+              {publicLinkMessage}
+            </p>
+          )}
+
+          {publicLinkError && (
+            <p className="mt-3 text-sm text-error-600 dark:text-error-400">
+              {publicLinkError}
+            </p>
+          )}
+        </div>
+      )}
         <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
           <div className="border-b border-gray-100 px-5 py-4 dark:border-gray-800">
             <h3 className="font-semibold text-gray-800 dark:text-white/90">

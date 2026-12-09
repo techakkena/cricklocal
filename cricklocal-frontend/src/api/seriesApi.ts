@@ -11,7 +11,7 @@ export interface CreateSeriesRequest {
   endDate?: string;
 }
 
-export interface UpdateSeriesRequest extends CreateSeriesRequest {}
+export type UpdateSeriesRequest = CreateSeriesRequest;
 
 export interface AddTeamToSeriesRequest {
   teamId: number;
@@ -102,3 +102,45 @@ export function removePlayerFromSeries(
     `/api/series/${seriesId}/players/${playerId}`,
   );
 }
+
+export interface SeriesPublicAccessResponse {
+  seriesId: number;
+  active: boolean;
+  accessToken: string | null;
+  createdAt: string | null;
+}
+
+export function getSeriesPublicAccess(
+  seriesId: number,
+): Promise<SeriesPublicAccessResponse> {
+  return apiGet<SeriesPublicAccessResponse>(
+    `/api/series/${seriesId}/public-access`,
+  );
+}
+
+export function generateSeriesPublicAccess(
+  seriesId: number,
+): Promise<SeriesPublicAccessResponse> {
+  return apiPost<SeriesPublicAccessResponse>(
+    `/api/series/${seriesId}/public-access`,
+    {},
+  );
+}
+
+export function revokeSeriesPublicAccess(
+  seriesId: number,
+): Promise<void> {
+  return apiDelete<void>(
+    `/api/series/${seriesId}/public-access`,
+  );
+}
+
+export function getPublicSeriesDetails(
+  token: string,
+): Promise<SeriesDetailsResponse> {
+  return apiGet<SeriesDetailsResponse>(
+    `/api/series/public/${encodeURIComponent(token)}`,
+  );
+}
+
+

@@ -41,6 +41,8 @@ import {PermissionProvider, usePermissions } from "./context/PermissionContext";
 
 import type { PermissionAction } from "./api/types";
 
+import PublicSeriesDisplay from "./pages/PublicSeriesDisplay";
+
 import SuperAdminRoute from "./components/auth/SuperAdminRoute";
 import UserPermissions from "./pages/SuperAdmin/UserPermissions";
 
@@ -136,6 +138,12 @@ function AppContent() {
     location.pathname.startsWith("/score/operator/") ||
     location.pathname.startsWith("/score/match/") ||
     location.pathname.startsWith("/score/display/");
+  
+  const isPublicSeriesRoute =
+      location.pathname.startsWith("/series/public/");
+
+  const bypassAuthentication =
+      isScoreOperatorRoute || isPublicSeriesRoute;
 
   const routes = (
     <Routes>
@@ -415,6 +423,12 @@ function AppContent() {
         element={<ScoreDisplay />}
       />
 
+      {/* Public Series Display */}
+      <Route
+        path="/series/public/:token"
+        element={<PublicSeriesDisplay />}
+      />
+
       {/* Fallback */}
       <Route path="*" element={<NotFound />} />
     </Routes>
@@ -426,7 +440,7 @@ function AppContent() {
    * All other CricketLocal routes continue to use
    * the existing authentication system.
    */
-  if (isScoreOperatorRoute) {
+  if (bypassAuthentication) {
     return routes;
   }
 

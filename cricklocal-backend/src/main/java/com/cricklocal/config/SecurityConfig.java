@@ -92,7 +92,10 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/api/matches/score-operator/access/validate"
                         ).permitAll()
-
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/series/public/*"
+                        ).permitAll()
                         // All remaining APIs require authentication
                         .requestMatchers("/api/**").authenticated()
 
