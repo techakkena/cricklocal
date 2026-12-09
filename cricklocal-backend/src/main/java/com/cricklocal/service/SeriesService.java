@@ -8,6 +8,9 @@ import com.cricklocal.dto.SeriesStandingResponse;
 import com.cricklocal.dto.SeriesTeamResponse;
 import com.cricklocal.dto.MatchTeamResponse;
 import com.cricklocal.dto.UpdateSeriesRequest;
+import com.cricklocal.dto.SeriesBattingLeaderResponse;
+import com.cricklocal.dto.SeriesBowlingLeaderResponse;
+import com.cricklocal.dto.SeriesFieldingLeaderResponse;
 import com.cricklocal.entity.Match;
 import com.cricklocal.entity.MatchResult;
 import com.cricklocal.entity.MatchTeam;
@@ -24,8 +27,12 @@ import com.cricklocal.repository.MatchTeamRepository;
 import com.cricklocal.repository.SeriesRepository;
 import com.cricklocal.repository.SeriesTeamRepository;
 import com.cricklocal.repository.TeamRepository;
+import com.cricklocal.repository.BattingInningsRepository;
+import com.cricklocal.repository.BowlingInningsRepository;
+import com.cricklocal.repository.FieldingEventRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.PageRequest;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -46,6 +53,9 @@ public class SeriesService {
     private final MatchTeamRepository matchTeamRepository;
     private final MatchResultRepository matchResultRepository;
     private final SeriesStatusService seriesStatusService;
+    private final BattingInningsRepository battingInningsRepository;
+    private final BowlingInningsRepository bowlingInningsRepository;
+    private final FieldingEventRepository fieldingEventRepository;
 
     public SeriesService(
             SeriesRepository seriesRepository,
@@ -54,7 +64,10 @@ public class SeriesService {
             MatchRepository matchRepository,
             MatchTeamRepository matchTeamRepository,
             MatchResultRepository matchResultRepository,
-            SeriesStatusService seriesStatusService) {
+            SeriesStatusService seriesStatusService,
+            BattingInningsRepository battingInningsRepository,
+            BowlingInningsRepository bowlingInningsRepository,
+            FieldingEventRepository fieldingEventRepository) {
         this.seriesRepository = seriesRepository;
         this.seriesTeamRepository = seriesTeamRepository;
         this.teamRepository = teamRepository;
@@ -62,6 +75,9 @@ public class SeriesService {
         this.matchTeamRepository = matchTeamRepository;
         this.matchResultRepository = matchResultRepository;
         this.seriesStatusService = seriesStatusService;
+        this.battingInningsRepository = battingInningsRepository;
+        this.bowlingInningsRepository = bowlingInningsRepository;
+        this.fieldingEventRepository = fieldingEventRepository;
     }
 
     @Transactional
@@ -247,7 +263,73 @@ public class SeriesService {
         response.setSeries(toSeriesResponse(series));
         response.setMatches(matchResponses);
         response.setStandings(standings);
+        response.setTopBatsmen(getTopSeriesBatsmen(seriesId));
+        response.setTopBowlers(getTopSeriesBowlers(seriesId));
+        response.setTopFielders(getTopSeriesFielders(seriesId));
         return response;
+    }
+
+    private List<SeriesBattingLeaderResponse> getTopSeriesBatsmen(Long seriesId) {
+        List<Object[]> rows = battingInningsRepository.findTopSeriesBatsmen(
+                seriesId, MatchStatus.COMPLETED, PageRequest.of(0, 5));
+
+        List<SeriesBattingLeaderResponse> result = new ArrayList<>();
+        long rank = 1;
+
+        for (Object[] row : rows) {
+            result.add(new SeriesBattingLeaderResponse(
+                    rank++,
+                    ((Number) row[0]).longValue(),
+                    (String) row[1],
+                    ((Number) row[2]).longValue(),
+                    ((Number) row[3]).longValue(),
+                    ((Number) row[4]).longValue(),
+                    ((Number) row[5]).longValue()
+            ));
+        }
+        return result;
+    }
+
+    private List<SeriesBowlingLeaderResponse> getTopSeriesBowlers(Long seriesId) {
+        List<Object[]> rows = bowlingInningsRepository.findTopSeriesBowlers(
+                seriesId, MatchStatus.COMPLETED, PageRequest.of(0, 5));
+
+        List<SeriesBowlingLeaderResponse> result = new ArrayList<>();
+        long rank = 1;
+
+        for (Object[] row : rows) {
+            result.add(new SeriesBowlingLeaderResponse(
+                    rank++,
+                    ((Number) row[0]).longValue(),
+                    (String) row[1],
+                    ((Number) row[2]).longValue(),
+                    ((Number) row[3]).longValue(),
+                    ((Number) row[4]).longValue(),
+                    ((Number) row[5]).longValue()
+            ));
+        }
+        return result;
+    }
+
+    private List<SeriesFieldingLeaderResponse> getTopSeriesFielders(Long seriesId) {
+        List<Object[]> rows = fieldingEventRepository.findTopSeriesFielders(
+                seriesId, MatchStatus.COMPLETED, PageRequest.of(0, 5));
+
+        List<SeriesFieldingLeaderResponse> result = new ArrayList<>();
+        long rank = 1;
+
+        for (Object[] row : rows) {
+            result.add(new SeriesFieldingLeaderResponse(
+                    rank++,
+                    ((Number) row[0]).longValue(),
+                    (String) row[1],
+                    ((Number) row[2]).longValue(),
+                    ((Number) row[3]).longValue(),
+                    ((Number) row[4]).longValue(),
+                    ((Number) row[5]).longValue()
+            ));
+        }
+        return result;
     }
 
     @Transactional

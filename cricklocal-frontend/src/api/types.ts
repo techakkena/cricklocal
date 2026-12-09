@@ -269,10 +269,43 @@ export interface SeriesStandingResponse {
   points: number;
 }
 
+export interface SeriesBattingLeaderResponse {
+  rank: number;
+  playerId: number;
+  playerName: string;
+  runs: number;
+  ballsFaced: number;
+  fours: number;
+  sixes: number;
+}
+
+export interface SeriesBowlingLeaderResponse {
+  rank: number;
+  playerId: number;
+  playerName: string;
+  wickets: number;
+  runsConceded: number;
+  ballsBowled: number;
+  maidens: number;
+}
+
+export interface SeriesFieldingLeaderResponse {
+  rank: number;
+  playerId: number;
+  playerName: string;
+  dismissals: number;
+  catches: number;
+  runOuts: number;
+  stumpings: number;
+}
+
 export interface SeriesDetailsResponse {
   series: SeriesResponse;
   matches: SeriesMatchResponse[];
   standings: SeriesStandingResponse[];
+  topBatsmen: SeriesBattingLeaderResponse[];
+  topBowlers: SeriesBowlingLeaderResponse[];
+  topFielders: SeriesFieldingLeaderResponse[];
 }
 
 export interface MatchLineupResponse {

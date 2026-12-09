@@ -3,9 +3,11 @@ package com.cricklocal.repository;
 import com.cricklocal.entity.BattingInnings;
 import com.cricklocal.entity.Innings;
 import com.cricklocal.entity.Player;
+import com.cricklocal.enums.MatchStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import com.cricklocal.enums.MatchStatus;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -67,4 +69,26 @@ public interface BattingInningsRepository
                 order by sum(bi.runs) desc
                 """)
     List<Object[]> findTopRunScorers(MatchStatus status);
+
+    @Query("""
+                select bi.player.id,
+                        bi.player.displayName,
+                        sum(bi.runs),
+                        sum(bi.ballsFaced),
+                        sum(bi.fours),
+                        sum(bi.sixes)
+                from BattingInnings bi
+                where bi.innings.match.series.id = :seriesId
+                and bi.innings.match.status = :status
+                group by bi.player.id, bi.player.displayName
+                having sum(bi.runs) > 0
+                order by sum(bi.runs) desc,
+                        sum(bi.ballsFaced) asc,
+                        bi.player.displayName asc
+                """)
+                List<Object[]> findTopSeriesBatsmen(
+                        @Param("seriesId") Long seriesId,
+                        @Param("status") MatchStatus status,
+                        Pageable pageable
+    );
 }

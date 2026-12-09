@@ -3,9 +3,11 @@ package com.cricklocal.repository;
 import com.cricklocal.entity.BowlingInnings;
 import com.cricklocal.entity.Innings;
 import com.cricklocal.entity.Player;
+import com.cricklocal.enums.MatchStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import com.cricklocal.enums.MatchStatus;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -68,4 +70,27 @@ public interface BowlingInningsRepository
                 order by sum(bi.wickets) desc
                 """)
     List<Object[]> findTopWicketTakers(MatchStatus status);
+
+    @Query("""
+                select bi.player.id,
+                        bi.player.displayName,
+                        sum(bi.wickets),
+                        sum(bi.runsConceded),
+                        sum(bi.ballsBowled),
+                        sum(bi.maidens)
+                from BowlingInnings bi
+                where bi.innings.match.series.id = :seriesId
+                and bi.innings.match.status = :status
+                group by bi.player.id, bi.player.displayName
+                having sum(bi.wickets) > 0
+                order by sum(bi.wickets) desc,
+                        sum(bi.runsConceded) asc,
+                        sum(bi.ballsBowled) asc,
+                        bi.player.displayName asc
+                """)
+                List<Object[]> findTopSeriesBowlers(
+                        @Param("seriesId") Long seriesId,
+                        @Param("status") MatchStatus status,
+                        Pageable pageable
+   );
 }

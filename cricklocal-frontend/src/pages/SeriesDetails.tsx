@@ -94,6 +94,84 @@ function FixtureTeams({ match }: { match: SeriesMatchResponse }) {
   );
 }
 
+type SeriesLeaderboardItem = {
+  rank: number;
+  playerId: number;
+  playerName: string;
+  value: string;
+  details: string;
+};
+
+function SeriesLeaderboardCard({
+  title,
+  metricLabel,
+  items,
+}: {
+  title: string;
+  metricLabel: string;
+  items: SeriesLeaderboardItem[];
+}) {
+  return (
+    <div className="min-w-0 rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="border-b border-gray-100 px-5 py-4 dark:border-gray-800">
+        <h3 className="font-semibold text-gray-800 dark:text-white/90">
+          {title}
+        </h3>
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          Top five performers in this series
+        </p>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+          No completed-match statistics available yet.
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="min-w-full">
+            <thead className="bg-gray-50 dark:bg-white/[0.03]">
+              <tr>
+                <th className="px-3 py-3 text-left text-xs font-semibold text-gray-500">
+                  #
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-semibold text-gray-500">
+                  Player
+                </th>
+                <th className="px-3 py-3 text-right text-xs font-semibold text-gray-500">
+                  {metricLabel}
+                </th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+              {items.map((item) => (
+                <tr key={item.playerId}>
+                  <td className="px-3 py-3 text-sm font-semibold text-gray-400">
+                    {item.rank}
+                  </td>
+
+                  <td className="px-3 py-3">
+                    <p className="whitespace-nowrap text-sm font-medium text-gray-800 dark:text-white/90">
+                      {item.playerName}
+                    </p>
+                    <p className="mt-1 whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">
+                      {item.details}
+                    </p>
+                  </td>
+
+                  <td className="whitespace-nowrap px-3 py-3 text-right text-sm font-bold text-gray-800 dark:text-white/90">
+                    {item.value}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function SeriesDetails() {
   const { seriesId } = useParams<{ seriesId: string }>();
   const navigate = useNavigate();
@@ -187,7 +265,46 @@ export default function SeriesDetails() {
     );
   }
 
-  const { series, matches, standings } = details;
+  const {
+    series,
+    matches,
+    standings,
+    topBatsmen: rawTopBatsmen,
+    topBowlers: rawTopBowlers,
+    topFielders: rawTopFielders,
+  } = details;
+
+  const topBatsmen = (rawTopBatsmen ?? []).map((player) => ({
+    rank: player.rank,
+    playerId: player.playerId,
+    playerName: player.playerName,
+    value: `${player.runs} runs`,
+    details: `${player.ballsFaced} balls · ${player.fours} fours · ${player.sixes} sixes`,
+  }));
+
+  const topBowlers = (rawTopBowlers ?? []).map((player) => {
+    const overs = `${Math.floor(player.ballsBowled / 6)}.${player.ballsBowled % 6}`;
+    const economy =
+      player.ballsBowled > 0
+        ? (player.runsConceded / (player.ballsBowled / 6)).toFixed(2)
+        : "0.00";
+
+    return {
+      rank: player.rank,
+      playerId: player.playerId,
+      playerName: player.playerName,
+      value: `${player.wickets} wickets`,
+      details: `${overs} overs · ${player.runsConceded} runs · Econ ${economy}`,
+    };
+  });
+
+  const topFielders = (rawTopFielders ?? []).map((player) => ({
+    rank: player.rank,
+    playerId: player.playerId,
+    playerName: player.playerName,
+    value: `${player.dismissals} dismissals`,
+    details: `${player.catches} catches · ${player.runOuts} run-outs · ${player.stumpings} stumpings`,
+  }));
   const finalMatches = matches.filter(
     (match) => match.status === "COMPLETED" || match.status === "ABANDONED",
   ).length;
@@ -333,7 +450,38 @@ export default function SeriesDetails() {
             </div>
           )}
         </div>
+        {/* Series Performance */}
+        <div className="space-y-4">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
+              Series Performance
+            </h3>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Leading batsmen, bowlers and fielders based on completed
+              matches in {series.name}.
+            </p>
+          </div>
 
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+            <SeriesLeaderboardCard
+              title="Top 5 Batsmen"
+              metricLabel="Runs"
+              items={topBatsmen}
+            />
+
+            <SeriesLeaderboardCard
+              title="Top 5 Bowlers"
+              metricLabel="Wickets"
+              items={topBowlers}
+            />
+
+            <SeriesLeaderboardCard
+              title="Top 5 Fielders"
+              metricLabel="Dismissals"
+              items={topFielders}
+            />
+          </div>
+        </div>
         <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
           <div className="border-b border-gray-100 px-5 py-4 dark:border-gray-800">
             <h3 className="font-semibold text-gray-800 dark:text-white/90">
