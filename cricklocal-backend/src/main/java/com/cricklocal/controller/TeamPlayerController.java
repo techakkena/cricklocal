@@ -330,36 +330,19 @@ public class TeamPlayerController {
                 Player player,
                 Team targetTeam) {
 
-        // Rule 1: A player cannot switch teams within an active series.
+        // A player can represent different teams in different series.
+        // But the player cannot represent two teams in the same series.
         if (teamPlayerRepository.existsAssignmentInAnotherTeamOfActiveSeries(
                 player,
                 targetTeam)) {
 
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT,
-                        "Player is already allocated to another team in an active series. "
-                                + "A player must represent the same team throughout a series."
+                        "Player is already allocated to another team in this series. "
+                                + "A player can represent only one team in a series."
                 );
         }
-
-        // Rule 2: A scheduled or live fixture prevents transfer.
-        // Check even if the previous team membership is inactive.
-        List<Match> openMatches =
-                teamPlayerRepository.findOpenMatchesForPlayer(
-                        player,
-                        BLOCKING_MATCH_STATUSES
-                );
-
-        if (!openMatches.isEmpty()) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        buildScheduledMatchMessage(player, openMatches.get(0))
-                );
-        }
-
-        // No blanket restriction on memberships in different series.
-        // A player may belong to different teams in different series.
-    }
+   }
 
     private String buildScheduledMatchMessage(Player player, Match match) {
         String scheduledAt = match.getScheduledAt() == null

@@ -11,12 +11,15 @@ import com.cricklocal.dto.UpdateSeriesRequest;
 import com.cricklocal.dto.SeriesBattingLeaderResponse;
 import com.cricklocal.dto.SeriesBowlingLeaderResponse;
 import com.cricklocal.dto.SeriesFieldingLeaderResponse;
+import com.cricklocal.dto.UpdateSeriesDrawRequest;
 import com.cricklocal.entity.Match;
 import com.cricklocal.entity.MatchResult;
 import com.cricklocal.entity.MatchTeam;
 import com.cricklocal.entity.Series;
 import com.cricklocal.entity.SeriesTeam;
 import com.cricklocal.entity.Team;
+import com.cricklocal.entity.SeriesStage;
+import com.cricklocal.repository.SeriesStageRepository;
 import com.cricklocal.enums.MatchResultType;
 import com.cricklocal.enums.MatchStatus;
 import com.cricklocal.enums.SeriesStatus;
@@ -39,6 +42,9 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 
 @Service
 public class SeriesService {
@@ -56,6 +62,7 @@ public class SeriesService {
     private final BattingInningsRepository battingInningsRepository;
     private final BowlingInningsRepository bowlingInningsRepository;
     private final FieldingEventRepository fieldingEventRepository;
+    private final SeriesStageRepository seriesStageRepository;
 
     public SeriesService(
             SeriesRepository seriesRepository,
@@ -67,7 +74,8 @@ public class SeriesService {
             SeriesStatusService seriesStatusService,
             BattingInningsRepository battingInningsRepository,
             BowlingInningsRepository bowlingInningsRepository,
-            FieldingEventRepository fieldingEventRepository) {
+            FieldingEventRepository fieldingEventRepository,
+            SeriesStageRepository seriesStageRepository) {
         this.seriesRepository = seriesRepository;
         this.seriesTeamRepository = seriesTeamRepository;
         this.teamRepository = teamRepository;
@@ -78,6 +86,7 @@ public class SeriesService {
         this.battingInningsRepository = battingInningsRepository;
         this.bowlingInningsRepository = bowlingInningsRepository;
         this.fieldingEventRepository = fieldingEventRepository;
+        this.seriesStageRepository = seriesStageRepository;
     }
 
     @Transactional
@@ -333,6 +342,94 @@ public class SeriesService {
     }
 
     @Transactional
+    public SeriesResponse updateSeriesDraw(
+            Long seriesId,
+            UpdateSeriesDrawRequest request) {
+
+        Series series = findSeries(seriesId);
+
+        if (series.getStatus() == SeriesStatus.COMPLETED
+                || series.getStatus() == SeriesStatus.CANCELLED) {
+            throw new IllegalArgumentException(
+                    "Draw cannot be changed after series completion or cancellation");
+        }
+
+        List<SeriesTeam> seriesTeams =
+                seriesTeamRepository.findBySeries(series);
+
+        if (seriesTeams.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Add participating teams before arranging the draw");
+        }
+
+        if (request.assignments().size() != seriesTeams.size()) {
+            throw new IllegalArgumentException(
+                    "Draw must contain every participating team exactly once");
+        }
+
+        Map<Long, Integer> drawByTeam = new HashMap<>();
+        Set<Integer> usedNumbers = new HashSet<>();
+
+        for (UpdateSeriesDrawRequest.Assignment assignment
+                : request.assignments()) {
+
+            if (assignment.teamId() == null
+                    || assignment.drawNumber() == null
+                    || assignment.drawNumber() < 1) {
+                throw new IllegalArgumentException(
+                        "Every team must have a valid positive draw number");
+            }
+
+            if (drawByTeam.putIfAbsent(
+                    assignment.teamId(),
+                    assignment.drawNumber()) != null) {
+                throw new IllegalArgumentException(
+                        "A team cannot appear more than once in the draw");
+            }
+
+            if (!usedNumbers.add(assignment.drawNumber())) {
+                throw new IllegalArgumentException(
+                        "Draw numbers cannot be duplicated");
+            }
+        }
+
+        Set<Long> participatingTeamIds = new HashSet<>();
+
+        for (SeriesTeam seriesTeam : seriesTeams) {
+            participatingTeamIds.add(seriesTeam.getTeam().getId());
+        }
+
+        if (!participatingTeamIds.equals(drawByTeam.keySet())) {
+            throw new IllegalArgumentException(
+                    "Draw contains a team that does not belong to this series, "
+                            + "or a participating team is missing");
+        }
+
+        for (int number = 1; number <= seriesTeams.size(); number++) {
+            if (!usedNumbers.contains(number)) {
+                throw new IllegalArgumentException(
+                        "Draw numbers must be consecutive, starting from 1");
+            }
+        }
+
+        /*
+        * Clear the existing values first so that changing or swapping
+        * draw positions cannot violate the unique database constraint.
+        */
+        seriesTeams.forEach(team -> team.setDrawNumber(null));
+        seriesTeamRepository.saveAllAndFlush(seriesTeams);
+
+        for (SeriesTeam seriesTeam : seriesTeams) {
+            Long teamId = seriesTeam.getTeam().getId();
+            seriesTeam.setDrawNumber(drawByTeam.get(teamId));
+        }
+
+        seriesTeamRepository.saveAllAndFlush(seriesTeams);
+
+        return toSeriesResponse(series);
+    }
+
+    @Transactional
     public SeriesResponse addTeamToSeries(
             Long seriesId,
             AddTeamToSeriesRequest request) {
@@ -355,6 +452,15 @@ public class SeriesService {
         SeriesTeam seriesTeam = new SeriesTeam();
         seriesTeam.setSeries(series);
         seriesTeam.setTeam(team);
+
+        // Automatically assign the first configured stage to newly added teams.
+        List<SeriesStage> configuredStages =
+                seriesStageRepository.findBySeriesOrderByStageNumberAsc(series);
+
+        if (!configuredStages.isEmpty()) {
+            seriesTeam.setEntryStage(configuredStages.get(0));
+        }
+
         seriesTeamRepository.save(seriesTeam);
 
         return toSeriesResponse(series);
@@ -384,10 +490,17 @@ public class SeriesService {
         response.setEndDate(series.getEndDate());
         response.setCreatedAt(series.getCreatedAt());
 
-        List<SeriesTeamResponse> teams = seriesTeamRepository.findBySeries(series)
-                .stream()
-                .map(this::toSeriesTeamResponse)
-                .toList();
+        List<SeriesTeamResponse> teams =
+                seriesTeamRepository.findBySeries(series)
+                        .stream()
+                        .sorted(
+                            Comparator.comparing(
+                                SeriesTeam::getDrawNumber,
+                                Comparator.nullsLast(Comparator.naturalOrder())
+                            )
+                        )
+                        .map(this::toSeriesTeamResponse)
+                        .toList();
 
         response.setTeams(teams);
         return response;
@@ -395,9 +508,21 @@ public class SeriesService {
 
     private SeriesTeamResponse toSeriesTeamResponse(SeriesTeam seriesTeam) {
         SeriesTeamResponse response = new SeriesTeamResponse();
-        response.setTeamId(seriesTeam.getTeam().getId());
-        response.setTeamName(seriesTeam.getTeam().getName());
-        response.setShortName(seriesTeam.getTeam().getShortName());
+
+        Team team = seriesTeam.getTeam();
+
+        response.setTeamId(team.getId());
+        response.setTeamName(team.getName());
+        response.setShortName(team.getShortName());
+        response.setDrawNumber(seriesTeam.getDrawNumber());
+
+        if (team.getCaptain() != null
+                && team.getCaptain().getPlayer() != null) {
+            response.setCaptainName(
+                    team.getCaptain().getPlayer().getDisplayName()
+            );
+        }
+
         return response;
     }
 

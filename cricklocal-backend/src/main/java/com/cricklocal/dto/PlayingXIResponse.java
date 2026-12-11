@@ -1,6 +1,7 @@
 package com.cricklocal.dto;
 
 import java.time.Instant;
+import java.util.List;
 
 public class PlayingXIResponse {
 
@@ -13,6 +14,8 @@ public class PlayingXIResponse {
     private Integer playerCount;
     private Long captainPlayerId;
     private String captainName;
+    private List<String> warnings = List.of();
+
 
     public Long getPlayingXIId() {
         return playingXIId;
@@ -84,5 +87,13 @@ public class PlayingXIResponse {
 
     public void setCaptainName(String captainName) {
         this.captainName = captainName;
+    }
+
+    public List<String> getWarnings() {
+        return warnings;
+    }
+
+    public void setWarnings(List<String> warnings) {
+        this.warnings = warnings;
     }
 }

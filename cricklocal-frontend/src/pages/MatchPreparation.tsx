@@ -83,6 +83,7 @@ export default function MatchPreparation() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [scheduleWarnings, setScheduleWarnings] = useState<string[]>([]);
   const [savingPlayer, setSavingPlayer] = useState<number | null>(null);
   const [replacementOut, setReplacementOut] = useState<Record<number, number | "">>({});
   const [replacementIn, setReplacementIn] = useState<Record<number, number | "">>({});
@@ -312,6 +313,14 @@ export default function MatchPreparation() {
     );
   }
 
+  function collectScheduleWarnings(warnings?: string[]) {
+    if (!warnings || warnings.length === 0) return;
+
+    setScheduleWarnings((current) =>
+      Array.from(new Set([...current, ...warnings]))
+    );
+  }
+
   async function savePlayer(
     teamId: number,
     playerId: number,
@@ -368,6 +377,8 @@ export default function MatchPreparation() {
         captain: captains[teamId] === playerId,
         wicketKeeper: wicketKeepers[teamId] === playerId,
       });
+
+      collectScheduleWarnings(response.warnings);
 
       setLineup((current) => {
         const existingIndex = current.findIndex(
@@ -454,6 +465,8 @@ export default function MatchPreparation() {
             ? playerId === Number(playerId)
             : existingWicketKeeper === playerId,
       });
+
+      collectScheduleWarnings(response.warnings);
 
       setLineup((current) => {
         const updated = current.map((item) => {
@@ -582,6 +595,8 @@ export default function MatchPreparation() {
         teamId,
       );
 
+      collectScheduleWarnings(response.warnings);
+
       setFinalized((current) => ({
         ...current,
         [teamId]: response,
@@ -618,6 +633,8 @@ export default function MatchPreparation() {
           inPlayerId: Number(inPlayerId),
         },
       );
+
+      collectScheduleWarnings(response.warnings);
 
       setLineup((current) =>
         current.map((item) =>
@@ -949,6 +966,39 @@ export default function MatchPreparation() {
             {error}
           </div>
         )}
+        {scheduleWarnings.length > 0 && (
+        <div
+          role="alert"
+          aria-live="polite"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h4 className="font-semibold">
+              Match Scheduling Conflict
+            </h4>
+
+            <button
+              type="button"
+              onClick={() => setScheduleWarnings([])}
+              className="text-xs font-medium underline"
+            >
+              Dismiss
+            </button>
+          </div>
+
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {scheduleWarnings.map((warning, index) => (
+              <li key={`${index}-${warning}`}>
+                {warning}
+              </li>
+            ))}
+          </ul>
+
+          <p className="mt-2 text-xs">
+            You can continue with player selection and Playing XI finalization.
+          </p>
+        </div>
+      )}
 
         {/* Readiness */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

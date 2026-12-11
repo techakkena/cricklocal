@@ -30,6 +30,7 @@ public class MatchResultService {
     private final InningsRepository inningsRepository;
     private final MatchLineupRepository matchLineupRepository;
     private final SeriesStatusService seriesStatusService;
+    private final SeriesFixtureProgressionService fixtureProgressionService;
     
 
     public MatchResultService(
@@ -39,7 +40,8 @@ public class MatchResultService {
             MatchTeamRepository matchTeamRepository,
             InningsRepository inningsRepository,
             MatchLineupRepository matchLineupRepository,
-            SeriesStatusService seriesStatusService) {
+            SeriesStatusService seriesStatusService,
+            SeriesFixtureProgressionService fixtureProgressionService) {
 
         this.matchRepository = matchRepository;
         this.matchResultRepository = matchResultRepository;
@@ -48,6 +50,7 @@ public class MatchResultService {
         this.inningsRepository = inningsRepository;
         this.matchLineupRepository = matchLineupRepository;
         this.seriesStatusService = seriesStatusService;
+        this.fixtureProgressionService = fixtureProgressionService;
     }
 
     @Transactional
@@ -122,6 +125,10 @@ public class MatchResultService {
                 }
 
                 Match savedMatch = matchRepository.save(match);
+
+                // Advance dependent fixtures when a valid result is available.
+                fixtureProgressionService.advanceParticipantsForMatch(savedMatch);
+
                 seriesStatusService.refreshForMatch(savedMatch);
 
         return toResponse(savedResult);
@@ -232,6 +239,10 @@ public class MatchResultService {
 
         match.setStatus(MatchStatus.COMPLETED);
         Match savedMatch = matchRepository.save(match);
+
+        // Advance dependent fixtures when a valid result is available.
+        fixtureProgressionService.advanceParticipantsForMatch(savedMatch);
+
         seriesStatusService.refreshForMatch(savedMatch);
 
         return toResponse(savedResult);

@@ -2,6 +2,11 @@ package com.cricklocal;
 import com.cricklocal.entity.MatchTeam;
 import com.cricklocal.entity.PermissionAction;
 import com.cricklocal.entity.PermissionModule;
+import com.cricklocal.entity.SeriesStage;
+import com.cricklocal.entity.MatchResult;
+import com.cricklocal.entity.SeriesFixture;
+import com.cricklocal.entity.SeriesFixtureSlot;
+import com.cricklocal.entity.SeriesFixtureDrawPoolOption;
 import com.cricklocal.controller.PlayerRegistrationController;
 import com.cricklocal.dto.InningsResponse;
 import com.cricklocal.entity.InningsState;
@@ -47,6 +52,10 @@ import com.cricklocal.enums.PlayerRole;
 import com.cricklocal.enums.PlayerRegistrationStatus;
 import com.cricklocal.enums.PlayerRegistrationInvitationStatus;
 import com.cricklocal.enums.AuthenticationProvider;
+import com.cricklocal.enums.FixtureParticipantType;
+import com.cricklocal.enums.FixtureSourceOutcome;
+import com.cricklocal.enums.MatchResultType;
+import com.cricklocal.enums.SeriesStatus;
 import com.cricklocal.repository.UserRepository;
 import com.cricklocal.repository.InningsRepository;
 import com.cricklocal.repository.MatchLineupRepository;
@@ -58,6 +67,7 @@ import com.cricklocal.repository.InningsStateRepository;
 import com.cricklocal.repository.MatchResultRepository;
 import com.cricklocal.repository.TeamPlayerRepository;
 import com.cricklocal.repository.SeriesTeamRepository;
+import com.cricklocal.repository.SeriesStageRepository;
 import com.cricklocal.repository.PlayingXIRepository;
 import com.cricklocal.repository.SeriesRepository;
 import com.cricklocal.repository.AdminEntitlementRepository;
@@ -65,6 +75,9 @@ import com.cricklocal.repository.PlayerRegistrationInvitationRepository;
 import com.cricklocal.repository.UserAuthenticationRepository;
 import com.cricklocal.repository.PermissionModuleRepository;
 import com.cricklocal.repository.UserPermissionOverrideRepository;
+import com.cricklocal.repository.SeriesFixtureRepository;
+import com.cricklocal.repository.SeriesFixtureSlotRepository;
+import com.cricklocal.repository.SeriesFixtureDrawPoolOptionRepository;
 import com.cricklocal.service.DeliveryService;
 import com.cricklocal.service.InningsService;
 import com.cricklocal.service.ScorecardService;
@@ -85,6 +98,7 @@ import com.cricklocal.service.PlayerRegistrationInvitationMaintenanceService;
 import com.cricklocal.service.PlayerRegistrationInvitationBackfillService;
 import com.cricklocal.service.MatchResultService;
 import com.cricklocal.service.PermissionService;
+import com.cricklocal.service.SeriesStatusService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -164,6 +178,9 @@ class CricklocalBackendApplicationTests {
         private SeriesTeamRepository seriesTeamRepository;
 
         @Autowired
+        private SeriesStageRepository seriesStageRepository;
+
+        @Autowired
         private SeriesRepository seriesRepository;
 
         @Autowired
@@ -204,6 +221,15 @@ class CricklocalBackendApplicationTests {
 
         @Autowired
         private UserPermissionOverrideRepository userPermissionOverrideRepository;
+
+        @Autowired
+        private SeriesFixtureRepository seriesFixtureRepository;
+
+        @Autowired
+        private SeriesFixtureSlotRepository seriesFixtureSlotRepository;
+
+        @Autowired
+        private SeriesFixtureDrawPoolOptionRepository seriesFixtureDrawPoolOptionRepository;
 
         @Autowired
         private InningsService inningsService;
@@ -268,6 +294,9 @@ class CricklocalBackendApplicationTests {
 
         @Autowired
         private PermissionService permissionService;
+
+        @Autowired
+        private SeriesStatusService seriesStatusService;
 
         @Autowired
         private PlayerRegistrationController playerRegistrationController;
@@ -4694,8 +4723,7 @@ class CricklocalBackendApplicationTests {
 						"""))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.message")
-					.value("Player is already allocated to another team in an active series. "
-                                                + "A player must represent the same team throughout a series."));
+					.value("Player is already allocated to another team in this series. A player can represent only one team in a series."));
 
 		assertFalse(
 				teamPlayerRepository.findByTeamAndPlayer(secondTeam, player)
@@ -5436,7 +5464,7 @@ class CricklocalBackendApplicationTests {
         }
 
         @Test
-        void finalizePlayingXIShouldRejectPlayerWithFinalizedPlayingXIAtSameScheduledTime()
+        void finalizePlayingXIShouldReturnWarningForPlayerWithFinalizedPlayingXIAtSameScheduledTime()
                 throws Exception {
 
         String testId = String.valueOf(System.nanoTime());
@@ -5669,19 +5697,13 @@ class CricklocalBackendApplicationTests {
                                         .authentication(authentication)
                         )
         )
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message")
-                .value(
-                        org.hamcrest.Matchers.containsString(
-                                "Player has a finalized Playing XI conflict at the same scheduled time"
-                        )
-                ));
-
-        assertFalse(
-                playingXIRepository
-                        .findByMatchAndTeam(match2, teamC)
-                        .isPresent()
-        );
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.warnings").isArray())
+        .andExpect(jsonPath("$.warnings[0]").value(
+                org.hamcrest.Matchers.containsString(
+                        "already selected in another match's finalized Playing XI"
+                )
+        ));
         }
 
         @Test
@@ -12167,4 +12189,1505 @@ class CricklocalBackendApplicationTests {
                                 .isEmpty()
                 );
      }
+
+     @Test
+     void updateSeriesStagesShouldCreateStagesAndAssignExistingTeamsToFirstStage()
+                throws Exception {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Team team = new Team();
+        team.setName("Stage Test Team " + testId);
+        team.setShortName("STG" + testId);
+        team.setCity("Nellore");
+        team = teamRepository.save(team);
+        Long teamId = team.getId();
+
+        Series series = new Series();
+        series.setName("Stage Test Series " + testId);
+        series.setTotalMatches(5);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        SeriesTeam participant = new SeriesTeam();
+        participant.setSeries(series);
+        participant.setTeam(team);
+        participant = seriesTeamRepository.save(participant);
+
+        Authentication authentication = createAdminAuthentication();
+
+        mockMvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/series/" + series.getId() + "/stages")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "stages": [
+                                        {
+                                        "stageNumber": 1,
+                                        "name": "League"
+                                        },
+                                        {
+                                        "stageNumber": 2,
+                                        "name": "Knockout"
+                                        },
+                                        {
+                                        "stageNumber": 3,
+                                        "name": "Final"
+                                        }
+                                ]
+                                }
+                                """)
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(3))
+        .andExpect(jsonPath("$[0].name").value("League"))
+        .andExpect(jsonPath("$[1].name").value("Knockout"))
+        .andExpect(jsonPath("$[2].name").value("Final"));
+
+        List<SeriesStage> stages =
+                seriesStageRepository
+                        .findBySeriesOrderByStageNumberAsc(series);
+
+        assertEquals(3, stages.size());
+        assertEquals("League", stages.get(0).getName());
+
+        SeriesTeam savedParticipant =
+                seriesTeamRepository.findBySeries(series)
+                        .stream()
+                        .filter(item ->
+                                item.getTeam().getId().equals(teamId))
+                        .findFirst()
+                        .orElseThrow();
+
+        assertNotNull(savedParticipant.getEntryStage());
+        assertEquals(
+                stages.get(0).getId(),
+                savedParticipant.getEntryStage().getId()
+        );
+    }
+
+    @Test
+    void updateTeamEntryStageShouldAllowDirectEntryIntoKnockout()
+                throws Exception {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Team team = new Team();
+        team.setName("Knockout Entry Team " + testId);
+        team.setShortName("KET" + testId);
+        team.setCity("Nellore");
+        team = teamRepository.save(team);
+        Long teamId = team.getId();
+
+        Series series = new Series();
+        series.setName("Knockout Entry Series " + testId);
+        series.setTotalMatches(5);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        SeriesStage league = new SeriesStage();
+        league.setSeries(series);
+        league.setStageNumber(1);
+        league.setName("League");
+        league = seriesStageRepository.save(league);
+
+        SeriesStage knockout = new SeriesStage();
+        knockout.setSeries(series);
+        knockout.setStageNumber(2);
+        knockout.setName("Knockout");
+        knockout = seriesStageRepository.save(knockout);
+
+        SeriesTeam participant = new SeriesTeam();
+        participant.setSeries(series);
+        participant.setTeam(team);
+        participant.setEntryStage(league);
+        seriesTeamRepository.save(participant);
+
+        Authentication authentication = createAdminAuthentication();
+
+        mockMvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/series/" + series.getId()
+                                + "/teams/" + team.getId() + "/entry-stage")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "stageId": %d
+                                }
+                                """.formatted(knockout.getId()))
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.teamId").value(team.getId()))
+        .andExpect(jsonPath("$.entryStageId").value(knockout.getId()))
+        .andExpect(jsonPath("$.entryStageNumber").value(2))
+        .andExpect(jsonPath("$.entryStageName").value("Knockout"));
+
+        SeriesTeam savedParticipant =
+                seriesTeamRepository.findBySeries(series)
+                        .stream()
+                        .filter(item ->
+                                item.getTeam().getId().equals(teamId))
+                        .findFirst()
+                        .orElseThrow();
+
+        assertEquals(
+                knockout.getId(),
+                savedParticipant.getEntryStage().getId()
+        );
+    }
+
+    @Test
+    void updateSeriesStagesShouldPreserveIdsAndProtectAssignedStages()
+                throws Exception {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Team team = new Team();
+        team.setName("Reorder Test Team " + testId);
+        team.setShortName("RT" + testId);
+        team.setCity("Nellore");
+        team = teamRepository.save(team);
+
+        Series series = new Series();
+        series.setName("Reorder Test Series " + testId);
+        series.setTotalMatches(5);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        SeriesStage league = new SeriesStage();
+        league.setSeries(series);
+        league.setStageNumber(1);
+        league.setName("League");
+        league = seriesStageRepository.save(league);
+
+        SeriesStage knockout = new SeriesStage();
+        knockout.setSeries(series);
+        knockout.setStageNumber(2);
+        knockout.setName("Knockout");
+        knockout = seriesStageRepository.save(knockout);
+
+        SeriesTeam participant = new SeriesTeam();
+        participant.setSeries(series);
+        participant.setTeam(team);
+        participant.setEntryStage(knockout);
+        seriesTeamRepository.save(participant);
+
+        Authentication authentication = createAdminAuthentication();
+
+        String reorderRequest = """
+                {
+                "stages": [
+                        {
+                        "id": %d,
+                        "stageNumber": 1,
+                        "name": "Knockout"
+                        },
+                        {
+                        "id": %d,
+                        "stageNumber": 2,
+                        "name": "League"
+                        }
+                ]
+                }
+                """.formatted(knockout.getId(), league.getId());
+
+        mockMvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/series/" + series.getId() + "/stages")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reorderRequest)
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value(knockout.getId()))
+        .andExpect(jsonPath("$[0].stageNumber").value(1))
+        .andExpect(jsonPath("$[1].id").value(league.getId()))
+        .andExpect(jsonPath("$[1].stageNumber").value(2));
+
+        // Stage IDs must remain unchanged after reordering.
+        assertTrue(seriesStageRepository.findById(knockout.getId()).isPresent());
+        assertTrue(seriesStageRepository.findById(league.getId()).isPresent());
+
+        // Try deleting Knockout, which is assigned to the participating team.
+        String deletionRequest = """
+                {
+                "stages": [
+                {
+                "id": %d,
+                "stageNumber": 1,
+                "name": "League"
+                }
+                ]
+                }
+                """.formatted(league.getId());
+
+        mockMvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/series/" + series.getId() + "/stages")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(deletionRequest)
+        )
+        .andExpect(status().isBadRequest());
+
+        assertTrue(seriesStageRepository.findById(league.getId()).isPresent());
+    }
+
+    @Test
+    void addTeamAfterStageConfigurationShouldAutomaticallyAssignFirstStage()
+                throws Exception {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Team team = new Team();
+        team.setName("Late Entry Team " + testId);
+        team.setShortName("LAT" + testId);
+        team.setCity("Nellore");
+        team = teamRepository.save(team);
+
+        Long teamId = team.getId();
+
+        Series series = new Series();
+        series.setName("Late Entry Series " + testId);
+        series.setTotalMatches(5);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        // Configure stages before adding the team.
+        SeriesStage league = new SeriesStage();
+        league.setSeries(series);
+        league.setStageNumber(1);
+        league.setName("League");
+        league = seriesStageRepository.save(league);
+
+        SeriesStage knockout = new SeriesStage();
+        knockout.setSeries(series);
+        knockout.setStageNumber(2);
+        knockout.setName("Knockout");
+        seriesStageRepository.save(knockout);
+
+        Authentication authentication = createAdminAuthentication();
+
+        // Add the team after stages have already been configured.
+        mockMvc.perform(
+                post("/api/series/" + series.getId() + "/teams")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "teamId": %d
+                                }
+                                """.formatted(teamId))
+        )
+        .andExpect(status().isCreated());
+
+        SeriesTeam savedParticipant =
+                seriesTeamRepository.findBySeries(series)
+                        .stream()
+                        .filter(item ->
+                                item.getTeam().getId().equals(teamId))
+                        .findFirst()
+                        .orElseThrow();
+
+        assertNotNull(savedParticipant.getEntryStage());
+
+        assertEquals(
+                league.getId(),
+                savedParticipant.getEntryStage().getId()
+        );
+
+        assertEquals(
+                "League",
+                savedParticipant.getEntryStage().getName()
+        );
+    }
+
+    @Test
+    void createSeriesFixturesShouldSupportAllParticipantTypes()
+                throws Exception {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        // Create participating teams.
+        Team teamA = new Team();
+        teamA.setName("Fixture Team A " + testId);
+        teamA.setShortName("FTA" + testId);
+        teamA.setCity("Nellore");
+        teamA = teamRepository.save(teamA);
+        Long teamAId = teamA.getId();
+
+        Team teamB = new Team();
+        teamB.setName("Fixture Team B " + testId);
+        teamB.setShortName("FTB" + testId);
+        teamB.setCity("Nellore");
+        teamB = teamRepository.save(teamB);
+
+        // Create series.
+        Series series = new Series();
+        series.setName("Dynamic Fixture Series " + testId);
+        series.setTotalMatches(5);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        // Configure stages.
+        SeriesStage league = new SeriesStage();
+        league.setSeries(series);
+        league.setStageNumber(1);
+        league.setName("League");
+        league = seriesStageRepository.save(league);
+
+        SeriesStage knockout = new SeriesStage();
+        knockout.setSeries(series);
+        knockout.setStageNumber(2);
+        knockout.setName("Knockout");
+        knockout = seriesStageRepository.save(knockout);
+
+        // Assign draw numbers and entry stages.
+        SeriesTeam participantA = new SeriesTeam();
+        participantA.setSeries(series);
+        participantA.setTeam(teamA);
+        participantA.setDrawNumber(1);
+        participantA.setEntryStage(league);
+        seriesTeamRepository.save(participantA);
+
+        SeriesTeam participantB = new SeriesTeam();
+        participantB.setSeries(series);
+        participantB.setTeam(teamB);
+        participantB.setDrawNumber(2);
+        participantB.setEntryStage(league);
+        seriesTeamRepository.save(participantB);
+
+        Authentication authentication = createAdminAuthentication();
+
+        // 1. Create a fixture with two teams selected by draw number.
+        mockMvc.perform(
+                post("/api/series/" + series.getId() + "/fixtures")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "fixtureNumber": 1,
+                                "stageId": %d,
+                                "name": "League Match 1",
+                                "format": "T20",
+                                "totalOvers": 18,
+                                "maxPlayersPerTeam": 11,
+                                "teamA": {
+                                        "type": "DRAW_TEAM",
+                                        "drawNumber": 1
+                                },
+                                "teamB": {
+                                        "type": "DRAW_TEAM",
+                                        "drawNumber": 2
+                                }
+                                }
+                                """.formatted(league.getId()))
+        )
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.fixtureNumber").value(1))
+        .andExpect(jsonPath("$.participants.length()").value(2))
+        .andExpect(jsonPath("$.participants[0].type").value("DRAW_TEAM"))
+        .andExpect(jsonPath("$.participants[0].teamId").value(teamAId))
+        .andExpect(jsonPath("$.participants[0].drawConfirmed").value(true))
+        .andExpect(jsonPath("$.participants[1].teamId").value(teamB.getId()));
+
+        // 2. Create a knockout fixture using Winner and Loser of Fixture 1.
+        mockMvc.perform(
+                post("/api/series/" + series.getId() + "/fixtures")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "fixtureNumber": 2,
+                                "stageId": %d,
+                                "name": "Knockout Match 1",
+                                "format": "T20",
+                                "totalOvers": 18,
+                                "maxPlayersPerTeam": 11,
+                                "teamA": {
+                                        "type": "MATCH_WINNER",
+                                        "sourceFixtureNumber": 1
+                                },
+                                "teamB": {
+                                        "type": "MATCH_LOSER",
+                                        "sourceFixtureNumber": 1
+                                }
+                                }
+                                """.formatted(knockout.getId()))
+        )
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.participants[0].type").value("MATCH_WINNER"))
+        .andExpect(jsonPath("$.participants[0].sourceFixtureNumber").value(1))
+        .andExpect(jsonPath("$.participants[0].sourceOutcome").value("WINNER"))
+        .andExpect(jsonPath("$.participants[1].type").value("MATCH_LOSER"))
+        .andExpect(jsonPath("$.participants[1].sourceOutcome").value("LOSER"));
+
+        // 3. Create a fixture with TBD and a multiple-option draw pool.
+        mockMvc.perform(
+                post("/api/series/" + series.getId() + "/fixtures")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "fixtureNumber": 3,
+                                "stageId": %d,
+                                "name": "Knockout Match 2",
+                                "format": "T20",
+                                "totalOvers": 18,
+                                "maxPlayersPerTeam": 11,
+                                "teamA": {
+                                        "type": "TBD"
+                                },
+                                "teamB": {
+                                        "type": "DRAW_POOL",
+                                        "drawPoolOptions": [
+                                        {
+                                        "sourceFixtureNumber": 1,
+                                        "outcome": "WINNER"
+                                        },
+                                        {
+                                        "sourceFixtureNumber": 1,
+                                        "outcome": "LOSER"
+                                        }
+                                        ]
+                                }
+                                }
+                                """.formatted(knockout.getId()))
+        )
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.participants[0].type").value("TBD"))
+        .andExpect(jsonPath("$.participants[0].teamId").doesNotExist())
+        .andExpect(jsonPath("$.participants[1].type").value("DRAW_POOL"))
+        .andExpect(jsonPath("$.participants[1].drawPoolOptions.length()").value(2));
+
+        // Confirm all planned fixtures exist.
+        mockMvc.perform(
+                get("/api/series/" + series.getId() + "/fixtures")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(3));
+
+        // Planned fixtures must not create actual playable matches.
+        assertTrue(
+                matchRepository.findBySeriesOrderByMatchNumberAsc(series)
+                        .isEmpty()
+        );
+    }
+
+    @Test
+    void plannedFixturesShouldPreventStageDeletionAndReordering()
+                throws Exception {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Series series = new Series();
+        series.setName("Fixture Stage Protection " + testId);
+        series.setTotalMatches(5);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        SeriesStage league = new SeriesStage();
+        league.setSeries(series);
+        league.setStageNumber(1);
+        league.setName("League");
+        league = seriesStageRepository.save(league);
+
+        SeriesStage knockout = new SeriesStage();
+        knockout.setSeries(series);
+        knockout.setStageNumber(2);
+        knockout.setName("Knockout");
+        knockout = seriesStageRepository.save(knockout);
+
+        Authentication authentication = createAdminAuthentication();
+
+        // Create a planned fixture in League with unresolved teams.
+        mockMvc.perform(
+                post("/api/series/" + series.getId() + "/fixtures")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "fixtureNumber": 1,
+                                "stageId": %d,
+                                "name": "League Fixture",
+                                "format": "T20",
+                                "totalOvers": 18,
+                                "maxPlayersPerTeam": 11,
+                                "teamA": {
+                                        "type": "TBD"
+                                },
+                                "teamB": {
+                                        "type": "TBD"
+                                }
+                                }
+                                """.formatted(league.getId()))
+        )
+        .andExpect(status().isCreated());
+
+        // Attempt to delete the stage referenced by the fixture.
+        mockMvc.perform(
+                put("/api/series/" + series.getId() + "/stages")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "stages": [
+                                        {
+                                        "id": %d,
+                                        "stageNumber": 1,
+                                        "name": "Knockout"
+                                        }
+                                ]
+                                }
+                                """.formatted(knockout.getId()))
+        )
+        .andExpect(status().isBadRequest());
+
+        // Attempt to reorder the stage referenced by the fixture.
+        mockMvc.perform(
+                put("/api/series/" + series.getId() + "/stages")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "stages": [
+                                        {
+                                        "id": %d,
+                                        "stageNumber": 1,
+                                        "name": "Knockout"
+                                        },
+                                        {
+                                        "id": %d,
+                                        "stageNumber": 2,
+                                        "name": "League"
+                                        }
+                                ]
+                                }
+                                """.formatted(
+                                knockout.getId(),
+                                league.getId()))
+        )
+        .andExpect(status().isBadRequest());
+
+        // Renaming stages without changing their order must remain allowed.
+        mockMvc.perform(
+                put("/api/series/" + series.getId() + "/stages")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "stages": [
+                                        {
+                                        "id": %d,
+                                        "stageNumber": 1,
+                                        "name": "League Phase"
+                                        },
+                                        {
+                                        "id": %d,
+                                        "stageNumber": 2,
+                                        "name": "Championship"
+                                        }
+                                ]
+                                }
+                                """.formatted(
+                                league.getId(),
+                                knockout.getId()))
+        )
+        .andExpect(status().isOk());
+
+        assertTrue(seriesStageRepository.findById(league.getId()).isPresent());
+        assertTrue(seriesStageRepository.findById(knockout.getId()).isPresent());
+    }
+
+    @Test
+    void confirmDrawPoolShouldResolveWinnerAndLoserFromCompletedMatch()
+                throws Exception {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Team teamA = new Team();
+        teamA.setName("Draw Winner " + testId);
+        teamA.setShortName("DW" + testId);
+        teamA.setCity("Nellore");
+        teamA = teamRepository.save(teamA);
+        Long teamAId = teamA.getId();
+
+        Team teamB = new Team();
+        teamB.setName("Draw Loser " + testId);
+        teamB.setShortName("DL" + testId);
+        teamB.setCity("Nellore");
+        teamB = teamRepository.save(teamB);
+        Long teamBId = teamB.getId();
+
+        Series series = new Series();
+        series.setName("Draw Confirmation Series " + testId);
+        series.setTotalMatches(5);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        SeriesStage league = new SeriesStage();
+        league.setSeries(series);
+        league.setStageNumber(1);
+        league.setName("League");
+        league = seriesStageRepository.save(league);
+
+        SeriesStage knockout = new SeriesStage();
+        knockout.setSeries(series);
+        knockout.setStageNumber(2);
+        knockout.setName("Knockout");
+        knockout = seriesStageRepository.save(knockout);
+
+        // Both teams must belong to this series.
+        for (Team team : List.of(teamA, teamB)) {
+                SeriesTeam participant = new SeriesTeam();
+                participant.setSeries(series);
+                participant.setTeam(team);
+                participant.setEntryStage(league);
+                seriesTeamRepository.save(participant);
+        }
+
+        // Create the source fixture.
+        SeriesFixture sourceFixture = new SeriesFixture();
+        sourceFixture.setSeries(series);
+        sourceFixture.setStage(league);
+        sourceFixture.setFixtureNumber(1);
+        sourceFixture.setName("League Match");
+        sourceFixture.setFormat(MatchFormat.T20);
+        sourceFixture.setTotalOvers(18);
+        sourceFixture.setMaxPlayersPerTeam(11);
+        sourceFixture = seriesFixtureRepository.save(sourceFixture);
+
+        SeriesFixture sourceFixtureRef = sourceFixture;
+
+        // Source fixture has two known participants.
+        SeriesFixtureSlot sourceSlotA = new SeriesFixtureSlot();
+        sourceSlotA.setFixture(sourceFixture);
+        sourceSlotA.setSide(MatchTeamSide.TEAM_A);
+        sourceSlotA.setParticipantType(FixtureParticipantType.DRAW_TEAM);
+        sourceSlotA.setTeam(teamA);
+        sourceSlotA.setDrawConfirmed(true);
+        seriesFixtureSlotRepository.save(sourceSlotA);
+
+        SeriesFixtureSlot sourceSlotB = new SeriesFixtureSlot();
+        sourceSlotB.setFixture(sourceFixture);
+        sourceSlotB.setSide(MatchTeamSide.TEAM_B);
+        sourceSlotB.setParticipantType(FixtureParticipantType.DRAW_TEAM);
+        sourceSlotB.setTeam(teamB);
+        sourceSlotB.setDrawConfirmed(true);
+        seriesFixtureSlotRepository.save(sourceSlotB);
+
+        // Create a completed actual Match for the source fixture.
+        Match sourceMatch = new Match();
+        sourceMatch.setSeries(series);
+        sourceMatch.setMatchNumber(1);
+        sourceMatch.setName("Completed League Match");
+        sourceMatch.setFormat(MatchFormat.T20);
+        sourceMatch.setTotalOvers(18);
+        sourceMatch.setMaxPlayersPerTeam(11);
+        sourceMatch.setScheduledAt(Instant.now());
+        sourceMatch.setStatus(MatchStatus.COMPLETED);
+        sourceMatch = matchRepository.save(sourceMatch);
+
+        MatchTeam matchTeamA = new MatchTeam();
+        matchTeamA.setMatch(sourceMatch);
+        matchTeamA.setTeam(teamA);
+        matchTeamA.setSide(MatchTeamSide.TEAM_A);
+        matchTeamRepository.save(matchTeamA);
+
+        MatchTeam matchTeamB = new MatchTeam();
+        matchTeamB.setMatch(sourceMatch);
+        matchTeamB.setTeam(teamB);
+        matchTeamB.setSide(MatchTeamSide.TEAM_B);
+        matchTeamRepository.save(matchTeamB);
+
+        sourceFixtureRef.setMatch(sourceMatch);
+        seriesFixtureRepository.save(sourceFixtureRef);
+
+        // Record the completed match result.
+        MatchResult result = new MatchResult();
+        result.setMatch(sourceMatch);
+        result.setResultType(MatchResultType.WON_BY_RUNS);
+        result.setWinningTeam(teamA);
+        result.setLosingTeam(teamB);
+        result.setMarginRuns(4);
+        result.setResultText("Draw Winner won by 4 runs");
+        matchResultRepository.save(result);
+
+        // Create two downstream fixtures with draw pools.
+        SeriesFixture winnerFixture = new SeriesFixture();
+        winnerFixture.setSeries(series);
+        winnerFixture.setStage(knockout);
+        winnerFixture.setFixtureNumber(2);
+        winnerFixture.setName("Winner Progression");
+        winnerFixture.setFormat(MatchFormat.T20);
+        winnerFixture.setTotalOvers(18);
+        winnerFixture.setMaxPlayersPerTeam(11);
+        winnerFixture = seriesFixtureRepository.save(winnerFixture);
+
+        // Team A remains TBD.
+        SeriesFixtureSlot winnerTbdSlot = new SeriesFixtureSlot();
+        winnerTbdSlot.setFixture(winnerFixture);
+        winnerTbdSlot.setSide(MatchTeamSide.TEAM_A);
+        winnerTbdSlot.setParticipantType(FixtureParticipantType.TBD);
+        winnerTbdSlot.setDrawConfirmed(false);
+        seriesFixtureSlotRepository.save(winnerTbdSlot);
+
+        SeriesFixture loserFixture = new SeriesFixture();
+        loserFixture.setSeries(series);
+        loserFixture.setStage(knockout);
+        loserFixture.setFixtureNumber(3);
+        loserFixture.setName("Loser Progression");
+        loserFixture.setFormat(MatchFormat.T20);
+        loserFixture.setTotalOvers(18);
+        loserFixture.setMaxPlayersPerTeam(11);
+        loserFixture = seriesFixtureRepository.save(loserFixture);
+
+        // Team A remains TBD.
+        SeriesFixtureSlot loserTbdSlot = new SeriesFixtureSlot();
+        loserTbdSlot.setFixture(loserFixture);
+        loserTbdSlot.setSide(MatchTeamSide.TEAM_A);
+        loserTbdSlot.setParticipantType(FixtureParticipantType.TBD);
+        loserTbdSlot.setDrawConfirmed(false);
+        seriesFixtureSlotRepository.save(loserTbdSlot);
+
+        // Create DRAW_POOL slot for Winner fixture.
+        SeriesFixtureSlot winnerPoolSlot = new SeriesFixtureSlot();
+        winnerPoolSlot.setFixture(winnerFixture);
+        winnerPoolSlot.setSide(MatchTeamSide.TEAM_B);
+        winnerPoolSlot.setParticipantType(FixtureParticipantType.DRAW_POOL);
+        winnerPoolSlot.setDrawConfirmed(false);
+        winnerPoolSlot = seriesFixtureSlotRepository.save(winnerPoolSlot);
+
+        SeriesFixtureDrawPoolOption winnerOption =
+                new SeriesFixtureDrawPoolOption();
+        winnerOption.setSlot(winnerPoolSlot);
+        winnerOption.setSourceFixture(sourceFixture);
+        winnerOption.setSourceOutcome(FixtureSourceOutcome.WINNER);
+        winnerOption = seriesFixtureDrawPoolOptionRepository.save(winnerOption);
+
+        SeriesFixtureDrawPoolOption loserOptionForWinnerPool =
+                new SeriesFixtureDrawPoolOption();
+        loserOptionForWinnerPool.setSlot(winnerPoolSlot);
+        loserOptionForWinnerPool.setSourceFixture(sourceFixture);
+        loserOptionForWinnerPool.setSourceOutcome(FixtureSourceOutcome.LOSER);
+        seriesFixtureDrawPoolOptionRepository.save(loserOptionForWinnerPool);
+
+        // Create DRAW_POOL slot for Loser fixture.
+        SeriesFixtureSlot loserPoolSlot = new SeriesFixtureSlot();
+        loserPoolSlot.setFixture(loserFixture);
+        loserPoolSlot.setSide(MatchTeamSide.TEAM_B);
+        loserPoolSlot.setParticipantType(FixtureParticipantType.DRAW_POOL);
+        loserPoolSlot.setDrawConfirmed(false);
+        loserPoolSlot = seriesFixtureSlotRepository.save(loserPoolSlot);
+
+        SeriesFixtureDrawPoolOption loserOption =
+                new SeriesFixtureDrawPoolOption();
+        loserOption.setSlot(loserPoolSlot);
+        loserOption.setSourceFixture(sourceFixture);
+        loserOption.setSourceOutcome(FixtureSourceOutcome.LOSER);
+        loserOption = seriesFixtureDrawPoolOptionRepository.save(loserOption);
+
+        Authentication authentication = createAdminAuthentication();
+
+        // An option from another slot must be rejected.
+        mockMvc.perform(
+                post("/api/series/" + series.getId()
+                        + "/fixtures/" + loserFixture.getId()
+                        + "/slots/" + loserPoolSlot.getId()
+                        + "/confirm-draw")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "drawPoolOptionId": %d
+                                }
+                                """.formatted(winnerOption.getId()))
+        )
+        .andExpect(status().isBadRequest());
+
+        // Confirm winner selection.
+        mockMvc.perform(
+                post("/api/series/" + series.getId()
+                        + "/fixtures/" + winnerFixture.getId()
+                        + "/slots/" + winnerPoolSlot.getId()
+                        + "/confirm-draw")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "drawPoolOptionId": %d
+                                }
+                                """.formatted(winnerOption.getId()))
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.participants[0].teamId").doesNotExist())
+        .andExpect(jsonPath("$.participants[1].teamId").value(teamAId))
+        .andExpect(jsonPath("$.participants[1].drawConfirmed").value(true));
+
+        // Confirm loser selection.
+        mockMvc.perform(
+                post("/api/series/" + series.getId()
+                        + "/fixtures/" + loserFixture.getId()
+                        + "/slots/" + loserPoolSlot.getId()
+                        + "/confirm-draw")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "drawPoolOptionId": %d
+                                }
+                                """.formatted(loserOption.getId()))
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.participants[0].teamId").doesNotExist())
+        .andExpect(jsonPath("$.participants[1].teamId").value(teamBId))
+        .andExpect(jsonPath("$.participants[1].drawConfirmed").value(true));
+
+        // A confirmed selection cannot be changed by confirming it again.
+        mockMvc.perform(
+                post("/api/series/" + series.getId()
+                        + "/fixtures/" + winnerFixture.getId()
+                        + "/slots/" + winnerPoolSlot.getId()
+                        + "/confirm-draw")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "drawPoolOptionId": %d
+                                }
+                                """.formatted(winnerOption.getId()))
+        )
+        .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void confirmDrawPoolShouldRejectUnfinishedAndTiedSourceMatches()
+                throws Exception {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Series series = new Series();
+        series.setName("Unfinished Draw Test " + testId);
+        series.setTotalMatches(5);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        SeriesStage league = new SeriesStage();
+        league.setSeries(series);
+        league.setStageNumber(1);
+        league.setName("League");
+        league = seriesStageRepository.save(league);
+
+        SeriesStage knockout = new SeriesStage();
+        knockout.setSeries(series);
+        knockout.setStageNumber(2);
+        knockout.setName("Knockout");
+        knockout = seriesStageRepository.save(knockout);
+
+        // Create source fixture.
+        SeriesFixture sourceFixture = new SeriesFixture();
+        sourceFixture.setSeries(series);
+        sourceFixture.setStage(league);
+        sourceFixture.setFixtureNumber(1);
+        sourceFixture.setName("Source Match");
+        sourceFixture.setFormat(MatchFormat.T20);
+        sourceFixture.setTotalOvers(18);
+        sourceFixture.setMaxPlayersPerTeam(11);
+        sourceFixture = seriesFixtureRepository.save(sourceFixture);
+
+        // Create its actual match, initially scheduled.
+        Match sourceMatch = new Match();
+        sourceMatch.setSeries(series);
+        sourceMatch.setMatchNumber(1);
+        sourceMatch.setName("Scheduled Source Match");
+        sourceMatch.setFormat(MatchFormat.T20);
+        sourceMatch.setTotalOvers(18);
+        sourceMatch.setMaxPlayersPerTeam(11);
+        sourceMatch.setScheduledAt(Instant.now());
+        sourceMatch.setStatus(MatchStatus.SCHEDULED);
+        sourceMatch = matchRepository.save(sourceMatch);
+
+        sourceFixture.setMatch(sourceMatch);
+        seriesFixtureRepository.save(sourceFixture);
+
+        // Create downstream fixture.
+        SeriesFixture targetFixture = new SeriesFixture();
+        targetFixture.setSeries(series);
+        targetFixture.setStage(knockout);
+        targetFixture.setFixtureNumber(2);
+        targetFixture.setName("Knockout Fixture");
+        targetFixture.setFormat(MatchFormat.T20);
+        targetFixture.setTotalOvers(18);
+        targetFixture.setMaxPlayersPerTeam(11);
+        targetFixture = seriesFixtureRepository.save(targetFixture);
+
+        SeriesFixtureSlot tbdSlot = new SeriesFixtureSlot();
+        tbdSlot.setFixture(targetFixture);
+        tbdSlot.setSide(MatchTeamSide.TEAM_A);
+        tbdSlot.setParticipantType(FixtureParticipantType.TBD);
+        seriesFixtureSlotRepository.save(tbdSlot);
+
+        SeriesFixtureSlot poolSlot = new SeriesFixtureSlot();
+        poolSlot.setFixture(targetFixture);
+        poolSlot.setSide(MatchTeamSide.TEAM_B);
+        poolSlot.setParticipantType(FixtureParticipantType.DRAW_POOL);
+        poolSlot = seriesFixtureSlotRepository.save(poolSlot);
+
+        SeriesFixtureDrawPoolOption option =
+                new SeriesFixtureDrawPoolOption();
+        option.setSlot(poolSlot);
+        option.setSourceFixture(sourceFixture);
+        option.setSourceOutcome(FixtureSourceOutcome.WINNER);
+        option = seriesFixtureDrawPoolOptionRepository.save(option);
+
+        Authentication authentication = createAdminAuthentication();
+
+        // Case 1: Scheduled source match must be rejected.
+        mockMvc.perform(
+                post("/api/series/" + series.getId()
+                        + "/fixtures/" + targetFixture.getId()
+                        + "/slots/" + poolSlot.getId()
+                        + "/confirm-draw")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "drawPoolOptionId": %d
+                                }
+                                """.formatted(option.getId()))
+        )
+        .andExpect(status().isBadRequest());
+
+        // Case 2: Completed tied match has no winner or loser.
+        sourceMatch.setStatus(MatchStatus.COMPLETED);
+        matchRepository.save(sourceMatch);
+
+        MatchResult tiedResult = new MatchResult();
+        tiedResult.setMatch(sourceMatch);
+        tiedResult.setResultType(
+                com.cricklocal.enums.MatchResultType.TIE);
+        tiedResult.setResultText("Match tied");
+        matchResultRepository.save(tiedResult);
+
+        mockMvc.perform(
+                post("/api/series/" + series.getId()
+                        + "/fixtures/" + targetFixture.getId()
+                        + "/slots/" + poolSlot.getId()
+                        + "/confirm-draw")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(authentication)
+                        )
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "drawPoolOptionId": %d
+                                }
+                                """.formatted(option.getId()))
+        )
+        .andExpect(status().isBadRequest());
+
+        // Neither rejected attempt should resolve the participant.
+        SeriesFixtureSlot savedSlot =
+                seriesFixtureSlotRepository.findById(poolSlot.getId())
+                        .orElseThrow();
+
+        assertNull(savedSlot.getTeam());
+        assertFalse(savedSlot.isDrawConfirmed());
+    }
+
+    @Test
+    void completeMatchShouldAutomaticallyResolveWinnerAndLoserFixtureSlots() {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        // 1. Create participating teams.
+        Team teamA = new Team();
+        teamA.setName("Auto Progression Team A " + testId);
+        teamA.setShortName("APA" + testId);
+        teamA.setCity("Nellore");
+        teamA = teamRepository.save(teamA);
+
+        Team teamB = new Team();
+        teamB.setName("Auto Progression Team B " + testId);
+        teamB.setShortName("APB" + testId);
+        teamB.setCity("Nellore");
+        teamB = teamRepository.save(teamB);
+
+        // 2. Create players.
+        Player batterA1 = createPlayer(
+                "Auto Progression", "A1 " + testId,
+                "Auto Progression A1 " + testId, PlayerRole.BATTER);
+
+        Player batterA2 = createPlayer(
+                "Auto Progression", "A2 " + testId,
+                "Auto Progression A2 " + testId, PlayerRole.BATTER);
+
+        Player batterA3 = createPlayer(
+                "Auto Progression", "A3 " + testId,
+                "Auto Progression A3 " + testId, PlayerRole.BATTER);
+
+        Player batterB1 = createPlayer(
+                "Auto Progression", "B1 " + testId,
+                "Auto Progression B1 " + testId, PlayerRole.BATTER);
+
+        Player batterB2 = createPlayer(
+                "Auto Progression", "B2 " + testId,
+                "Auto Progression B2 " + testId, PlayerRole.BATTER);
+
+        Player batterB3 = createPlayer(
+                "Auto Progression", "B3 " + testId,
+                "Auto Progression B3 " + testId, PlayerRole.BATTER);
+
+        // 3. Create series.
+        Series series = new Series();
+        series.setName("Automatic Progression Series " + testId);
+        series.setTotalMatches(5);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        // 4. Configure stages.
+        SeriesStage league = new SeriesStage();
+        league.setSeries(series);
+        league.setStageNumber(1);
+        league.setName("League");
+        league = seriesStageRepository.save(league);
+
+        SeriesStage knockout = new SeriesStage();
+        knockout.setSeries(series);
+        knockout.setStageNumber(2);
+        knockout.setName("Knockout");
+        knockout = seriesStageRepository.save(knockout);
+
+        // 5. Register teams in the series.
+        SeriesTeam participantA = new SeriesTeam();
+        participantA.setSeries(series);
+        participantA.setTeam(teamA);
+        participantA.setDrawNumber(1);
+        participantA.setEntryStage(league);
+        seriesTeamRepository.save(participantA);
+
+        SeriesTeam participantB = new SeriesTeam();
+        participantB.setSeries(series);
+        participantB.setTeam(teamB);
+        participantB.setDrawNumber(2);
+        participantB.setEntryStage(league);
+        seriesTeamRepository.save(participantB);
+
+        // 6. Create the source fixture.
+        SeriesFixture sourceFixture = new SeriesFixture();
+        sourceFixture.setSeries(series);
+        sourceFixture.setStage(league);
+        sourceFixture.setFixtureNumber(1);
+        sourceFixture.setName("League Match 1");
+        sourceFixture.setFormat(MatchFormat.T20);
+        sourceFixture.setTotalOvers(1);
+        sourceFixture.setMaxPlayersPerTeam(3);
+        sourceFixture = seriesFixtureRepository.save(sourceFixture);
+
+        // Source fixture participants.
+        SeriesFixtureSlot sourceSlotA = new SeriesFixtureSlot();
+        sourceSlotA.setFixture(sourceFixture);
+        sourceSlotA.setSide(MatchTeamSide.TEAM_A);
+        sourceSlotA.setParticipantType(FixtureParticipantType.DRAW_TEAM);
+        sourceSlotA.setTeam(teamA);
+        sourceSlotA.setDrawConfirmed(true);
+        seriesFixtureSlotRepository.save(sourceSlotA);
+
+        SeriesFixtureSlot sourceSlotB = new SeriesFixtureSlot();
+        sourceSlotB.setFixture(sourceFixture);
+        sourceSlotB.setSide(MatchTeamSide.TEAM_B);
+        sourceSlotB.setParticipantType(FixtureParticipantType.DRAW_TEAM);
+        sourceSlotB.setTeam(teamB);
+        sourceSlotB.setDrawConfirmed(true);
+        seriesFixtureSlotRepository.save(sourceSlotB);
+
+        // 7. Create a downstream fixture.
+        SeriesFixture knockoutFixture = new SeriesFixture();
+        knockoutFixture.setSeries(series);
+        knockoutFixture.setStage(knockout);
+        knockoutFixture.setFixtureNumber(2);
+        knockoutFixture.setName("Knockout Match 1");
+        knockoutFixture.setFormat(MatchFormat.T20);
+        knockoutFixture.setTotalOvers(1);
+        knockoutFixture.setMaxPlayersPerTeam(3);
+        knockoutFixture.setScheduledAt(Instant.now());
+        knockoutFixture = seriesFixtureRepository.save(knockoutFixture);
+
+        // Winner of source fixture.
+        SeriesFixtureSlot winnerSlot = new SeriesFixtureSlot();
+        winnerSlot.setFixture(knockoutFixture);
+        winnerSlot.setSide(MatchTeamSide.TEAM_A);
+        winnerSlot.setParticipantType(FixtureParticipantType.MATCH_WINNER);
+        winnerSlot.setSourceFixture(sourceFixture);
+        winnerSlot.setSourceOutcome(FixtureSourceOutcome.WINNER);
+        winnerSlot.setDrawConfirmed(false);
+        winnerSlot = seriesFixtureSlotRepository.save(winnerSlot);
+
+        // Loser of source fixture.
+        SeriesFixtureSlot loserSlot = new SeriesFixtureSlot();
+        loserSlot.setFixture(knockoutFixture);
+        loserSlot.setSide(MatchTeamSide.TEAM_B);
+        loserSlot.setParticipantType(FixtureParticipantType.MATCH_LOSER);
+        loserSlot.setSourceFixture(sourceFixture);
+        loserSlot.setSourceOutcome(FixtureSourceOutcome.LOSER);
+        loserSlot.setDrawConfirmed(false);
+        loserSlot = seriesFixtureSlotRepository.save(loserSlot);
+
+        Long winnerSlotId = winnerSlot.getId();
+        Long loserSlotId = loserSlot.getId();
+
+
+        // 8. Create the actual playable match.
+        Match match = new Match();
+        match.setSeries(series);
+        match.setStage(league);
+        match.setStageName("League");
+        match.setMatchNumber(1);
+        match.setName("League Match 1");
+        match.setFormat(MatchFormat.T20);
+        match.setTotalOvers(1);
+        match.setMaxPlayersPerTeam(3);
+        match.setScheduledAt(Instant.now());
+        match.setStatus(MatchStatus.SCHEDULED);
+        match = matchRepository.save(match);
+
+        MatchTeam matchTeamA = new MatchTeam();
+        matchTeamA.setMatch(match);
+        matchTeamA.setTeam(teamA);
+        matchTeamA.setSide(MatchTeamSide.TEAM_A);
+        matchTeamRepository.save(matchTeamA);
+
+        MatchTeam matchTeamB = new MatchTeam();
+        matchTeamB.setMatch(match);
+        matchTeamB.setTeam(teamB);
+        matchTeamB.setSide(MatchTeamSide.TEAM_B);
+        matchTeamRepository.save(matchTeamB);
+
+        // Link actual match to the planned source fixture.
+        sourceFixture.setMatch(match);
+        seriesFixtureRepository.save(sourceFixture);
+
+        // 9. Prepare playing lineups.
+        createLineup(match, teamA, batterA1, 1);
+        createLineup(match, teamA, batterA2, 2);
+        createLineup(match, teamA, batterA3, 3);
+
+        createLineup(match, teamB, batterB1, 1);
+        createLineup(match, teamB, batterB2, 2);
+        createLineup(match, teamB, batterB3, 3);
+
+        // 10. Complete first innings: Team A scores 4 runs.
+        StartInningsRequest innings1Request = new StartInningsRequest();
+        innings1Request.setBattingTeamId(teamA.getId());
+        innings1Request.setBowlingTeamId(teamB.getId());
+        innings1Request.setInningsNumber(1);
+
+        inningsService.startInnings(match.getId(), innings1Request);
+
+        Innings innings1 = inningsRepository
+                .findByMatchAndInningsNumber(match, 1)
+                .orElseThrow();
+
+        createInningsState(innings1, batterA1, batterB1, batterA2);
+
+        RecordDeliveryRequest firstDelivery = createDeliveryRequest(
+                batterA1, batterA2, batterB1, 4);
+
+        deliveryService.recordDelivery(innings1.getId(), firstDelivery);
+        inningsService.declareInnings(innings1.getId());
+
+        // 11. Complete second innings: Team B scores 0 runs.
+        StartInningsRequest innings2Request = new StartInningsRequest();
+        innings2Request.setBattingTeamId(teamB.getId());
+        innings2Request.setBowlingTeamId(teamA.getId());
+        innings2Request.setInningsNumber(2);
+
+        inningsService.startInnings(match.getId(), innings2Request);
+
+        Innings innings2 = inningsRepository
+                .findByMatchAndInningsNumber(match, 2)
+                .orElseThrow();
+
+        createInningsState(innings2, batterB1, batterA1, batterB2);
+
+        RecordDeliveryRequest secondDelivery = createDeliveryRequest(
+                batterB1, batterB2, batterA1, 0);
+
+        deliveryService.recordDelivery(innings2.getId(), secondDelivery);
+        inningsService.declareInnings(innings2.getId());
+
+        // 12. Complete match through the actual MatchResultService flow.
+        matchResultService.completeMatch(match.getId());
+
+        // Verify the generated Match.
+        SeriesFixture refreshedKnockoutFixture =
+                seriesFixtureRepository.findById(knockoutFixture.getId())
+                        .orElseThrow();
+
+        Match generatedMatch = refreshedKnockoutFixture.getMatch();
+
+        assertEquals(true, generatedMatch != null);
+        assertEquals(MatchStatus.SCHEDULED, generatedMatch.getStatus());
+        assertEquals(2, generatedMatch.getMatchNumber());
+        assertEquals(knockout.getId(), generatedMatch.getStage().getId());
+
+        // Verify both MatchTeam records.
+        List<MatchTeam> generatedTeams =
+                matchTeamRepository.findByMatch(generatedMatch);
+
+        assertEquals(2, generatedTeams.size());
+
+        assertEquals(
+                teamA.getId(),
+                generatedTeams.stream()
+                        .filter(mt -> mt.getSide() == MatchTeamSide.TEAM_A)
+                        .findFirst()
+                        .orElseThrow()
+                        .getTeam()
+                        .getId());
+
+        assertEquals(
+                teamB.getId(),
+                generatedTeams.stream()
+                        .filter(mt -> mt.getSide() == MatchTeamSide.TEAM_B)
+                        .findFirst()
+                        .orElseThrow()
+                        .getTeam()
+                        .getId());
+
+        // Source match + generated knockout match.
+        assertEquals(
+                2,
+                matchRepository.findBySeriesOrderByMatchNumberAsc(series).size());
+
+        // 13. Verify match result.
+        Match completedMatch = matchRepository.findById(match.getId())
+                .orElseThrow();
+
+        assertEquals(MatchStatus.COMPLETED, completedMatch.getStatus());
+
+        MatchResult result = matchResultRepository.findByMatch(completedMatch)
+                .orElseThrow();
+
+        assertEquals(MatchResultType.WON_BY_RUNS, result.getResultType());
+        assertEquals(teamA.getId(), result.getWinningTeam().getId());
+        assertEquals(teamB.getId(), result.getLosingTeam().getId());
+
+        // 14. Verify automatic fixture progression.
+        SeriesFixtureSlot advancedWinnerSlot =
+                seriesFixtureSlotRepository
+                        .findByIdAndFixture(winnerSlotId, knockoutFixture)
+                        .orElseThrow();
+
+        SeriesFixtureSlot advancedLoserSlot =
+                seriesFixtureSlotRepository
+                        .findByIdAndFixture(loserSlotId, knockoutFixture)
+                        .orElseThrow();
+
+        assertEquals(
+                FixtureParticipantType.MATCH_WINNER,
+                advancedWinnerSlot.getParticipantType());
+
+        assertEquals(
+                FixtureParticipantType.MATCH_LOSER,
+                advancedLoserSlot.getParticipantType());
+
+        assertEquals(teamA.getId(), advancedWinnerSlot.getTeam().getId());
+        assertEquals(teamB.getId(), advancedLoserSlot.getTeam().getId());
+    }
+
+    @Test
+    void dynamicSeriesShouldCompleteOnlyWhenEveryPlannedFixtureHasFinalMatch() {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        // Create a dynamic series with totalMatches deliberately set to 1.
+        Series series = new Series();
+        series.setName("Dynamic Status Test " + testId);
+        series.setTotalMatches(1);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        // Configure a stage.
+        SeriesStage stage = new SeriesStage();
+        stage.setSeries(series);
+        stage.setStageNumber(1);
+        stage.setName("League");
+        stage = seriesStageRepository.save(stage);
+
+        // Create two planned fixtures.
+        SeriesFixture fixture1 = new SeriesFixture();
+        fixture1.setSeries(series);
+        fixture1.setStage(stage);
+        fixture1.setFixtureNumber(1);
+        fixture1.setName("League Match 1");
+        fixture1.setFormat(MatchFormat.T20);
+        fixture1.setTotalOvers(18);
+        fixture1.setMaxPlayersPerTeam(11);
+        fixture1 = seriesFixtureRepository.save(fixture1);
+
+        SeriesFixture fixture2 = new SeriesFixture();
+        fixture2.setSeries(series);
+        fixture2.setStage(stage);
+        fixture2.setFixtureNumber(2);
+        fixture2.setName("League Match 2");
+        fixture2.setFormat(MatchFormat.T20);
+        fixture2.setTotalOvers(18);
+        fixture2.setMaxPlayersPerTeam(11);
+        fixture2 = seriesFixtureRepository.save(fixture2);
+
+        // No actual matches exist yet: series must remain PLANNED.
+        seriesStatusService.refreshForSeries(series);
+
+        assertEquals(SeriesStatus.PLANNED, series.getStatus());
+
+        // Create the first actual match and mark it COMPLETED.
+        Match match1 = new Match();
+        match1.setSeries(series);
+        match1.setMatchNumber(1);
+        match1.setName("League Match 1");
+        match1.setFormat(MatchFormat.T20);
+        match1.setTotalOvers(18);
+        match1.setMaxPlayersPerTeam(11);
+        match1.setScheduledAt(Instant.now());
+        match1.setStatus(MatchStatus.COMPLETED);
+        match1 = matchRepository.save(match1);
+
+        fixture1.setMatch(match1);
+        seriesFixtureRepository.save(fixture1);
+
+        // Fixture 2 is still unresolved: series must remain LIVE.
+        seriesStatusService.refreshForSeries(series);
+
+        assertEquals(SeriesStatus.LIVE, series.getStatus());
+
+        // Create the second match with an ABANDONED outcome.
+        Match match2 = new Match();
+        match2.setSeries(series);
+        match2.setMatchNumber(2);
+        match2.setName("League Match 2");
+        match2.setFormat(MatchFormat.T20);
+        match2.setTotalOvers(18);
+        match2.setMaxPlayersPerTeam(11);
+        match2.setScheduledAt(Instant.now());
+        match2.setStatus(MatchStatus.ABANDONED);
+        match2 = matchRepository.save(match2);
+
+        fixture2.setMatch(match2);
+        seriesFixtureRepository.save(fixture2);
+
+        // Every planned fixture now has a final actual match.
+        seriesStatusService.refreshForSeries(series);
+
+        assertEquals(SeriesStatus.COMPLETED, series.getStatus());
+     }
+
+     @Test
+     void legacySeriesShouldContinueUsingConfiguredTotalMatches() {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        // Create a legacy series without planned fixtures.
+        Series series = new Series();
+        series.setName("Legacy Status Test " + testId);
+        series.setTotalMatches(2);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        // Match 1 is completed.
+        Match match1 = new Match();
+        match1.setSeries(series);
+        match1.setMatchNumber(1);
+        match1.setName("Legacy Match 1");
+        match1.setFormat(MatchFormat.T20);
+        match1.setTotalOvers(18);
+        match1.setMaxPlayersPerTeam(11);
+        match1.setScheduledAt(Instant.now());
+        match1.setStatus(MatchStatus.COMPLETED);
+        matchRepository.save(match1);
+
+        // Match 2 is still scheduled.
+        Match match2 = new Match();
+        match2.setSeries(series);
+        match2.setMatchNumber(2);
+        match2.setName("Legacy Match 2");
+        match2.setFormat(MatchFormat.T20);
+        match2.setTotalOvers(18);
+        match2.setMaxPlayersPerTeam(11);
+        match2.setScheduledAt(Instant.now());
+        match2.setStatus(MatchStatus.SCHEDULED);
+        match2 = matchRepository.save(match2);
+
+        // One of two required matches is still unfinished.
+        seriesStatusService.refreshForSeries(series);
+
+        assertEquals(SeriesStatus.LIVE, series.getStatus());
+
+        // Abandon the remaining match.
+        match2.setStatus(MatchStatus.ABANDONED);
+        matchRepository.save(match2);
+
+        seriesStatusService.refreshForSeries(series);
+
+        assertEquals(SeriesStatus.COMPLETED, series.getStatus());
+    }
 }

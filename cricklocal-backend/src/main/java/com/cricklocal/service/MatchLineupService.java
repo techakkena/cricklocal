@@ -116,19 +116,6 @@ public class MatchLineupService {
                         "Player is already allocated to another team in an active series");
         }
 
-        boolean assignedToAnotherActiveTeam =
-                teamPlayerRepository.findByPlayerAndActiveTrue(player)
-                        .stream()
-                        .anyMatch(membership ->
-                                !membership.getTeam().getId().equals(team.getId())
-                                        && Boolean.TRUE.equals(membership.getTeam().getActive()));
-
-        if (assignedToAnotherActiveTeam) {
-                throw new IllegalArgumentException(
-                        "Player is already allotted to another active team. "
-                                + "Remove the previous team assignment before selecting this player.");
-        }
-
         // 2. Existing team members can be selected directly.
         //    LOCAL players from the shared local-player pool can also be
         //    selected here; they are attached to this team automatically
@@ -268,7 +255,10 @@ public class MatchLineupService {
         MatchLineup savedLineup =
                 matchLineupRepository.save(lineup);
 
-        return toResponse(savedLineup);
+        MatchLineupResponse response = toResponse(savedLineup);
+                response.setWarnings(
+                        getScheduleWarnings(savedLineup.getPlayer(), match));
+                return response;
     }
 
     @Transactional
@@ -414,7 +404,10 @@ public class MatchLineupService {
                 MatchLineup savedLineup =
                         matchLineupRepository.save(outgoingLineup);
 
-        return toResponse(savedLineup);
+                MatchLineupResponse response = toResponse(savedLineup);
+                        response.setWarnings(
+                                getScheduleWarnings(savedLineup.getPlayer(), match));
+                        return response;
     }
 
     @Transactional(readOnly = true)
@@ -598,40 +591,37 @@ public class MatchLineupService {
                                 + lineup.getPlayer().getDisplayName());
             }
 
-            if (match.getScheduledAt() != null
-                    && matchLineupRepository
-                    .existsFinalizedScheduleConflict(
-                            lineup.getPlayer(),
-                            match,
-                            match.getScheduledAt())) {
-
-                throw new IllegalArgumentException(
-                        "Player has a finalized Playing XI conflict at the same scheduled time: "
-                                + lineup.getPlayer().getDisplayName());
-            }
         }
 
-        PlayingXI finalizedXI = new PlayingXI();
-        finalizedXI.setMatch(match);
-        finalizedXI.setTeam(team);
+        List<String> scheduleWarnings = playingXI.stream()
+                .map(lineup -> getScheduleWarnings(lineup.getPlayer(), match))
+                .flatMap(List::stream)
+                .distinct()
+                .toList();
 
-        PlayingXI savedXI =
+
+                PlayingXI finalizedXI = new PlayingXI();
+                finalizedXI.setMatch(match);
+                finalizedXI.setTeam(team);
+
+                PlayingXI savedXI =
                 playingXIRepository.save(finalizedXI);
 
-        PlayingXIResponse response =
+                PlayingXIResponse response =
                 new PlayingXIResponse();
 
-        response.setPlayingXIId(savedXI.getId());
-        response.setMatchId(match.getId());
-        response.setTeamId(team.getId());
-        response.setTeamName(team.getName());
-        response.setTeamShortName(team.getShortName());
-        response.setFinalizedAt(savedXI.getCreatedAt());
-        response.setPlayerCount(playingXI.size());
-        response.setCaptainPlayerId(captain.getPlayer().getId());
-        response.setCaptainName(
-                captain.getPlayer().getDisplayName());
+                response.setPlayingXIId(savedXI.getId());
+                response.setMatchId(match.getId());
+                response.setTeamId(team.getId());
+                response.setTeamName(team.getName());
+                response.setTeamShortName(team.getShortName());
+                response.setFinalizedAt(savedXI.getCreatedAt());
+                response.setPlayerCount(playingXI.size());
+                response.setCaptainPlayerId(captain.getPlayer().getId());
+                response.setCaptainName(
+                        captain.getPlayer().getDisplayName());
 
+                response.setWarnings(scheduleWarnings);
         return response;
     }
 
@@ -719,5 +709,29 @@ public class MatchLineupService {
         response.setWicketKeeper(lineup.getWicketKeeper());
 
         return response;
+    }
+
+    private List<String> getScheduleWarnings(Player player, Match match) {
+
+        if (match.getScheduledAt() == null) {
+                return List.of();
+        }
+
+        boolean hasConflict =
+                matchLineupRepository.existsFinalizedScheduleConflict(
+                        player,
+                        match,
+                        match.getScheduledAt());
+
+        if (!hasConflict) {
+                return List.of();
+        }
+
+        return List.of(
+                "Schedule conflict: " + player.getDisplayName()
+                        + " is already selected in another match's finalized Playing XI "
+                        + "at " + match.getScheduledAt()
+                        + ". This selection is allowed."
+        );
     }
 }

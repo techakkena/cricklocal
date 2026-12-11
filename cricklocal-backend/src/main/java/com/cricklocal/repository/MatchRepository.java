@@ -2,6 +2,7 @@ package com.cricklocal.repository;
 
 import com.cricklocal.entity.Match;
 import com.cricklocal.entity.Series;
+import com.cricklocal.entity.SeriesStage;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -29,4 +30,10 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Match m where m.id = :matchId")
     Optional<Match> findByIdForUpdate(Long matchId);
+    Optional<Match> findBySeriesAndMatchNumber(
+            Series series,
+            Integer matchNumber
+    );
+
+    boolean existsByStage(SeriesStage stage);
 }

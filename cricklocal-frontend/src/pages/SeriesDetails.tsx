@@ -9,9 +9,14 @@ import {
   getSeriesPublicAccess,
   generateSeriesPublicAccess,
   revokeSeriesPublicAccess,
+  getSeriesStages,
+  updateSeriesStages,
 } from "../api/seriesApi";
 
-import type { SeriesPublicAccessResponse } from "../api/seriesApi";
+import type {
+  SeriesPublicAccessResponse,
+  SeriesStageResponse,
+} from "../api/seriesApi";
 import type {
   SeriesDetailsResponse,
   SeriesMatchResponse,
@@ -117,7 +122,8 @@ function SeriesLeaderboardCard({
   title: string;
   metricLabel: string;
   items: SeriesLeaderboardItem[];
-}) {
+})
+{
   return (
     <div className="min-w-0 rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
       <div className="border-b border-gray-100 px-5 py-4 dark:border-gray-800">
@@ -200,6 +206,21 @@ export default function SeriesDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  type StageDraft = {
+    id?: number;
+    stageNumber: number;
+    name: string;
+  };
+
+  const [stages, setStages] = useState<SeriesStageResponse[]>([]);
+  const [stageDraft, setStageDraft] = useState<StageDraft[]>([]);
+  const [newStageName, setNewStageName] = useState("");
+
+  const [stagesLoading, setStagesLoading] = useState(false);
+  const [stagesSaving, setStagesSaving] = useState(false);
+  const [stagesError, setStagesError] = useState("");
+  const [stagesMessage, setStagesMessage] = useState("");
+
   // Load series details
   useEffect(() => {
     let cancelled = false;
@@ -254,6 +275,194 @@ export default function SeriesDetails() {
     };
   }, [seriesId, permissionsLoading, canViewSeries]);
 
+  // Load tournament stages
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadStages() {
+      if (
+        !seriesId ||
+        !Number.isInteger(Number(seriesId)) ||
+        permissionsLoading
+      ) {
+        return;
+      }
+
+      if (!canViewSeries) {
+        setStages([]);
+        setStageDraft([]);
+        setStagesLoading(false);
+        return;
+      }
+
+      try {
+        setStagesLoading(true);
+        setStagesError("");
+
+        const response = await getSeriesStages(Number(seriesId));
+
+        if (!cancelled) {
+          setStages(response);
+          setStageDraft(response);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setStagesError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load tournament stages.",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setStagesLoading(false);
+        }
+      }
+    }
+
+    void loadStages();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [seriesId, permissionsLoading, canViewSeries]);
+
+  // Add a new tournament stage
+  function handleAddStage() {
+    const name = newStageName.trim();
+
+    if (!name) {
+      setStagesError("Please enter a stage name.");
+      return;
+    }
+
+    const duplicate = stageDraft.some(
+      (stage) => stage.name.trim().toLowerCase() === name.toLowerCase(),
+    );
+
+    if (duplicate) {
+      setStagesError("A stage with this name already exists.");
+      return;
+    }
+
+    setStageDraft((current) => [
+      ...current,
+      {
+        stageNumber: current.length + 1,
+        name,
+      },
+    ]);
+
+    setNewStageName("");
+    setStagesError("");
+    setStagesMessage("");
+  }
+
+  // Rename a stage
+  function handleStageNameChange(index: number, name: string) {
+    setStageDraft((current) =>
+      current.map((stage, stageIndex) =>
+        stageIndex === index ? { ...stage, name } : stage,
+      ),
+    );
+
+    setStagesMessage("");
+  }
+
+  // Remove a stage from the draft
+  function handleRemoveStage(index: number) {
+    if (stageDraft.length <= 1) {
+      setStagesError("At least one tournament stage is required.");
+      return;
+    }
+
+    setStageDraft((current) =>
+      current
+        .filter((_, stageIndex) => stageIndex !== index)
+        .map((stage, stageIndex) => ({
+          ...stage,
+          stageNumber: stageIndex + 1,
+        })),
+    );
+
+    setStagesError("");
+    setStagesMessage("");
+  }
+
+  // Reorder stages
+  function handleMoveStage(index: number, direction: -1 | 1) {
+    const targetIndex = index + direction;
+
+    if (targetIndex < 0 || targetIndex >= stageDraft.length) {
+      return;
+    }
+
+    setStageDraft((current) => {
+      const updated = [...current];
+
+      [updated[index], updated[targetIndex]] = [
+        updated[targetIndex],
+        updated[index],
+      ];
+
+      return updated.map((stage, stageIndex) => ({
+        ...stage,
+        stageNumber: stageIndex + 1,
+      }));
+    });
+
+    setStagesError("");
+    setStagesMessage("");
+  }
+
+  // Save tournament stages
+  async function handleSaveStages() {
+    if (!seriesId) return;
+
+    if (stageDraft.length === 0) {
+      setStagesError("At least one tournament stage is required.");
+      return;
+    }
+
+    const names = stageDraft.map((stage) => stage.name.trim());
+
+    if (names.some((name) => !name)) {
+      setStagesError("Every stage must have a name.");
+      return;
+    }
+
+    if (new Set(names.map((name) => name.toLowerCase())).size !== names.length) {
+      setStagesError("Stage names must be unique.");
+      return;
+    }
+
+    try {
+      setStagesSaving(true);
+      setStagesError("");
+      setStagesMessage("");
+
+      const response = await updateSeriesStages(Number(seriesId), {
+        stages: stageDraft.map((stage, index) => ({
+          id: stage.id,
+          stageNumber: index + 1,
+          name: stage.name.trim(),
+        })),
+      });
+
+      setStages(response);
+      setStageDraft(response);
+      setStagesMessage("Tournament stages saved successfully.");
+    } catch (err) {
+      setStagesError(
+        err instanceof Error
+          ? err.message
+          : "Unable to save tournament stages.",
+      );
+    } finally {
+      setStagesSaving(false);
+    }
+  }
+
   // Load existing public-link status for users with SERIES.EDIT
   useEffect(() => {
     let cancelled = false;
@@ -292,7 +501,7 @@ export default function SeriesDetails() {
       }
     }
 
-    loadPublicAccess();
+    void loadPublicAccess();
 
     return () => {
       cancelled = true;
@@ -451,6 +660,14 @@ export default function SeriesDetails() {
     (match) => match.status === "SCHEDULED",
   ).length;
   const liveMatches = matches.filter((match) => match.status === "LIVE").length;
+  const stageChangesPending =
+  stageDraft.length !== stages.length ||
+  stageDraft.some(
+    (stage, index) =>
+      stage.id !== stages[index]?.id ||
+      stage.name.trim() !== stages[index]?.name ||
+      index + 1 !== stages[index]?.stageNumber,
+  );
 
   return (
     <>
@@ -585,6 +802,146 @@ export default function SeriesDetails() {
           )}
         </div>
       )}
+      {/* Tournament Stage Management */}
+      <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
+          <div>
+            <h3 className="font-semibold text-gray-800 dark:text-white/90">
+              Tournament Stages
+            </h3>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Configure the stages and their progression order.
+            </p>
+          </div>
+
+          {canEditSeries && (
+            <button
+              type="button"
+              onClick={handleSaveStages}
+              disabled={!stageChangesPending || stagesSaving || stagesLoading}
+              className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {stagesSaving ? "Saving..." : "Save Stages"}
+            </button>
+          )}
+        </div>
+
+        {stagesLoading ? (
+          <div className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+            Loading tournament stages...
+          </div>
+        ) : (
+          <div className="space-y-3 p-5">
+            {stageDraft.length === 0 ? (
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                No tournament stages configured yet.
+              </p>
+            ) : (
+              stageDraft.map((stage, index) => (
+                <div
+                  key={stage.id ?? `new-stage-${index}`}
+                  className="flex flex-col gap-3 rounded-xl border border-gray-200 p-3 sm:flex-row sm:items-center dark:border-gray-700"
+                >
+                  <div className="w-24 shrink-0">
+                    <span className="text-xs font-semibold uppercase text-gray-500 dark:text-gray-400">
+                      Stage {index + 1}
+                    </span>
+                  </div>
+
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={stage.name}
+                    disabled={!canEditSeries}
+                    onChange={(event) =>
+                      handleStageNameChange(index, event.target.value)
+                    }
+                    className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-800 outline-none focus:border-brand-500 disabled:opacity-70 dark:border-gray-700 dark:text-white"
+                    placeholder="Enter stage name"
+                  />
+
+                  {canEditSeries && (
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleMoveStage(index, -1)}
+                        disabled={index === 0}
+                        title="Move up"
+                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-30 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                      >
+                        ↑
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleMoveStage(index, 1)}
+                        disabled={index === stageDraft.length - 1}
+                        title="Move down"
+                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-30 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                      >
+                        ↓
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveStage(index)}
+                        className="rounded-lg border border-red-300 px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+            {canEditSeries && (
+              <div className="flex flex-col gap-2 pt-3 sm:flex-row">
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={newStageName}
+                  onChange={(event) => setNewStageName(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      handleAddStage();
+                    }
+                  }}
+                  placeholder="New stage name (e.g. Qualifier)"
+                  className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-800 outline-none focus:border-brand-500 dark:border-gray-700 dark:text-white"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleAddStage}
+                  className="rounded-lg border border-brand-500 px-4 py-2 text-sm font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
+                >
+                  + Add Stage
+                </button>
+              </div>
+            )}
+
+            {stagesError && (
+              <p className="text-sm text-error-600 dark:text-error-400">
+                {stagesError}
+              </p>
+            )}
+
+            {stagesMessage && (
+              <p className="text-sm text-green-600 dark:text-green-400">
+                {stagesMessage}
+              </p>
+            )}
+
+            {canEditSeries && (
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Changes are applied only after selecting Save Stages. Stages already
+                used by teams or fixtures may not be removed or reordered.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
         <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
           <div className="border-b border-gray-100 px-5 py-4 dark:border-gray-800">
             <h3 className="font-semibold text-gray-800 dark:text-white/90">

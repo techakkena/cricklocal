@@ -19,8 +19,13 @@ import {
   deactivateSeries,
   getSeries,
   updateSeries,
+  updateSeriesDraw,
 } from "../api/seriesApi";
-import type { SeriesResponse, TeamResponse } from "../api/types";
+import type {
+  SeriesResponse,
+  SeriesTeamResponse,
+  TeamResponse,
+} from "../api/types";
 
 type SeriesForm = {
   name: string;
@@ -95,6 +100,13 @@ export default function Series() {
   const [addingTeam, setAddingTeam] = useState(false);
   const [addTeamError, setAddTeamError] = useState("");
   const [deactivatingSeriesId, setDeactivatingSeriesId] = useState<number | null>(null);
+  const [isManageDrawOpen, setIsManageDrawOpen] = useState(false);
+  const [drawSeries, setDrawSeries] = useState<SeriesResponse | null>(null);
+  const [drawTeams, setDrawTeams] = useState<SeriesTeamResponse[]>([]);
+  const [savingDraw, setSavingDraw] = useState(false);
+  const [drawError, setDrawError] = useState("");
+  const [drawMessage, setDrawMessage] = useState("");
+
 
   async function loadSeries() {
     try {
@@ -319,6 +331,95 @@ export default function Series() {
     }
   }
 
+  function openManageDrawModal(item: SeriesResponse) {
+    const orderedTeams = [...item.teams].sort((a, b) => {
+      const aNumber = a.drawNumber ?? Number.MAX_SAFE_INTEGER;
+      const bNumber = b.drawNumber ?? Number.MAX_SAFE_INTEGER;
+
+      return aNumber - bNumber ||
+        a.teamName.localeCompare(b.teamName);
+    });
+
+    setDrawSeries(item);
+    setDrawTeams(orderedTeams);
+    setDrawError("");
+    setDrawMessage("");
+    setIsManageDrawOpen(true);
+  }
+
+  function closeManageDrawModal() {
+    if (savingDraw) return;
+
+    setIsManageDrawOpen(false);
+    setDrawSeries(null);
+    setDrawTeams([]);
+    setDrawError("");
+    setDrawMessage("");
+  }
+
+  function moveDrawTeam(index: number, direction: -1 | 1) {
+    const targetIndex = index + direction;
+
+    if (targetIndex < 0 || targetIndex >= drawTeams.length) {
+      return;
+    }
+
+    setDrawTeams((current) => {
+      const updated = [...current];
+
+      [updated[index], updated[targetIndex]] = [
+        updated[targetIndex],
+        updated[index],
+      ];
+
+      return updated;
+    });
+
+    setDrawMessage("");
+  }
+
+  async function handleSaveDraw() {
+    if (!drawSeries || drawTeams.length === 0) {
+      setDrawError("Add participating teams before saving the draw.");
+      return;
+    }
+
+    try {
+      setSavingDraw(true);
+      setDrawError("");
+      setDrawMessage("");
+
+      const updatedSeries = await updateSeriesDraw(drawSeries.id, {
+        assignments: drawTeams.map((team, index) => ({
+          teamId: team.teamId,
+          drawNumber: index + 1,
+        })),
+      });
+
+      setDrawSeries(updatedSeries);
+
+      const orderedTeams = [...updatedSeries.teams].sort(
+        (a, b) => (a.drawNumber ?? 999999) - (b.drawNumber ?? 999999),
+      );
+
+      setDrawTeams(orderedTeams);
+
+      setSeries((current) =>
+        current.map((item) =>
+          item.id === updatedSeries.id ? updatedSeries : item,
+        ),
+      );
+
+      setDrawMessage("Team draw saved successfully.");
+    } catch (err) {
+      setDrawError(
+        err instanceof Error ? err.message : "Unable to save team draw.",
+      );
+    } finally {
+      setSavingDraw(false);
+    }
+  }
+
   return (
     <>
       <PageMeta
@@ -464,6 +565,17 @@ export default function Series() {
                               Manage Teams
                             </button>
                           )}
+                          {canEditSeries &&
+                          (item.status === "PLANNED" || item.status === "LIVE") &&
+                          item.teams.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => openManageDrawModal(item)}
+                              className="rounded-lg border border-brand-200 px-3 py-2 text-xs font-medium text-brand-600 hover:bg-brand-50 dark:border-brand-500/30 dark:text-brand-400 dark:hover:bg-brand-500/10"
+                            >
+                              Manage Draw
+                            </button>
+                          )}
                           {canEditSeries && item.status !== "CANCELLED" && (
                             <button
                               type="button"
@@ -473,7 +585,6 @@ export default function Series() {
                               Edit
                             </button>
                           )}
-
                           {canEditSeries && (item.status === "PLANNED" || item.status === "LIVE") && (
                             <button
                               type="button"
@@ -703,6 +814,116 @@ export default function Series() {
               className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
             >
               Close
+            </button>
+          </div>
+        </div>
+      </Modal>
+      <Modal
+        isOpen={isManageDrawOpen}
+        onClose={closeManageDrawModal}
+        className="max-w-[700px] p-5 lg:p-8"
+      >
+        <div>
+          <h4 className="mb-2 text-title-sm font-semibold text-gray-800 dark:text-white/90">
+            Manage Team Draw
+          </h4>
+
+          <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">
+            {drawSeries
+              ? `Arrange the draw positions for ${drawSeries.name}.`
+              : "Arrange the participating teams."}
+          </p>
+
+          <div className="mb-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">
+            Use the up and down arrows to arrange teams according to the draw.
+            The first team receives position 1, the second receives position 2,
+            and so on.
+          </div>
+
+          {drawTeams.length === 0 ? (
+            <p className="rounded-lg border border-gray-200 p-5 text-center text-sm text-gray-500 dark:border-gray-700">
+              No participating teams found. Add teams first.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {drawTeams.map((team, index) => (
+                <div
+                  key={team.teamId}
+                  className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.02]"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-sm font-bold text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+                    {index + 1}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
+                      {team.teamName}
+                    </p>
+
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      {team.shortName}
+                      {" · "}
+                      Captain: {team.captainName || "Not assigned"}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 gap-1">
+                    <button
+                      type="button"
+                      title="Move up"
+                      aria-label={`Move ${team.teamName} up`}
+                      onClick={() => moveDrawTeam(index, -1)}
+                      disabled={index === 0 || savingDraw}
+                      className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                    >
+                      ↑
+                    </button>
+
+                    <button
+                      type="button"
+                      title="Move down"
+                      aria-label={`Move ${team.teamName} down`}
+                      onClick={() => moveDrawTeam(index, 1)}
+                      disabled={index === drawTeams.length - 1 || savingDraw}
+                      className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                    >
+                      ↓
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {drawError && (
+            <p className="mt-3 text-sm text-error-600 dark:text-error-400">
+              {drawError}
+            </p>
+          )}
+
+          {drawMessage && (
+            <p className="mt-3 text-sm text-green-600 dark:text-green-400">
+              {drawMessage}
+            </p>
+          )}
+
+          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={closeManageDrawModal}
+              disabled={savingDraw}
+              className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300"
+            >
+              Close
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSaveDraw}
+              disabled={savingDraw || drawTeams.length === 0}
+              className="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+            >
+              {savingDraw ? "Saving Draw..." : "Save Draw"}
             </button>
           </div>
         </div>

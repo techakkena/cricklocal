@@ -187,7 +187,7 @@ export default function PublicSeriesDisplay() {
       <div className="mx-auto max-w-6xl space-y-6">
         <header className="rounded-2xl bg-gray-900 px-6 py-5 text-white shadow-sm">
           <p className="text-sm font-semibold tracking-wide text-blue-300">
-            CRICKETLOCAL
+            CRICKLOCAL
           </p>
           <h1 className="mt-2 text-2xl font-bold">
             {series.name}
@@ -411,7 +411,7 @@ export default function PublicSeriesDisplay() {
         </section>
 
         <footer className="py-4 text-center text-xs text-gray-400">
-          Powered by CricketLocal
+          Powered by CrickLocal
         </footer>
       </div>
     </main>

@@ -1,5 +1,7 @@
 package com.cricklocal.dto;
 
+import java.util.List;
+
 public class MatchLineupResponse {
 
     private Long id;
@@ -18,6 +20,8 @@ public class MatchLineupResponse {
     private Boolean playing;
     private Boolean captain;
     private Boolean wicketKeeper;
+
+    private List<String> warnings = List.of();
 
     public Long getId() {
         return id;
@@ -105,5 +109,13 @@ public class MatchLineupResponse {
 
     public void setWicketKeeper(Boolean wicketKeeper) {
         this.wicketKeeper = wicketKeeper;
+    }
+
+    public List<String> getWarnings() {
+        return warnings;
+    }
+
+    public void setWarnings(List<String> warnings) {
+        this.warnings = warnings;
     }
 }

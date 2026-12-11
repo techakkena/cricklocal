@@ -3,6 +3,7 @@ package com.cricklocal.repository;
 import com.cricklocal.entity.Series;
 import com.cricklocal.entity.SeriesTeam;
 import com.cricklocal.entity.Team;
+import com.cricklocal.entity.SeriesStage;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -15,10 +16,17 @@ public interface SeriesTeamRepository extends JpaRepository<SeriesTeam, Long> {
             Team team
     );
 
+    Optional<SeriesTeam> findBySeriesAndDrawNumber(
+            Series series,
+            Integer drawNumber
+   );
+
     boolean existsBySeriesAndTeam(
             Series series,
             Team team
     );
 
     List<SeriesTeam> findBySeries(Series series);
+
+    boolean existsByEntryStage(SeriesStage entryStage);
 }

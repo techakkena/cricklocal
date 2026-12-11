@@ -7,8 +7,19 @@ import com.cricklocal.dto.SeriesDetailsResponse;
 import com.cricklocal.dto.SeriesParticipationResponse;
 import com.cricklocal.dto.SeriesResponse;
 import com.cricklocal.dto.UpdateSeriesRequest;
+import com.cricklocal.dto.UpdateSeriesDrawRequest;
+import com.cricklocal.dto.SeriesStageResponse;
+import com.cricklocal.dto.TeamEntryStageResponse;
+import com.cricklocal.dto.UpdateSeriesStagesRequest;
+import com.cricklocal.dto.UpdateTeamEntryStageRequest;
+import com.cricklocal.dto.CreateSeriesFixtureRequest;
+import com.cricklocal.dto.SeriesFixtureResponse;
+import com.cricklocal.dto.ConfirmFixtureDrawSelectionRequest;
+import com.cricklocal.dto.UpdateSeriesFixtureScheduleRequest;
+import com.cricklocal.service.SeriesFixtureService;
 import com.cricklocal.service.SeriesParticipationService;
 import com.cricklocal.service.SeriesService;
+import com.cricklocal.service.SeriesStageService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,12 +33,19 @@ public class SeriesController {
 
     private final SeriesService seriesService;
     private final SeriesParticipationService seriesParticipationService;
+    private final SeriesStageService seriesStageService;
+    private final SeriesFixtureService seriesFixtureService;
 
     public SeriesController(
             SeriesService seriesService,
-            SeriesParticipationService seriesParticipationService) {
+            SeriesParticipationService seriesParticipationService,
+            SeriesStageService seriesStageService,
+            SeriesFixtureService seriesFixtureService) {
+
         this.seriesService = seriesService;
         this.seriesParticipationService = seriesParticipationService;
+        this.seriesStageService = seriesStageService;
+        this.seriesFixtureService = seriesFixtureService;
     }
 
     @PostMapping
@@ -35,12 +53,14 @@ public class SeriesController {
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).CREATE)")
     public SeriesResponse createSeries(
             @Valid @RequestBody CreateSeriesRequest request) {
+
         return seriesService.createSeries(request);
     }
 
     @GetMapping
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<SeriesResponse> getAllSeries() {
+
         return seriesService.getAllSeries();
     }
 
@@ -79,6 +99,15 @@ public class SeriesController {
         return seriesService.addTeamToSeries(seriesId, request);
     }
 
+    @PutMapping("/{seriesId}/draw")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    public SeriesResponse updateSeriesDraw(
+            @PathVariable Long seriesId,
+            @Valid @RequestBody UpdateSeriesDrawRequest request) {
+
+        return seriesService.updateSeriesDraw(seriesId, request);
+    }
+
     // Kept for backward compatibility with existing clients. Player rosters
     // should normally be managed through the team module.
     @PostMapping("/{seriesId}/players")
@@ -106,5 +135,91 @@ public class SeriesController {
             @PathVariable Long seriesId,
             @PathVariable Long playerId) {
         seriesParticipationService.removePlayerFromSeries(seriesId, playerId);
+    }
+
+    @GetMapping("/{seriesId}/stages")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    public List<SeriesStageResponse> getStages(
+            @PathVariable Long seriesId) {
+
+        return seriesStageService.getStages(seriesId);
+    }
+
+    @PutMapping("/{seriesId}/stages")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    public List<SeriesStageResponse> updateStages(
+            @PathVariable Long seriesId,
+            @Valid @RequestBody UpdateSeriesStagesRequest request) {
+
+        return seriesStageService.updateStages(seriesId, request);
+    }
+
+    @PutMapping("/{seriesId}/teams/{teamId}/entry-stage")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    public TeamEntryStageResponse updateTeamEntryStage(
+            @PathVariable Long seriesId,
+            @PathVariable Long teamId,
+            @Valid @RequestBody UpdateTeamEntryStageRequest request) {
+
+        return seriesStageService.updateTeamEntryStage(
+                seriesId,
+                teamId,
+                request);
+    }
+
+    @PostMapping("/{seriesId}/fixtures")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    public SeriesFixtureResponse createFixture(
+            @PathVariable Long seriesId,
+            @Valid @RequestBody CreateSeriesFixtureRequest request) {
+
+        return seriesFixtureService.createFixture(seriesId, request);
+    }
+
+    @GetMapping("/{seriesId}/fixtures")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    public List<SeriesFixtureResponse> getFixtures(
+            @PathVariable Long seriesId) {
+
+        return seriesFixtureService.getFixtures(seriesId);
+    }
+
+    @GetMapping("/{seriesId}/fixtures/{fixtureId}")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    public SeriesFixtureResponse getFixture(
+            @PathVariable Long seriesId,
+            @PathVariable Long fixtureId) {
+
+        return seriesFixtureService.getFixture(seriesId, fixtureId);
+    }
+
+    @PostMapping("/{seriesId}/fixtures/{fixtureId}/slots/{slotId}/confirm-draw")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    public SeriesFixtureResponse confirmDrawPoolSelection(
+            @PathVariable Long seriesId,
+            @PathVariable Long fixtureId,
+            @PathVariable Long slotId,
+            @Valid @RequestBody ConfirmFixtureDrawSelectionRequest request) {
+
+        return seriesFixtureService.confirmDrawPoolSelection(
+                seriesId,
+                fixtureId,
+                slotId,
+                request.drawPoolOptionId()
+        );
+    }
+
+    @PutMapping("/{seriesId}/fixtures/{fixtureId}/schedule")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    public SeriesFixtureResponse updateFixtureSchedule(
+            @PathVariable Long seriesId,
+            @PathVariable Long fixtureId,
+            @Valid @RequestBody UpdateSeriesFixtureScheduleRequest request) {
+
+        return seriesFixtureService.updateFixtureSchedule(
+                seriesId,
+                fixtureId,
+                request);
     }
 }

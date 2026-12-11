@@ -231,6 +231,8 @@ export interface SeriesTeamResponse {
   teamId: number;
   teamName: string;
   shortName: string;
+  drawNumber: number | null;
+  captainName: string | null;
 }
 
 export interface SeriesResponse {
@@ -320,6 +322,7 @@ export interface MatchLineupResponse {
   playing: boolean;
   captain: boolean;
   wicketKeeper: boolean;
+  warnings?: string[];
 }
 
 export interface PlayingXIResponse {
@@ -332,6 +335,7 @@ export interface PlayingXIResponse {
   playerCount: number;
   captainPlayerId: number;
   captainName: string;
+  warnings?: string[];
 }
 
 export interface AddPlayerToMatchRequest {

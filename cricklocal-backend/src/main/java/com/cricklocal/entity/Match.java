@@ -53,6 +53,13 @@ public class Match {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(length = 60)
+    private String stageName;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "stage_id")
+    private SeriesStage stage;
+
     @PrePersist
     protected void onCreate() {
         createdAt = Instant.now();
@@ -152,5 +159,21 @@ public class Match {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getStageName() {
+        return stageName;
+    }
+
+    public void setStageName(String stageName) {
+        this.stageName = stageName;
+    }
+
+    public SeriesStage getStage() {
+        return stage;
+    }
+
+    public void setStage(SeriesStage stage) {
+        this.stage = stage;
     }
 }

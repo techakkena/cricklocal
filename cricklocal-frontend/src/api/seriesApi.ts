@@ -143,4 +143,213 @@ export function getPublicSeriesDetails(
   );
 }
 
+export interface UpdateSeriesDrawRequest {
+  assignments: {
+    teamId: number;
+    drawNumber: number;
+  }[];
+}
 
+export function updateSeriesDraw(
+  seriesId: number,
+  request: UpdateSeriesDrawRequest,
+): Promise<SeriesResponse> {
+  return apiPut<SeriesResponse>(
+    `/api/series/${seriesId}/draw`,
+    request,
+  );
+}
+
+// ============================================
+// Dynamic Tournament Stages and Fixtures
+// ============================================
+
+export interface SeriesStageResponse {
+  id: number;
+  stageNumber: number;
+  name: string;
+}
+
+export interface UpdateSeriesStagesRequest {
+  stages: {
+    id?: number | null;
+    stageNumber: number;
+    name: string;
+  }[];
+}
+
+export interface TeamEntryStageResponse {
+  seriesId: number;
+  teamId: number;
+  teamName: string;
+  entryStageId: number;
+  entryStageNumber: number;
+  entryStageName: string;
+}
+
+export type FixtureParticipantType =
+  | "DRAW_TEAM"
+  | "TBD"
+  | "MATCH_WINNER"
+  | "MATCH_LOSER"
+  | "DRAW_POOL";
+
+export type FixtureSourceOutcome = "WINNER" | "LOSER";
+
+export interface FixtureDrawPoolOptionRequest {
+  sourceFixtureNumber: number;
+  outcome: FixtureSourceOutcome;
+}
+
+export interface FixtureParticipantRequest {
+  type: FixtureParticipantType;
+  drawNumber?: number;
+  sourceFixtureNumber?: number;
+  drawPoolOptions?: FixtureDrawPoolOptionRequest[];
+}
+
+export interface CreateSeriesFixtureRequest {
+  fixtureNumber: number;
+  stageId: number;
+  name?: string;
+  format: string;
+  totalOvers: number;
+  maxPlayersPerTeam: number;
+  scheduledAt?: string | null;
+  venue?: string | null;
+  teamA: FixtureParticipantRequest;
+  teamB: FixtureParticipantRequest;
+}
+
+export interface FixtureDrawPoolOptionResponse {
+  id: number;
+  sourceFixtureId: number;
+  sourceFixtureNumber: number;
+  outcome: FixtureSourceOutcome;
+}
+
+export interface SeriesFixtureSlotResponse {
+  id: number;
+  side: "TEAM_A" | "TEAM_B";
+  type: FixtureParticipantType;
+  teamId: number | null;
+  teamName: string | null;
+  sourceFixtureId: number | null;
+  sourceFixtureNumber: number | null;
+  sourceOutcome: FixtureSourceOutcome | null;
+  drawConfirmed: boolean;
+  drawPoolOptions: FixtureDrawPoolOptionResponse[];
+}
+
+export interface SeriesFixtureResponse {
+  id: number;
+  seriesId: number;
+  fixtureNumber: number;
+  stageId: number;
+  stageNumber: number;
+  stageName: string;
+  name: string;
+  format: string;
+  totalOvers: number;
+  maxPlayersPerTeam: number;
+  scheduledAt: string | null;
+  venue: string | null;
+  matchId: number | null;
+  participants: SeriesFixtureSlotResponse[];
+}
+
+export interface UpdateSeriesFixtureScheduleRequest {
+  scheduledAt: string;
+  venue?: string | null;
+}
+
+export interface ConfirmFixtureDrawSelectionRequest {
+  drawPoolOptionId: number;
+}
+
+// Get tournament stages
+export function getSeriesStages(
+  seriesId: number,
+): Promise<SeriesStageResponse[]> {
+  return apiGet<SeriesStageResponse[]>(
+    `/api/series/${seriesId}/stages`,
+  );
+}
+
+// Create or update tournament stages
+export function updateSeriesStages(
+  seriesId: number,
+  request: UpdateSeriesStagesRequest,
+): Promise<SeriesStageResponse[]> {
+  return apiPut<SeriesStageResponse[]>(
+    `/api/series/${seriesId}/stages`,
+    request,
+  );
+}
+
+// Change a participating team's entry stage
+export function updateTeamEntryStage(
+  seriesId: number,
+  teamId: number,
+  stageId: number,
+): Promise<TeamEntryStageResponse> {
+  return apiPut<TeamEntryStageResponse>(
+    `/api/series/${seriesId}/teams/${teamId}/entry-stage`,
+    { stageId },
+  );
+}
+
+// Get all tournament fixtures
+export function getSeriesFixtures(
+  seriesId: number,
+): Promise<SeriesFixtureResponse[]> {
+  return apiGet<SeriesFixtureResponse[]>(
+    `/api/series/${seriesId}/fixtures`,
+  );
+}
+
+// Get one tournament fixture
+export function getSeriesFixture(
+  seriesId: number,
+  fixtureId: number,
+): Promise<SeriesFixtureResponse> {
+  return apiGet<SeriesFixtureResponse>(
+    `/api/series/${seriesId}/fixtures/${fixtureId}`,
+  );
+}
+
+// Create a tournament fixture
+export function createSeriesFixture(
+  seriesId: number,
+  request: CreateSeriesFixtureRequest,
+): Promise<SeriesFixtureResponse> {
+  return apiPost<SeriesFixtureResponse>(
+    `/api/series/${seriesId}/fixtures`,
+    request,
+  );
+}
+
+// Update fixture schedule and venue
+export function updateSeriesFixtureSchedule(
+  seriesId: number,
+  fixtureId: number,
+  request: UpdateSeriesFixtureScheduleRequest,
+): Promise<SeriesFixtureResponse> {
+  return apiPut<SeriesFixtureResponse>(
+    `/api/series/${seriesId}/fixtures/${fixtureId}/schedule`,
+    request,
+  );
+}
+
+// Confirm a draw-pool participant
+export function confirmFixtureDrawSelection(
+  seriesId: number,
+  fixtureId: number,
+  slotId: number,
+  drawPoolOptionId: number,
+): Promise<SeriesFixtureResponse> {
+  return apiPost<SeriesFixtureResponse>(
+    `/api/series/${seriesId}/fixtures/${fixtureId}/slots/${slotId}/confirm-draw`,
+    { drawPoolOptionId },
+  );
+}

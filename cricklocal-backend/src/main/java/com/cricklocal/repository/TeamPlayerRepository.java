@@ -47,11 +47,7 @@ public interface TeamPlayerRepository extends JpaRepository<TeamPlayer, Long> {
               where stExisting.team = tp.team
                 and stTarget.team = :team
                 and stExisting.series = stTarget.series
-                and stExisting.series.status not in (
-                    com.cricklocal.enums.SeriesStatus.COMPLETED,
-                    com.cricklocal.enums.SeriesStatus.CANCELLED
                 )
-          )
         """)
     boolean existsAssignmentInAnotherTeamOfActiveSeries(
             @Param("player") Player player,
@@ -67,7 +63,6 @@ public interface TeamPlayerRepository extends JpaRepository<TeamPlayer, Long> {
         from TeamPlayer tp, MatchTeam mt
         where tp.player = :player
           and tp.active = true
-          and tp.team.active = true
           and mt.team = tp.team
           and mt.match.status in :statuses
         order by mt.match.scheduledAt asc, mt.match.id asc
