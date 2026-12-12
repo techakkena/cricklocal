@@ -4,6 +4,7 @@ import com.cricklocal.dto.SeriesDetailsResponse;
 import com.cricklocal.dto.SeriesPublicAccessResponse;
 import com.cricklocal.entity.Series;
 import com.cricklocal.service.SeriesPublicAccessService;
+import com.cricklocal.service.SeriesFixtureService;
 import com.cricklocal.service.SeriesService;
 
 import org.springframework.http.HttpStatus;
@@ -16,12 +17,15 @@ public class SeriesPublicAccessController {
 
     private final SeriesPublicAccessService accessService;
     private final SeriesService seriesService;
+    private final SeriesFixtureService seriesFixtureService;
 
     public SeriesPublicAccessController(
             SeriesPublicAccessService accessService,
-            SeriesService seriesService) {
+            SeriesService seriesService,
+            SeriesFixtureService seriesFixtureService) {
         this.accessService = accessService;
         this.seriesService = seriesService;
+        this.seriesFixtureService = seriesFixtureService;
     }
 
     @GetMapping("/{seriesId}/public-access")
@@ -52,6 +56,12 @@ public class SeriesPublicAccessController {
 
         Series series = accessService.validateAccess(token);
 
-        return seriesService.getSeriesDetails(series.getId());
+        SeriesDetailsResponse response =
+                seriesService.getSeriesDetails(series.getId());
+
+        response.setFixtures(
+                seriesFixtureService.getFixtures(series.getId()));
+
+        return response;
     }
 }

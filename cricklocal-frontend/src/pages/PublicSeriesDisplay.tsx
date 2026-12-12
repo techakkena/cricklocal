@@ -3,8 +3,10 @@ import { useParams } from "react-router";
 import { getPublicSeriesDetails } from "../api/seriesApi";
 import ScorecardDetails from "./ScorecardDetails";
 import type {
+  PublicSeriesFixtureResponse,
   SeriesDetailsResponse,
   SeriesMatchResponse,
+  SeriesTeamResponse,
 } from "../api/types";
 
 function formatDate(value: string | null) {
@@ -37,92 +39,191 @@ function statusStyle(status: string) {
 }
 
 function MatchCard({
-    match,
-    displayToken,
-  }: {
-    match: SeriesMatchResponse;
-    displayToken?: string;
-  }) {
-    const [showScorecard, setShowScorecard] = useState(false);
+  match,
+  displayToken,
+  seriesTeams,
+}: {
+  match: SeriesMatchResponse;
+  displayToken?: string;
+  seriesTeams: SeriesTeamResponse[];
+}) {
+  const [showScorecard, setShowScorecard] = useState(false);
 
-    const hasScorecard =
-      match.status === "COMPLETED" ||
-      match.status === "ABANDONED";
+  const hasScorecard =
+    match.status === "COMPLETED" ||
+    match.status === "ABANDONED";
 
-    return (
-      <div className="space-y-3">
-        <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs text-gray-500">
-              Match {match.matchNumber ?? "—"}
-            </p>
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-gray-500">
+            Match {match.matchNumber ?? "\u2014"}
+          </p>
 
-            <h3 className="mt-1 font-semibold text-gray-800">
-              {match.name}
-            </h3>
+          <h3 className="mt-1 font-semibold text-gray-800">
+            {match.name}
+          </h3>
 
-            <div className="mt-2 flex flex-wrap gap-2">
-              {match.teams.map((team) => (
-                <span
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {match.teams.map((team) => {
+              const captainName = seriesTeams.find(
+                (seriesTeam) => seriesTeam.teamId === team.teamId,
+              )?.captainName;
+
+              return (
+                <div
                   key={team.teamId}
-                  className="rounded-lg bg-gray-100 px-3 py-1 text-sm text-gray-700"
+                  className="rounded-lg bg-gray-100 px-3 py-2"
                 >
-                  {team.teamName}
-                </span>
-              ))}
+                  <p className="text-sm font-semibold text-gray-800">
+                    {team.teamName}
+                  </p>
+                  <p className="mt-1 text-xs text-gray-600">
+                    Captain: {captainName || "Not assigned"}
+                  </p>
+                </div>
+              );
+            })}
 
-              {match.teams.length === 0 && (
-                <span className="text-sm text-gray-500">
-                  Teams not assigned
-                </span>
-              )}
-            </div>
+            {match.teams.length === 0 && (
+              <span className="text-sm text-gray-500">
+                Teams not assigned
+              </span>
+            )}
+          </div>
 
-            <p className="mt-2 text-xs text-gray-500">
-              {formatDate(match.scheduledAt)}
-              {match.venue ? ` · ${match.venue}` : ""}
+          <p className="mt-2 text-xs text-gray-500">
+            {formatDate(match.scheduledAt)}
+            {match.venue ? ` \u00B7 ${match.venue}` : ""}
+          </p>
+
+          {match.resultText && (
+            <p className="mt-2 text-sm font-semibold text-blue-700">
+              {match.resultText}
             </p>
-
-            {match.resultText && (
-              <p className="mt-2 text-sm font-semibold text-blue-700">
-                {match.resultText}
-              </p>
-            )}
-          </div>
-
-          <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-            <span
-              className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${statusStyle(match.status)}`}
-            >
-              {match.status}
-            </span>
-
-            {hasScorecard && (
-              <button
-                type="button"
-                onClick={() => setShowScorecard((current) => !current)}
-                aria-expanded={showScorecard}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
-              >
-                {showScorecard ? "Hide Scorecard" : "View Full Scorecard"}
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
-        {showScorecard && (
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white p-3 sm:p-5">
-            <ScorecardDetails
-              matchId={match.id}
-              displayToken={displayToken}
-              embedded
-            />
-          </div>
-        )}
+        <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+          <span
+            className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${statusStyle(match.status)}`}
+          >
+            {match.status}
+          </span>
+
+          {hasScorecard && (
+            <button
+              type="button"
+              onClick={() => setShowScorecard((current) => !current)}
+              aria-expanded={showScorecard}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+            >
+              {showScorecard ? "Hide Scorecard" : "View Full Scorecard"}
+            </button>
+          )}
+        </div>
       </div>
-   );
+
+      {showScorecard && (
+        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white p-3 sm:p-5">
+          <ScorecardDetails
+            matchId={match.id}
+            displayToken={displayToken}
+            embedded
+          />
+        </div>
+      )}
+    </div>
+  );
 }
 
+function getFixtureParticipantLabel(
+  slot: PublicSeriesFixtureResponse["participants"][number],
+): string {
+  if (slot.teamName) {
+    return slot.teamName;
+  }
+
+  switch (slot.type) {
+    case "MATCH_WINNER":
+      return `Winner of Fixture ${slot.sourceFixtureNumber ?? "TBD"}`;
+    case "MATCH_LOSER":
+      return `Loser of Fixture ${slot.sourceFixtureNumber ?? "TBD"}`;
+    case "DRAW_POOL":
+      return "Draw selection pending";
+    case "DRAW_TEAM":
+    case "TBD":
+    default:
+      return "To be decided";
+  }
+}
+
+function PlannedFixtureCard({
+  fixture,
+  seriesTeams,
+}: {
+  fixture: PublicSeriesFixtureResponse;
+  seriesTeams: SeriesTeamResponse[];
+}) {
+  const participants = [...fixture.participants].sort((a, b) =>
+    a.side.localeCompare(b.side),
+  );
+
+  return (
+    <div className="rounded-xl border border-blue-200 bg-white p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+            Fixture {fixture.fixtureNumber} \u00B7 {fixture.stageName}
+          </p>
+          <h3 className="mt-1 font-semibold text-gray-800">
+            {fixture.name}
+          </h3>
+
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {participants.map((slot) => {
+              const captainName =
+                slot.teamId == null
+                  ? null
+                  : seriesTeams.find(
+                      (team) => team.teamId === slot.teamId,
+                    )?.captainName;
+
+              return (
+                <div
+                  key={slot.id}
+                  className="rounded-lg bg-gray-100 px-3 py-2"
+                >
+                  <p className="text-xs text-gray-500">
+                    {slot.side === "TEAM_A" ? "Team A" : "Team B"}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-gray-800">
+                    {getFixtureParticipantLabel(slot)}
+                  </p>
+                  <p className="mt-1 text-xs text-gray-600">
+                    Captain: {slot.teamName
+                      ? captainName || "Not assigned"
+                      : "Pending"}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="mt-3 text-xs text-gray-500">
+            {formatDate(fixture.scheduledAt)}
+            {fixture.venue ? ` \u00B7 ${fixture.venue}` : ""}
+          </p>
+        </div>
+
+        <span className="w-fit shrink-0 rounded-full bg-yellow-100 px-3 py-1 text-xs font-semibold text-yellow-700">
+          SCHEDULED
+        </span>
+      </div>
+    </div>
+  );
+}
 export default function PublicSeriesDisplay() {
   const { token } = useParams<{ token: string }>();
 
@@ -207,15 +308,37 @@ export default function PublicSeriesDisplay() {
     topBatsmen,
     topBowlers,
     topFielders,
+    fixtures = [],
   } = details;
 
   const completedMatches = matches.filter(
     (match) => match.status === "COMPLETED" || match.status === "ABANDONED",
   ).length;
 
-  const upcomingMatches = matches.filter(
-    (match) => match.status === "SCHEDULED",
-  ).length;
+  const scheduledMatches = matches
+    .filter((match) => match.status === "SCHEDULED")
+    .sort(
+      (a, b) =>
+        new Date(a.scheduledAt ?? 0).getTime() -
+        new Date(b.scheduledAt ?? 0).getTime(),
+    );
+
+  // Planned fixtures without an actual Match are shown here until
+  // both teams are resolved and the backend creates the Match record.
+  const scheduledFixtures = fixtures
+    .filter((fixture) => !fixture.matchId && Boolean(fixture.scheduledAt))
+    .sort(
+      (a, b) =>
+        new Date(a.scheduledAt ?? 0).getTime() -
+        new Date(b.scheduledAt ?? 0).getTime(),
+    );
+
+  const otherMatches = matches.filter(
+    (match) => match.status !== "SCHEDULED",
+  );
+
+  const upcomingMatches =
+    scheduledMatches.length + scheduledFixtures.length;
 
   const liveMatches = matches.filter(
     (match) => match.status === "LIVE",
@@ -269,29 +392,65 @@ export default function PublicSeriesDisplay() {
         <section className="space-y-3">
           <div>
             <h2 className="text-lg font-bold text-gray-800">
-              Fixtures & Results
+              Upcoming Match Schedule
             </h2>
             <p className="text-sm text-gray-500">
-              Match schedule and series results.
+              Upcoming dates, venues, teams and captains.
             </p>
           </div>
 
-          {matches.length === 0 ? (
+          {scheduledMatches.length === 0 && scheduledFixtures.length === 0 ? (
             <div className="rounded-xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
-              No fixtures are available yet.
+              No upcoming matches have been scheduled yet.
             </div>
           ) : (
-            matches.map((match) => (
+            <div className="space-y-3">
+              {scheduledMatches.map((match) => (
+                <MatchCard
+                  key={`match-${match.id}`}
+                  match={match}
+                  displayToken={token}
+                  seriesTeams={series.teams ?? []}
+                />
+              ))}
+
+              {scheduledFixtures.map((fixture) => (
+                <PlannedFixtureCard
+                  key={`fixture-${fixture.id}`}
+                  fixture={fixture}
+                  seriesTeams={series.teams ?? []}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg font-bold text-gray-800">
+              Fixtures & Results
+            </h2>
+            <p className="text-sm text-gray-500">
+              Live matches and completed series results.
+            </p>
+          </div>
+
+          {otherMatches.length === 0 ? (
+            <div className="rounded-xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
+              No previous or live match results are available yet.
+            </div>
+          ) : (
+            otherMatches.map((match) => (
               <MatchCard
-                key={match.id}
+                key={`match-${match.id}`}
                 match={match}
                 displayToken={token}
+                seriesTeams={series.teams ?? []}
               />
             ))
           )}
         </section>
-
-        <section className="space-y-4">
+<section className="space-y-4">
           <div>
             <h2 className="text-lg font-bold text-gray-800">
               Series Performance

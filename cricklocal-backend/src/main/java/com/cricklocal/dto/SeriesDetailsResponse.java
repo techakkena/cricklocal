@@ -1,11 +1,13 @@
 package com.cricklocal.dto;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class SeriesDetailsResponse {
 
     private SeriesResponse series;
     private List<SeriesMatchResponse> matches;
+    private List<SeriesFixtureResponse> fixtures = new ArrayList<>();
     private List<SeriesStandingResponse> standings;
     private List<SeriesBattingLeaderResponse> topBatsmen;
     private List<SeriesBowlingLeaderResponse> topBowlers;
@@ -25,6 +27,14 @@ public class SeriesDetailsResponse {
 
     public void setMatches(List<SeriesMatchResponse> matches) {
         this.matches = matches;
+    }
+
+    public List<SeriesFixtureResponse> getFixtures() {
+        return fixtures;
+    }
+
+    public void setFixtures(List<SeriesFixtureResponse> fixtures) {
+        this.fixtures = fixtures;
     }
 
     public List<SeriesStandingResponse> getStandings() {

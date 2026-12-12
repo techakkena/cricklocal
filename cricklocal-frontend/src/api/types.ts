@@ -260,6 +260,35 @@ export interface SeriesMatchResponse {
   resultText: string | null;
 }
 
+export type PublicFixtureParticipantType =
+  | "DRAW_TEAM"
+  | "TBD"
+  | "MATCH_WINNER"
+  | "MATCH_LOSER"
+  | "DRAW_POOL";
+
+export interface PublicSeriesFixtureSlotResponse {
+  id: number;
+  side: MatchTeamSide;
+  type: PublicFixtureParticipantType;
+  teamId: number | null;
+  teamName: string | null;
+  sourceFixtureNumber: number | null;
+  sourceOutcome: "WINNER" | "LOSER" | null;
+}
+
+export interface PublicSeriesFixtureResponse {
+  id: number;
+  seriesId: number;
+  fixtureNumber: number;
+  stageName: string;
+  name: string;
+  scheduledAt: string | null;
+  venue: string | null;
+  matchId: number | null;
+  participants: PublicSeriesFixtureSlotResponse[];
+}
+
 export interface SeriesStandingResponse {
   teamId: number;
   teamName: string;
@@ -304,6 +333,7 @@ export interface SeriesFieldingLeaderResponse {
 export interface SeriesDetailsResponse {
   series: SeriesResponse;
   matches: SeriesMatchResponse[];
+  fixtures?: PublicSeriesFixtureResponse[];
   standings: SeriesStandingResponse[];
   topBatsmen: SeriesBattingLeaderResponse[];
   topBowlers: SeriesBowlingLeaderResponse[];
