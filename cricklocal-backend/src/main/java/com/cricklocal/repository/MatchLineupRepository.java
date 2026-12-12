@@ -105,5 +105,9 @@ public interface MatchLineupRepository
         boolean existsByTeamAndPlayerInFinalizedPlayingXI(
                 Team team,
                 Player player
-        );   
+        );
+
+        boolean existsByMatch(Match match);
+
+        void deleteByMatch(Match match);
 }

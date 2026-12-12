@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from "./apiClient";
+import { apiDelete, apiGet, apiPost, apiPut } from "./apiClient";
 import type {
   AddPlayerToMatchRequest,
   ReplaceMatchPlayerRequest,
@@ -91,6 +91,20 @@ export function createMatch(
   request: CreateMatchRequest,
 ): Promise<MatchResponse> {
   return apiPost<MatchResponse>("/api/matches", request);
+}
+
+export function updateMatch(
+  matchId: number,
+  request: CreateMatchRequest,
+): Promise<MatchResponse> {
+  return apiPut<MatchResponse>(
+    `/api/matches/${matchId}`,
+    request,
+  );
+}
+
+export function deleteMatch(matchId: number): Promise<void> {
+  return apiDelete<void>(`/api/matches/${matchId}`);
 }
 
 export function abandonMatch(

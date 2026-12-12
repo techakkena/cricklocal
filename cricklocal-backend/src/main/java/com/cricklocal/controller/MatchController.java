@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import com.cricklocal.entity.PermissionAction;
 
 import java.util.List;
 
@@ -31,6 +32,15 @@ public class MatchController {
         Match match = matchService.createMatch(request);
 
         return matchService.getMatchById(match.getId());
+    }
+
+   @PutMapping("/{matchId}")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    public MatchResponse updateMatch(
+            @PathVariable Long matchId,
+            @Valid @RequestBody CreateMatchRequest request) {
+
+        return matchService.updateMatch(matchId, request);
     }
 
     @PostMapping("/{matchId}/abandon")
@@ -72,5 +82,13 @@ public class MatchController {
             ) String displayToken) {
 
         return matchService.getMatchById(matchId);
+    }
+
+    @DeleteMapping("/{matchId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).DELETE)")
+    public void deleteMatch(@PathVariable Long matchId) {
+
+        matchService.deleteMatch(matchId);
     }
 }

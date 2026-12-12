@@ -4,6 +4,7 @@ import com.cricklocal.entity.Match;
 import com.cricklocal.entity.MatchTeam;
 import com.cricklocal.entity.Team;
 import com.cricklocal.enums.MatchTeamSide;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -22,4 +23,6 @@ public interface MatchTeamRepository extends JpaRepository<MatchTeam, Long> {
     );
 
     List<MatchTeam> findByMatch(Match match);
+
+    void deleteByMatch(Match match);
 }

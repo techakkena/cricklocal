@@ -18,4 +18,8 @@ public interface PlayingXIRepository extends JpaRepository<PlayingXI, Long> {
             Match match,
             Team team
     );
+
+    boolean existsByMatch(Match match);
+
+    void deleteByMatch(Match match);
 }

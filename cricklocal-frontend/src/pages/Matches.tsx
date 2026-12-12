@@ -16,6 +16,8 @@ import {
   createMatch,
   getMatches,
   abandonMatch,
+  updateMatch,
+  deleteMatch,
 } from "../api/matchesApi";
 import { getSeries } from "../api/seriesApi";
 import { getTeams } from "../api/teamsApi";
@@ -43,6 +45,20 @@ function formatDateTime(dateValue: string | null) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
+}
+
+function toDateTimeLocal(value: string | null | undefined): string {
+  if (!value) return "";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  return new Date(
+    date.getTime() - date.getTimezoneOffset() * 60000,
+  )
+    .toISOString()
+    .slice(0, 16);
 }
 
 function getStatusBadgeColor(
@@ -88,6 +104,7 @@ export default function Matches() {
     hasPermission("PLAYERS", "VIEW");
 
   const canCreateMatch = canCreateMatches && canViewTeams;
+  const canDeleteMatches = hasPermission("MATCHES", "DELETE");
   const location = useLocation();
 
   const requestedStatus = new URLSearchParams(
@@ -110,6 +127,16 @@ export default function Matches() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
+
+  const [editingMatch, setEditingMatch] =
+    useState<MatchResponse | null>(null);
+
+  const [selectedMatchToDelete, setSelectedMatchToDelete] =
+    useState<MatchResponse | null>(null);
+
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const [teams, setTeams] = useState<TeamResponse[]>([]);
   const [series, setSeries] = useState<SeriesResponse[]>([]);
@@ -193,6 +220,7 @@ export default function Matches() {
   }, [permissionsLoading, canViewMatches]);
 
   function openCreateModal() {
+    setEditingMatch(null);
     setCreateError("");
     setReferenceDataError("");
 
@@ -213,6 +241,81 @@ export default function Matches() {
     void loadReferenceData();
   }
 
+  function openEditModal(match: MatchResponse) {
+    if (match.status !== "SCHEDULED") return;
+
+    setEditingMatch(match);
+    setCreateError("");
+    setReferenceDataError("");
+
+    const teamA = match.teams.find(
+      (team) => team.side === "TEAM_A",
+    );
+
+    const teamB = match.teams.find(
+      (team) => team.side === "TEAM_B",
+    );
+
+    setForm({
+      name: match.name,
+      format: match.format,
+      totalOvers: String(match.totalOvers),
+      maxPlayersPerTeam: String(match.maxPlayersPerTeam),
+      scheduledAt: toDateTimeLocal(match.scheduledAt),
+      venue: match.venue ?? "",
+      teamAId: teamA ? String(teamA.teamId) : "",
+      teamBId: teamB ? String(teamB.teamId) : "",
+      seriesId: match.seriesId ? String(match.seriesId) : "",
+      matchNumber: match.matchNumber
+        ? String(match.matchNumber)
+        : "",
+    });
+
+    setIsCreateOpen(true);
+    void loadReferenceData();
+  }
+
+  function openDeleteModal(match: MatchResponse) {
+    if (match.status !== "SCHEDULED") return;
+
+    setSelectedMatchToDelete(match);
+    setDeleteError("");
+    setIsDeleteOpen(true);
+  }
+
+  function closeDeleteModal() {
+    if (deleting) return;
+
+    setIsDeleteOpen(false);
+    setSelectedMatchToDelete(null);
+    setDeleteError("");
+  }
+
+  async function handleDeleteMatch() {
+    if (!selectedMatchToDelete) return;
+
+    try {
+      setDeleting(true);
+      setDeleteError("");
+
+      await deleteMatch(selectedMatchToDelete.id);
+
+      setIsDeleteOpen(false);
+      setSelectedMatchToDelete(null);
+
+      await loadMatches();
+
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error
+          ? err.message
+          : "Unable to delete match.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   function closeCreateModal() {
     if (creating) {
       return;
@@ -221,6 +324,7 @@ export default function Matches() {
     setIsCreateOpen(false);
     setCreateError("");
     setReferenceDataError("");
+    setEditingMatch(null);
   }
 
   function openAbandonModal(match: MatchResponse) {
@@ -290,7 +394,7 @@ async function handleAbandonMatch(
     }));
   }
 
-  async function handleCreateMatch(event: FormEvent<HTMLFormElement>) {
+  async function handleSaveMatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setCreateError("");
@@ -323,10 +427,8 @@ async function handleAbandonMatch(
       return;
     }
 
-    if (
-      !Number.isInteger(maxPlayersPerTeam) ||
-      maxPlayersPerTeam < 1
-    ) {
+    if (!Number.isInteger(maxPlayersPerTeam) ||
+        maxPlayersPerTeam < 1) {
       setCreateError("Max players per team must be at least 1.");
       return;
     }
@@ -341,7 +443,7 @@ async function handleAbandonMatch(
         return;
       }
 
-      await createMatch({
+      const request = {
         name: form.name.trim(),
         format: form.format,
         totalOvers,
@@ -356,16 +458,27 @@ async function handleAbandonMatch(
         matchNumber: form.matchNumber
           ? Number(form.matchNumber)
           : undefined,
-      });
+      };
+
+      if (editingMatch) {
+        await updateMatch(editingMatch.id, request);
+      } else {
+        await createMatch(request);
+      }
 
       setIsCreateOpen(false);
+      setEditingMatch(null);
       setCreateError("");
+
       await loadMatches();
+
     } catch (err) {
       setCreateError(
         err instanceof Error
           ? err.message
-          : "Unable to create match.",
+          : editingMatch
+            ? "Unable to update match."
+            : "Unable to create match.",
       );
     } finally {
       setCreating(false);
@@ -613,6 +726,86 @@ async function handleAbandonMatch(
                             Manage
                           </Link>
                         )}
+                        {canEditMatches && match.status === "SCHEDULED" && (
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(match)}
+                            className="inline-flex items-center justify-center rounded-lg border border-brand-500 px-3 py-2 text-xs font-medium text-brand-600 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {canDeleteMatches && match.status === "SCHEDULED" && (
+                          <button
+                            type="button"
+                            onClick={() => openDeleteModal(match)}
+                            className="inline-flex items-center justify-center rounded-lg border border-error-500 px-3 py-2 text-xs font-medium text-error-600 transition hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10"
+                          >
+                            Delete
+                          </button>
+                        )}
+                        <Modal
+                          isOpen={isDeleteOpen}
+                          onClose={closeDeleteModal}
+                          className="max-w-[500px] p-5 sm:p-8"
+                        >
+                          <div className="space-y-5">
+                            <div>
+                              <h3 className="text-xl font-semibold text-gray-800 dark:text-white/90">
+                                Delete Match
+                              </h3>
+
+                              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                                Are you sure you want to delete this scheduled match?
+                                This action cannot be undone.
+                              </p>
+
+                              {selectedMatchToDelete && (
+                                <div className="mt-4 rounded-lg bg-gray-50 p-4 dark:bg-white/[0.03]">
+                                  <p className="font-medium text-gray-800 dark:text-white/90">
+                                    {selectedMatchToDelete.name}
+                                  </p>
+
+                                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                    {getTeamName(selectedMatchToDelete, "TEAM_A")}
+                                    {" vs "}
+                                    {getTeamName(selectedMatchToDelete, "TEAM_B")}
+                                  </p>
+
+                                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    {formatDateTime(selectedMatchToDelete.scheduledAt)}
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+
+                            {deleteError && (
+                              <div className="rounded-lg border border-error-200 bg-error-50 p-3 text-sm text-error-600 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-400">
+                                {deleteError}
+                              </div>
+                            )}
+
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                              <button
+                                type="button"
+                                onClick={closeDeleteModal}
+                                disabled={deleting}
+                                className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 dark:border-gray-700 dark:text-gray-300"
+                              >
+                                Cancel
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={handleDeleteMatch}
+                                disabled={deleting}
+                                className="rounded-lg bg-error-500 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-error-600 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {deleting ? "Deleting..." : "Confirm Delete"}
+                              </button>
+                            </div>
+                          </div>
+                        </Modal>
                         {canEditMatches &&
                           (match.status === "SCHEDULED" || match.status === "LIVE") && (
                             <button
@@ -623,7 +816,6 @@ async function handleAbandonMatch(
                               Abandon Match
                             </button>
                           )}
-
                       </div>
                     </TableCell>
                     </TableRow>
@@ -640,16 +832,18 @@ async function handleAbandonMatch(
         className="max-w-3xl"
       >
         <form
-          onSubmit={handleCreateMatch}
+          onSubmit={handleSaveMatch}
           className="flex max-h-[85vh] flex-col"
         >
           <div className="border-b border-gray-100 px-5 py-4 dark:border-gray-800 sm:px-6">
             <h4 className="text-lg font-semibold text-gray-800 dark:text-white/90">
-              Create Match
+              {editingMatch ? "Edit Match" : "Create Match"}
             </h4>
 
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Schedule a new CricketLocal match.
+              {editingMatch
+                ? "Update the scheduled match details."
+                : "Schedule a new CricketLocal match."}
             </p>
           </div>
 
@@ -910,7 +1104,13 @@ async function handleAbandonMatch(
               disabled={creating || referenceDataLoading}
               className="inline-flex h-11 items-center justify-center rounded-lg bg-brand-500 px-5 text-sm font-medium text-white transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {creating ? "Creating..." : "Create Match"}
+              {creating
+                ? editingMatch
+                  ? "Saving Changes..."
+                  : "Creating..."
+                : editingMatch
+                  ? "Save Changes"
+                  : "Create Match"}
             </button>
           </div>
         </form>

@@ -36,4 +36,10 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     );
 
     boolean existsByStage(SeriesStage stage);
+
+    boolean existsBySeriesAndMatchNumberAndIdNot(
+            Series series,
+            Integer matchNumber,
+            Long id
+    );
 }
