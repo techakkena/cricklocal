@@ -100,6 +100,7 @@ import com.cricklocal.service.MatchResultService;
 import com.cricklocal.service.PermissionService;
 import com.cricklocal.service.SeriesStatusService;
 import com.cricklocal.service.SeriesPublicAccessService;
+import com.cricklocal.service.SeriesService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -301,6 +302,9 @@ class CricklocalBackendApplicationTests {
 
         @Autowired
         private SeriesStatusService seriesStatusService;
+
+        @Autowired
+        private SeriesService seriesService;
 
         @Autowired
         private PlayerRegistrationController playerRegistrationController;
@@ -13915,4 +13919,322 @@ class CricklocalBackendApplicationTests {
         )
         .andExpect(status().isNotFound());
      }
+
+
+    @Test
+    void withdrawTeamShouldRemoveItsScheduledMatchAndRegistration() {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Team teamA = createWithdrawalTestTeam("WTA", testId);
+        Team teamB = createWithdrawalTestTeam("WTB", testId);
+
+        Series series = createWithdrawalTestSeries(testId, teamA, teamB);
+
+        Match scheduledMatch = createWithdrawalTestMatch(
+                series, teamA, teamB, 1, MatchStatus.SCHEDULED);
+
+        Long teamAId = teamA.getId();
+        Long matchId = scheduledMatch.getId();
+        Long seriesId = series.getId();
+
+        seriesService.withdrawTeamFromSeries(seriesId, teamAId);
+
+        assertThat(seriesTeamRepository
+                .existsBySeries_IdAndTeam_Id(seriesId, teamAId))
+                .isFalse();
+
+        assertThat(matchRepository.findById(matchId)).isEmpty();
+
+        assertThat(seriesTeamRepository
+                .existsBySeries_IdAndTeam_Id(seriesId, teamB.getId()))
+                .isTrue();
+        }
+
+        @Test
+        void withdrawTeamShouldRejectTeamThatAlreadyPlayed() {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Team teamA = createWithdrawalTestTeam("WPA", testId);
+        Team teamB = createWithdrawalTestTeam("WPB", testId);
+
+        Series series = createWithdrawalTestSeries(testId, teamA, teamB);
+
+        Match completedMatch = createWithdrawalTestMatch(
+                series, teamA, teamB, 1, MatchStatus.COMPLETED);
+
+        Long teamAId = teamA.getId();
+        Long matchId = completedMatch.getId();
+        Long seriesId = series.getId();
+
+        assertThatThrownBy(() ->
+                seriesService.withdrawTeamFromSeries(seriesId, teamAId))
+                .isInstanceOf(
+                        org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("already participated");
+
+        assertThat(seriesTeamRepository
+                .existsBySeries_IdAndTeam_Id(seriesId, teamAId))
+                .isTrue();
+
+        assertThat(matchRepository.findById(matchId)).isPresent();
+
+        assertThat(matchRepository.findById(matchId)
+                .orElseThrow().getStatus())
+                .isEqualTo(MatchStatus.COMPLETED);
+   }
+
+   @Test
+   void withdrawUnusedTeamShouldSucceedAfterOtherTeamsCompletedMatches() {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Team withdrawingTeam = createWithdrawalTestTeam("WUA", testId);
+        Team scheduledOpponent = createWithdrawalTestTeam("WUB", testId);
+        Team playedTeamA = createWithdrawalTestTeam("WUC", testId);
+        Team playedTeamB = createWithdrawalTestTeam("WUD", testId);
+
+        Series series = createWithdrawalTestSeries(
+                testId,
+                withdrawingTeam,
+                scheduledOpponent,
+                playedTeamA,
+                playedTeamB
+        );
+
+        Match completedMatch = createWithdrawalTestMatch(
+                series,
+                playedTeamA,
+                playedTeamB,
+                1,
+                MatchStatus.COMPLETED
+        );
+
+        Match scheduledMatch = createWithdrawalTestMatch(
+                series,
+                withdrawingTeam,
+                scheduledOpponent,
+                2,
+                MatchStatus.SCHEDULED
+        );
+
+        Long seriesId = series.getId();
+        Long withdrawingTeamId = withdrawingTeam.getId();
+        Long completedMatchId = completedMatch.getId();
+        Long scheduledMatchId = scheduledMatch.getId();
+
+        seriesService.withdrawTeamFromSeries(
+                seriesId, withdrawingTeamId);
+
+        // Withdrawing team's registration must be removed.
+        assertThat(seriesTeamRepository
+                .existsBySeries_IdAndTeam_Id(seriesId, withdrawingTeamId))
+                .isFalse();
+
+        // Its scheduled match must be deleted.
+        assertThat(matchRepository.findById(scheduledMatchId)).isEmpty();
+
+        // Previously completed match must remain untouched.
+        assertThat(matchRepository.findById(completedMatchId)).isPresent();
+
+        assertThat(matchRepository.findById(completedMatchId)
+                .orElseThrow().getStatus())
+                .isEqualTo(MatchStatus.COMPLETED);
+
+        // Other teams must remain registered.
+        assertThat(seriesTeamRepository
+                .existsBySeries_IdAndTeam_Id(seriesId, playedTeamA.getId()))
+                .isTrue();
+
+        assertThat(seriesTeamRepository
+                .existsBySeries_IdAndTeam_Id(seriesId, playedTeamB.getId()))
+                .isTrue();
+        }
+
+        private Team createWithdrawalTestTeam(
+                String prefix,
+                String testId) {
+
+        Team team = new Team();
+        team.setName("Withdrawal Test " + prefix + " " + testId);
+        team.setShortName(prefix + testId);
+        team.setCity("Nellore");
+
+        return teamRepository.save(team);
+        }
+
+        private Series createWithdrawalTestSeries(
+                String testId,
+                Team... teams) {
+
+        Series series = new Series();
+        series.setName("Withdrawal Test Series " + testId);
+        series.setTotalMatches(5);
+        series.setStartDate(java.time.LocalDate.now());
+
+        series = seriesRepository.save(series);
+
+        SeriesStage stage = new SeriesStage();
+        stage.setSeries(series);
+        stage.setStageNumber(1);
+        stage.setName("League");
+
+        stage = seriesStageRepository.save(stage);
+
+        int drawNumber = 1;
+
+        for (Team team : teams) {
+
+                SeriesTeam registration = new SeriesTeam();
+                registration.setSeries(series);
+                registration.setTeam(team);
+                registration.setDrawNumber(drawNumber++);
+                registration.setEntryStage(stage);
+
+                seriesTeamRepository.save(registration);
+        }
+
+        return series;
+    }
+
+    private Match createWithdrawalTestMatch(
+                Series series,
+                Team teamA,
+                Team teamB,
+                int matchNumber,
+                MatchStatus status) {
+
+        Match match = new Match();
+        match.setSeries(series);
+        match.setMatchNumber(matchNumber);
+        match.setName("Withdrawal Test Match " + matchNumber);
+        match.setFormat(MatchFormat.T20);
+        match.setTotalOvers(18);
+        match.setMaxPlayersPerTeam(11);
+        match.setScheduledAt(Instant.now());
+        match.setVenue("Test Ground");
+        match.setStatus(status);
+
+        match = matchRepository.save(match);
+
+        MatchTeam matchTeamA = new MatchTeam();
+        matchTeamA.setMatch(match);
+        matchTeamA.setTeam(teamA);
+        matchTeamA.setSide(MatchTeamSide.TEAM_A);
+        matchTeamRepository.save(matchTeamA);
+
+        MatchTeam matchTeamB = new MatchTeam();
+        matchTeamB.setMatch(match);
+        matchTeamB.setTeam(teamB);
+        matchTeamB.setSide(MatchTeamSide.TEAM_B);
+        matchTeamRepository.save(matchTeamB);
+
+        return match;
+    }
+
+
+    @Test
+    void withdrawTeamShouldResetScheduledFixtureSlotAndPreserveOtherTeam() {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Team teamA = createWithdrawalTestTeam("WFA", testId);
+        Team teamB = createWithdrawalTestTeam("WFB", testId);
+
+        Series series = new Series();
+        series.setName("Fixture Withdrawal Test " + testId);
+        series.setTotalMatches(1);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        SeriesStage stage = new SeriesStage();
+        stage.setSeries(series);
+        stage.setStageNumber(1);
+        stage.setName("League");
+        stage = seriesStageRepository.save(stage);
+
+        for (int i = 0; i < 2; i++) {
+                SeriesTeam registration = new SeriesTeam();
+                registration.setSeries(series);
+                registration.setTeam(i == 0 ? teamA : teamB);
+                registration.setDrawNumber(i + 1);
+                registration.setEntryStage(stage);
+                seriesTeamRepository.save(registration);
+        }
+
+        SeriesFixture fixture = new SeriesFixture();
+        fixture.setSeries(series);
+        fixture.setStage(stage);
+        fixture.setFixtureNumber(1);
+        fixture.setName("Fixture Withdrawal Match");
+        fixture.setFormat(MatchFormat.T20);
+        fixture.setTotalOvers(18);
+        fixture.setMaxPlayersPerTeam(11);
+        fixture.setScheduledAt(Instant.now());
+        fixture.setVenue("Test Ground");
+        fixture = seriesFixtureRepository.save(fixture);
+
+        SeriesFixtureSlot slotA = new SeriesFixtureSlot();
+        slotA.setFixture(fixture);
+        slotA.setSide(MatchTeamSide.TEAM_A);
+        slotA.setParticipantType(FixtureParticipantType.DRAW_TEAM);
+        slotA.setTeam(teamA);
+        slotA.setDrawConfirmed(true);
+        slotA = seriesFixtureSlotRepository.save(slotA);
+
+        SeriesFixtureSlot slotB = new SeriesFixtureSlot();
+        slotB.setFixture(fixture);
+        slotB.setSide(MatchTeamSide.TEAM_B);
+        slotB.setParticipantType(FixtureParticipantType.DRAW_TEAM);
+        slotB.setTeam(teamB);
+        slotB.setDrawConfirmed(true);
+        slotB = seriesFixtureSlotRepository.save(slotB);
+
+        Match match = createWithdrawalTestMatch(
+                series, teamA, teamB, 1, MatchStatus.SCHEDULED);
+
+        fixture.setMatch(match);
+        seriesFixtureRepository.save(fixture);
+
+        Long seriesId = series.getId();
+        Long teamAId = teamA.getId();
+        Long matchId = match.getId();
+        Long fixtureId = fixture.getId();
+        Long slotAId = slotA.getId();
+        Long slotBId = slotB.getId();
+        Long teamBId = teamB.getId();
+
+        seriesService.withdrawTeamFromSeries(seriesId, teamAId);
+
+        assertThat(matchRepository.findById(matchId)).isEmpty();
+
+        assertThat(seriesTeamRepository
+                .existsBySeries_IdAndTeam_Id(seriesId, teamAId))
+                .isFalse();
+
+        SeriesFixture savedFixture =
+                seriesFixtureRepository.findById(fixtureId).orElseThrow();
+
+        assertNull(savedFixture.getMatch());
+
+        SeriesFixtureSlot savedSlotA =
+                seriesFixtureSlotRepository.findById(slotAId).orElseThrow();
+
+        assertNull(savedSlotA.getTeam());
+        assertEquals(
+                FixtureParticipantType.TBD,
+                savedSlotA.getParticipantType()
+        );
+        assertFalse(savedSlotA.isDrawConfirmed());
+
+        SeriesFixtureSlot savedSlotB =
+                seriesFixtureSlotRepository.findById(slotBId).orElseThrow();
+
+        assertEquals(teamBId, savedSlotB.getTeam().getId());
+        assertEquals(
+                FixtureParticipantType.DRAW_TEAM,
+                savedSlotB.getParticipantType()
+        );
+    }
 }

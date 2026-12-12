@@ -74,6 +74,15 @@ export function addTeamToSeries(
   );
 }
 
+export function withdrawTeamFromSeries(
+  seriesId: number,
+  teamId: number,
+): Promise<SeriesResponse> {
+  return apiDelete<SeriesResponse>(
+    `/api/series/${seriesId}/teams/${teamId}`,
+  );
+}
+
 // Legacy series-player endpoints remain available for older clients.
 // New player roster changes should be performed through Teams.
 export function addPlayerToSeries(

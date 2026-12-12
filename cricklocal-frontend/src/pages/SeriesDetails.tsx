@@ -11,6 +11,7 @@ import {
   revokeSeriesPublicAccess,
   getSeriesStages,
   updateSeriesStages,
+  withdrawTeamFromSeries,
 } from "../api/seriesApi";
 
 import type {
@@ -194,6 +195,12 @@ export default function SeriesDetails() {
   const canViewMatches = hasPermission("MATCHES", "VIEW");
   const canViewScorecards = hasPermission("SCORECARDS", "VIEW");
   const canEditSeries = hasPermission("SERIES", "EDIT");
+
+  const [withdrawingTeamId, setWithdrawingTeamId] =
+    useState<number | null>(null);
+
+  const [withdrawError, setWithdrawError] = useState("");
+  const [withdrawMessage, setWithdrawMessage] = useState("");
 
   const [publicAccess, setPublicAccess] =
     useState<SeriesPublicAccessResponse | null>(null);
@@ -577,6 +584,46 @@ export default function SeriesDetails() {
       );
     } finally {
       setPublicLinkBusy(false);
+    }
+  }
+
+  async function handleWithdrawTeam(teamId: number, teamName: string) {
+    if (!seriesId || !canEditSeries || withdrawingTeamId !== null) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to withdraw ${teamName} from ${series.name}?\n\n` +
+      "Its scheduled, not-started fixture matches may be removed. " +
+      "Matches that have already started cannot be withdrawn."
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setWithdrawingTeamId(teamId);
+      setWithdrawError("");
+      setWithdrawMessage("");
+
+      await withdrawTeamFromSeries(Number(seriesId), teamId);
+
+      // Reload series details after withdrawal
+      const response = await getSeriesDetails(Number(seriesId));
+      setDetails(response);
+
+      setWithdrawMessage(
+        `${teamName} has been withdrawn from the series successfully.`
+      );
+    } catch (err) {
+      setWithdrawError(
+        err instanceof Error
+          ? err.message
+          : "Unable to withdraw the team from this series."
+      );
+    } finally {
+      setWithdrawingTeamId(null);
     }
   }
 
@@ -1057,7 +1104,17 @@ export default function SeriesDetails() {
               Win: 2 points · Abandoned, tied or no-result: 1 point per team
             </p>
           </div>
+          {withdrawMessage && (
+            <div className="mx-5 mt-4 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700 dark:bg-green-500/10 dark:text-green-400">
+              {withdrawMessage}
+            </div>
+          )}
 
+          {withdrawError && (
+            <div className="mx-5 mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-400">
+              {withdrawError}
+            </div>
+          )}
           {standings.length === 0 ? (
             <div className="p-8 text-center text-sm text-gray-500 dark:text-gray-400">
               Add participating teams to display the points table.
@@ -1075,6 +1132,11 @@ export default function SeriesDetails() {
                         {heading}
                       </th>
                     ))}
+                    {canEditSeries && (
+                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                        Action
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -1089,6 +1151,36 @@ export default function SeriesDetails() {
                       <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{standing.lost}</td>
                       <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{standing.noResults}</td>
                       <td className="px-4 py-3 text-sm font-bold text-gray-900 dark:text-white">{standing.points}</td>
+                      {canEditSeries && (
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {series.status !== "COMPLETED" &&
+                        series.status !== "CANCELLED" &&
+                        !matches.some(
+                          (match) =>
+                            match.teams.some(
+                              (team) => team.teamId === standing.teamId
+                            ) &&
+                            match.status !== "SCHEDULED"
+                        ) ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleWithdrawTeam(standing.teamId, standing.teamName)
+                            }
+                            disabled={withdrawingTeamId !== null}
+                            className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-500/10"
+                          >
+                            {withdrawingTeamId === standing.teamId
+                              ? "Withdrawing..."
+                              : "Withdraw"}
+                          </button>
+                        ) : (
+                          <span className="text-xs text-gray-400">
+                            Not eligible
+                          </span>
+                        )}
+                      </td>
+                    )}
                     </tr>
                   ))}
                 </tbody>

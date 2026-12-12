@@ -544,11 +544,15 @@ public class MatchService {
         jdbcTemplate.update(
                 "DELETE FROM innings WHERE match_id = ?", matchId);
 
-        // Delete direct match dependencies.
+        // Delete MatchTeam entities through JPA so Hibernate
+        // synchronizes the persistence context correctly.
+        matchTeamRepository.deleteByMatch(match);
+        matchTeamRepository.flush();
+
+        // Delete remaining direct match dependencies.
         String[] tables = {
                 "match_lineups",
                 "playing_xis",
-                "match_teams",
                 "match_results",
                 "tosses",
                 "score_display_access",
@@ -568,10 +572,12 @@ public class MatchService {
                 "DELETE FROM series_fixture_participants WHERE match_id = ?",
                 matchId);
 
-        // Preserve SeriesFixture, but detach the deleted Match.
-        jdbcTemplate.update(
-                "UPDATE series_fixtures SET match_id = NULL WHERE match_id = ?",
-                matchId);
+        // Preserve SeriesFixture and detach Match through JPA.
+        // This synchronizes Hibernate's persistence context before Match deletion.
+        seriesFixtureRepository.findByMatch(match).ifPresent(fixture -> {
+                fixture.setMatch(null);
+                seriesFixtureRepository.saveAndFlush(fixture);
+        });
 
         // Finally delete Match.
         matchRepository.delete(match);

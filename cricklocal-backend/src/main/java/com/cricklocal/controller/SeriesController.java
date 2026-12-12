@@ -99,6 +99,18 @@ public class SeriesController {
         return seriesService.addTeamToSeries(seriesId, request);
     }
 
+    @DeleteMapping("/{seriesId}/teams/{teamId}")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    public SeriesResponse withdrawTeamFromSeries(
+            @PathVariable Long seriesId,
+            @PathVariable Long teamId) {
+
+        return seriesService.withdrawTeamFromSeries(
+                seriesId,
+                teamId
+        );
+    }
+
     @PutMapping("/{seriesId}/draw")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT)")
     public SeriesResponse updateSeriesDraw(

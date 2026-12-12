@@ -19,10 +19,15 @@ import com.cricklocal.entity.Series;
 import com.cricklocal.entity.SeriesTeam;
 import com.cricklocal.entity.Team;
 import com.cricklocal.entity.SeriesStage;
-import com.cricklocal.repository.SeriesStageRepository;
+import com.cricklocal.entity.SeriesFixture;
+import com.cricklocal.entity.SeriesFixtureSlot;
+import com.cricklocal.enums.FixtureParticipantType;
 import com.cricklocal.enums.MatchResultType;
 import com.cricklocal.enums.MatchStatus;
 import com.cricklocal.enums.SeriesStatus;
+import com.cricklocal.repository.SeriesFixtureRepository;
+import com.cricklocal.repository.SeriesFixtureSlotRepository;
+import com.cricklocal.repository.SeriesStageRepository;
 import com.cricklocal.exception.ResourceNotFoundException;
 import com.cricklocal.repository.MatchRepository;
 import com.cricklocal.repository.MatchResultRepository;
@@ -36,6 +41,8 @@ import com.cricklocal.repository.FieldingEventRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -63,6 +70,9 @@ public class SeriesService {
     private final BowlingInningsRepository bowlingInningsRepository;
     private final FieldingEventRepository fieldingEventRepository;
     private final SeriesStageRepository seriesStageRepository;
+    private final SeriesFixtureRepository seriesFixtureRepository;
+    private final SeriesFixtureSlotRepository seriesFixtureSlotRepository;
+    private final MatchService matchService;
 
     public SeriesService(
             SeriesRepository seriesRepository,
@@ -75,7 +85,10 @@ public class SeriesService {
             BattingInningsRepository battingInningsRepository,
             BowlingInningsRepository bowlingInningsRepository,
             FieldingEventRepository fieldingEventRepository,
-            SeriesStageRepository seriesStageRepository) {
+            SeriesStageRepository seriesStageRepository,
+            SeriesFixtureRepository seriesFixtureRepository,
+            SeriesFixtureSlotRepository seriesFixtureSlotRepository,
+            MatchService matchService) {
         this.seriesRepository = seriesRepository;
         this.seriesTeamRepository = seriesTeamRepository;
         this.teamRepository = teamRepository;
@@ -87,6 +100,9 @@ public class SeriesService {
         this.bowlingInningsRepository = bowlingInningsRepository;
         this.fieldingEventRepository = fieldingEventRepository;
         this.seriesStageRepository = seriesStageRepository;
+        this.seriesFixtureRepository = seriesFixtureRepository;
+        this.seriesFixtureSlotRepository = seriesFixtureSlotRepository;
+        this.matchService = matchService;
     }
 
     @Transactional
@@ -462,6 +478,178 @@ public class SeriesService {
         }
 
         seriesTeamRepository.save(seriesTeam);
+
+        return toSeriesResponse(series);
+    }
+    @Transactional
+    public SeriesResponse withdrawTeamFromSeries(
+            Long seriesId,
+            Long teamId) {
+
+        Series series = findSeries(seriesId);
+
+        // Do not permit changes to completed or cancelled series.
+        if (series.getStatus() == SeriesStatus.COMPLETED
+                || series.getStatus() == SeriesStatus.CANCELLED) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Teams cannot be withdrawn from a completed or cancelled series."
+            );
+        }
+
+        Team team = teamRepository.findById(teamId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Team not found"));
+
+        SeriesTeam registration = seriesTeamRepository
+                .findBySeriesAndTeam(series, team)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Team is not registered in this series"));
+
+        // Collect scheduled matches involving this team.
+        Map<Long, Match> matchesToDelete = new LinkedHashMap<>();
+
+        List<Match> seriesMatches =
+                matchRepository.findBySeriesOrderByMatchNumberAsc(series);
+
+        for (Match match : seriesMatches) {
+
+            boolean teamParticipates = matchTeamRepository
+                    .findByMatch(match)
+                    .stream()
+                    .anyMatch(mt -> mt.getTeam().getId().equals(teamId));
+
+            if (teamParticipates) {
+                matchesToDelete.put(match.getId(), match);
+            }
+        }
+
+        // Lock the fixtures and find any additional scheduled matches.
+        List<SeriesFixture> lockedFixtures = new ArrayList<>();
+
+        List<SeriesFixture> fixtures =
+                seriesFixtureRepository.findBySeriesOrderByFixtureNumberAsc(series);
+
+        for (SeriesFixture fixture : fixtures) {
+
+            SeriesFixture lockedFixture = seriesFixtureRepository
+                    .findByIdForUpdate(fixture.getId())
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException("Fixture not found"));
+
+            lockedFixtures.add(lockedFixture);
+
+            List<SeriesFixtureSlot> slots =
+                    seriesFixtureSlotRepository
+                            .findByFixtureOrderBySideAsc(lockedFixture);
+
+            boolean teamAssigned = slots.stream()
+                    .anyMatch(slot -> slot.getTeam() != null
+                            && slot.getTeam().getId().equals(teamId));
+
+            if (teamAssigned && lockedFixture.getMatch() != null) {
+
+                Match fixtureMatch = lockedFixture.getMatch();
+
+                matchesToDelete.put(
+                        fixtureMatch.getId(),
+                        fixtureMatch
+                );
+            }
+        }
+
+        // Check ALL affected matches before deleting anything.
+        for (Match match : matchesToDelete.values()) {
+
+            if (match.getStatus() != MatchStatus.SCHEDULED) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "This team cannot be withdrawn because it has already participated "
+                                + "in a match that has started or reached a final status."
+                );
+            }
+        }
+
+        // Delete only affected scheduled matches.
+        // MatchService also checks for scoring data and fixture dependencies.
+        for (Match match : matchesToDelete.values()) {
+            matchService.deleteMatch(match.getId());
+        }
+
+        // Remove the team from affected future fixture slots.
+        for (SeriesFixture fixture : lockedFixtures) {
+
+            List<SeriesFixtureSlot> slots =
+                    seriesFixtureSlotRepository
+                            .findByFixtureOrderBySideAsc(fixture);
+
+            for (SeriesFixtureSlot slot : slots) {
+
+                if (slot.getTeam() == null
+                        || !slot.getTeam().getId().equals(teamId)) {
+                    continue;
+                }
+
+                slot.setTeam(null);
+                slot.setDrawConfirmed(false);
+
+                if (slot.getParticipantType()
+                        == FixtureParticipantType.DRAW_TEAM) {
+
+                    // Require this fixture position to be reassigned.
+                    slot.setParticipantType(FixtureParticipantType.TBD);
+                    slot.setSourceFixture(null);
+                    slot.setSourceOutcome(null);
+                }
+
+                // DRAW_POOL options and MATCH_WINNER/MATCH_LOSER
+                // progression definitions are preserved.
+                seriesFixtureSlotRepository.save(slot);
+            }
+        }
+
+        // Remove only the team's registration in this series.
+        seriesTeamRepository.delete(registration);
+        seriesTeamRepository.flush();
+
+        // Maintain consecutive draw numbers when a complete draw existed.
+        List<SeriesTeam> remainingTeams =
+                seriesTeamRepository.findBySeries(series);
+
+        boolean anyDrawAssigned = remainingTeams.stream()
+                .anyMatch(st -> st.getDrawNumber() != null);
+
+        boolean completeDraw = !remainingTeams.isEmpty()
+                && remainingTeams.stream()
+                        .allMatch(st -> st.getDrawNumber() != null);
+
+        if (completeDraw) {
+
+            remainingTeams.sort(
+                    Comparator.comparing(SeriesTeam::getDrawNumber));
+
+            // Clear first to avoid unique-constraint conflicts.
+            remainingTeams.forEach(st -> st.setDrawNumber(null));
+            seriesTeamRepository.saveAllAndFlush(remainingTeams);
+
+            for (int i = 0; i < remainingTeams.size(); i++) {
+                remainingTeams.get(i).setDrawNumber(i + 1);
+            }
+
+            seriesTeamRepository.saveAllAndFlush(remainingTeams);
+
+        } else if (anyDrawAssigned) {
+
+            // Incomplete draw must be arranged again.
+            remainingTeams.forEach(st -> st.setDrawNumber(null));
+            seriesTeamRepository.saveAllAndFlush(remainingTeams);
+        }
+
+        // Refresh series status.
+        seriesStatusService.refreshForSeries(series);
 
         return toSeriesResponse(series);
     }
