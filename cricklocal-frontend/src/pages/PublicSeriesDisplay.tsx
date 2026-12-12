@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { getPublicSeriesDetails } from "../api/seriesApi";
+import ScorecardDetails from "./ScorecardDetails";
 import type {
   SeriesDetailsResponse,
   SeriesMatchResponse,
@@ -35,53 +36,91 @@ function statusStyle(status: string) {
   }
 }
 
-function MatchCard({ match }: { match: SeriesMatchResponse }) {
-  return (
-    <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <p className="text-xs text-gray-500">
-          Match {match.matchNumber ?? "—"}
-        </p>
+function MatchCard({
+    match,
+    displayToken,
+  }: {
+    match: SeriesMatchResponse;
+    displayToken?: string;
+  }) {
+    const [showScorecard, setShowScorecard] = useState(false);
 
-        <h3 className="mt-1 font-semibold text-gray-800">
-          {match.name}
-        </h3>
+    const hasScorecard =
+      match.status === "COMPLETED" ||
+      match.status === "ABANDONED";
 
-        <div className="mt-2 flex flex-wrap gap-2">
-          {match.teams.map((team) => (
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-gray-500">
+              Match {match.matchNumber ?? "—"}
+            </p>
+
+            <h3 className="mt-1 font-semibold text-gray-800">
+              {match.name}
+            </h3>
+
+            <div className="mt-2 flex flex-wrap gap-2">
+              {match.teams.map((team) => (
+                <span
+                  key={team.teamId}
+                  className="rounded-lg bg-gray-100 px-3 py-1 text-sm text-gray-700"
+                >
+                  {team.teamName}
+                </span>
+              ))}
+
+              {match.teams.length === 0 && (
+                <span className="text-sm text-gray-500">
+                  Teams not assigned
+                </span>
+              )}
+            </div>
+
+            <p className="mt-2 text-xs text-gray-500">
+              {formatDate(match.scheduledAt)}
+              {match.venue ? ` · ${match.venue}` : ""}
+            </p>
+
+            {match.resultText && (
+              <p className="mt-2 text-sm font-semibold text-blue-700">
+                {match.resultText}
+              </p>
+            )}
+          </div>
+
+          <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
             <span
-              key={team.teamId}
-              className="rounded-lg bg-gray-100 px-3 py-1 text-sm text-gray-700"
+              className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${statusStyle(match.status)}`}
             >
-              {team.teamName}
+              {match.status}
             </span>
-          ))}
-          {match.teams.length === 0 && (
-            <span className="text-sm text-gray-500">
-              Teams not assigned
-            </span>
-          )}
+
+            {hasScorecard && (
+              <button
+                type="button"
+                onClick={() => setShowScorecard((current) => !current)}
+                aria-expanded={showScorecard}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+              >
+                {showScorecard ? "Hide Scorecard" : "View Full Scorecard"}
+              </button>
+            )}
+          </div>
         </div>
 
-        <p className="mt-2 text-xs text-gray-500">
-          {formatDate(match.scheduledAt)}
-          {match.venue ? ` · ${match.venue}` : ""}
-        </p>
-
-        {match.resultText && (
-          <p className="mt-2 text-sm font-semibold text-blue-700">
-            {match.resultText}
-          </p>
+        {showScorecard && (
+          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white p-3 sm:p-5">
+            <ScorecardDetails
+              matchId={match.id}
+              displayToken={displayToken}
+              embedded
+            />
+          </div>
         )}
       </div>
-
-      <span
-        className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${statusStyle(match.status)}`}
-      >
-        {match.status}
-      </span>
-    </div>
-  );
+   );
 }
 
 export default function PublicSeriesDisplay() {
@@ -243,7 +282,11 @@ export default function PublicSeriesDisplay() {
             </div>
           ) : (
             matches.map((match) => (
-              <MatchCard key={match.id} match={match} />
+              <MatchCard
+                key={match.id}
+                match={match}
+                displayToken={token}
+              />
             ))
           )}
         </section>

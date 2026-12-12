@@ -10,6 +10,12 @@ import type {
   FieldingEventResponse,
 } from "../api/types";
 
+interface ScorecardDetailsProps {
+  matchId?: number;
+  displayToken?: string;
+  embedded?: boolean;
+}
+
 function formatOvers(legalBalls: number): string {
   return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 }
@@ -167,8 +173,13 @@ function getFieldingSummary(
   return Array.from(summary.values());
 }
 
-export default function ScorecardDetails() {
-  const { matchId } = useParams<{ matchId: string }>();
+export default function ScorecardDetails({
+  matchId: matchIdProp,
+  displayToken,
+  embedded = false,
+}: ScorecardDetailsProps) {
+  const { matchId: routeMatchId } = useParams<{ matchId: string }>();
+  const numericMatchId = matchIdProp ?? Number(routeMatchId);
 
   const [scorecard, setScorecard] =
     useState<ScorecardResponse | null>(null);
@@ -176,43 +187,50 @@ export default function ScorecardDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const numericMatchId = Number(matchId);
-
   useEffect(() => {
-    if (!matchId) {
-      setError("Match ID is missing.");
-      setLoading(false);
-      return;
-    }
-
-    if (!Number.isFinite(numericMatchId)) {
-      setError("Invalid match ID.");
-      setLoading(false);
-      return;
-    }
+    let cancelled = false;
 
     async function loadScorecard() {
+      if (!Number.isFinite(numericMatchId) || numericMatchId <= 0) {
+        setError("Invalid match ID.");
+        setLoading(false);
+        return;
+      }
+
       try {
         setLoading(true);
         setError("");
+        setScorecard(null);
 
-        const response =
-          await getMatchScorecard(numericMatchId);
-
-        setScorecard(response);
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load scorecard.",
+        const response = await getMatchScorecard(
+          numericMatchId,
+          displayToken,
         );
+
+        if (!cancelled) {
+          setScorecard(response);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load scorecard.",
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
 
     void loadScorecard();
-  }, [matchId, numericMatchId]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [numericMatchId, displayToken]);
 
 
 
@@ -259,9 +277,8 @@ export default function ScorecardDetails() {
 
   return (
     <div className="space-y-6">
-
-      {/* Breadcrumb */}
-      <div>
+      {!embedded && (
+        <div>
         <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
 
           <Link
@@ -286,10 +303,11 @@ export default function ScorecardDetails() {
             Match {scorecard.matchId}
           </span>
 
-        </div>
+      </div>
 
       </div>
-      <div className="mb-6">
+      )}
+            <div className="mb-6">
         {/* Header */}
         <h1 className="text-2xl font-bold text-brand-600 dark:text-brand-600">
           Score Card
@@ -1052,12 +1070,14 @@ export default function ScorecardDetails() {
 
 <div className="flex justify-start pb-6">
 
-  <Link
-    to="/scorecards"
-    className="inline-flex rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-300 dark:hover:bg-white/[0.05]"
-  >
-    ← Back to Scorecards
-  </Link>
+  {!embedded && (
+    <Link
+      to="/scorecards"
+      className="mt-5 inline-flex rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
+    >
+      Back to Scorecards
+    </Link>
+  )}
 
 </div>
 
