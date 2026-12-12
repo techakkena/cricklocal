@@ -406,8 +406,9 @@ export default function PublicSeriesDisplay() {
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl space-y-6">
-        <header className="rounded-2xl border border-green-400 bg-gradient-to-r from-green-200 via-emerald-100 to-green-300 px-6 py-5 text-gray-800 shadow-sm">
-            <img
+       <header className="rounded-2xl border border-green-400 bg-gradient-to-r from-green-200 via-emerald-100 to-green-300 px-6 py-5 text-gray-800 shadow-sm">
+        <div className="mb-3 flex items-center justify-between gap-4">
+          <img
               src="/images/logo/cricklocal-logo-dark.png"
               alt="CrickLocal"
               className="h-12 w-auto max-w-[190px] object-contain"
