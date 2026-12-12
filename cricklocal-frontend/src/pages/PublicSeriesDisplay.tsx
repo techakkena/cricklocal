@@ -406,7 +406,7 @@ export default function PublicSeriesDisplay() {
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl space-y-6">
-        <header className="rounded-2xl bg-gray-900 px-6 py-5 text-white shadow-sm">
+        <header className="rounded-2xl border border-green-100 bg-gradient-to-r from-green-50 via-white to-emerald-50 px-6 py-5 text-gray-800 shadow-sm">
           <div className="mb-3 flex items-center justify-between gap-4">
             <img
               src="/images/logo/cricklocal-logo-dark.png"
@@ -414,7 +414,7 @@ export default function PublicSeriesDisplay() {
               className="h-12 w-auto max-w-[190px] object-contain"
             />
             <span className="text-xs font-semibold uppercase tracking-wider text-blue-200">
-              Public Series
+              Tournment 
             </span>
           </div>
           <h1 className="mt-2 text-2xl font-bold">
@@ -432,7 +432,7 @@ export default function PublicSeriesDisplay() {
             </span>
           </div>
           <p className="mt-3 text-xs text-gray-400">
-            Public series information
+            Page provided for Tournment information
           </p>
         </header>
 
@@ -469,10 +469,19 @@ export default function PublicSeriesDisplay() {
                     )}
                   </div>
                   <div className="mt-3 border-t border-gray-100 pt-3">
-                    <p className="text-xs text-gray-500">Team Captain</p>
-                    <p className="mt-1 text-sm font-semibold text-gray-800">
-                      {team.captainName || "Captain not assigned"}
+                    <p className="text-xs font-medium text-gray-500">
+                      Team Captain
                     </p>
+
+                    {team.captainName ? (
+                      <span className="mt-2 inline-flex items-center rounded-full border border-green-200 bg-green-100 px-3 py-1.5 text-sm font-bold text-green-800 shadow-sm">
+                        {team.captainName}
+                      </span>
+                    ) : (
+                      <p className="mt-1 text-sm text-gray-500">
+                        Captain not assigned
+                      </p>
+                    )}
                   </div>
                   <div className="mt-3">
                     <button
@@ -483,7 +492,7 @@ export default function PublicSeriesDisplay() {
                         )
                       }
                       aria-expanded={selectedSquadTeamId === team.teamId}
-                      className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+                      className="w-full rounded-lg border border-green-200 bg-green-100 px-4 py-2 text-sm font-semibold text-green-800 transition hover:bg-green-200"
                     >
                       {selectedSquadTeamId === team.teamId ? "Hide Squad" : "View Squad"}
                     </button>
