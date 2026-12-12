@@ -412,11 +412,11 @@ export default function PublicSeriesDisplay() {
               alt="CrickLocal"
               className="h-12 w-auto max-w-[190px] object-contain"
             />
-            <span className="text-xs font-semibold uppercase tracking-wider text-blue-200">
-              Tournment 
+            <span className="rounded-full bg-white/70 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-green-900">
+              Tournament
             </span>
           </div>
-          <h1 className="mt-2 text-2xl font-bold">
+          <h1 className="mt-2 text-2xl font-bold text-green-950">
             {series.name}
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -425,13 +425,13 @@ export default function PublicSeriesDisplay() {
             >
               {series.status}
             </span>
-            <span className="text-sm text-gray-300">
+            <span className="text-sm font-medium text-gray-700">
               {series.startDate}
               {series.endDate ? ` – ${series.endDate}` : ""}
             </span>
           </div>
-          <p className="mt-3 text-xs text-gray-400">
-            Page provided for Tournment information
+          <p className="mt-3 text-xs text-gray-700">
+            Page provided for tournament information
           </p>
         </header>
 
