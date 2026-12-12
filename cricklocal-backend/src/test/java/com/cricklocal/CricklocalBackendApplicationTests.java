@@ -99,6 +99,7 @@ import com.cricklocal.service.PlayerRegistrationInvitationBackfillService;
 import com.cricklocal.service.MatchResultService;
 import com.cricklocal.service.PermissionService;
 import com.cricklocal.service.SeriesStatusService;
+import com.cricklocal.service.SeriesPublicAccessService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -182,6 +183,9 @@ class CricklocalBackendApplicationTests {
 
         @Autowired
         private SeriesRepository seriesRepository;
+
+        @Autowired
+        private SeriesPublicAccessService seriesPublicAccessService;
 
         @Autowired
         private PlayingXIRepository playingXIRepository;
@@ -4086,7 +4090,7 @@ class CricklocalBackendApplicationTests {
             invalidRow.createCell(3).setCellValue("9000000072");
             invalidRow.createCell(4).setCellValue("RIGHT_HAND");
             invalidRow.createCell(5).setCellValue("NONE");
-            invalidRow.createCell(6).setCellValue("BATTER");
+            invalidRow.createCell(6).setCellValue("INVALID_ROLE");
 
             java.io.ByteArrayOutputStream outputStream =
                     new java.io.ByteArrayOutputStream();
@@ -8950,7 +8954,7 @@ class CricklocalBackendApplicationTests {
 
         MockMultipartFile file =
                 createPlayerImportExcel(
-                        "|Kumar|Invalid Player|9000000021|RIGHT_HAND|RIGHT_ARM_FAST|BATTER"
+                        "|Kumar||9000000021|RIGHT_HAND|RIGHT_ARM_FAST|BATTER"
                 );
 
         PlayerImportResponse response =
@@ -8967,6 +8971,74 @@ class CricklocalBackendApplicationTests {
                 response.getRegistrations() == null
                         || response.getRegistrations().isEmpty()
         );
+    }
+
+    @Test
+    void playerImportShouldAcceptNameOnlyRowsAndDefaultMissingDetails()
+                throws Exception {
+
+        User admin = createPlayerRegistrationTestUser();
+
+        adminAccessService.activateAdminAccess(
+                admin,
+                Instant.now(),
+                null
+        );
+
+        String displayName = "Name Only Player " + uniqueTestId();
+        String firstNameOnly = "First Only " + uniqueTestId();
+
+        MockMultipartFile file = createPlayerImportExcel(
+                "||" + displayName + "||||",
+                firstNameOnly + "||||||"
+        );
+
+        PlayerImportResponse validation =
+                playerImportService.validateExcel(file);
+
+        assertEquals(2, validation.getTotalRows());
+        assertTrue(validation.getErrors().isEmpty());
+
+        PlayerImportResponse response =
+                playerImportService.importExcel(file, admin);
+
+        assertEquals(2, response.getTotalRows());
+        assertEquals(2, response.getCreatedRows());
+        assertTrue(response.getErrors().isEmpty());
+        assertEquals(2, response.getRegistrations().size());
+
+        for (PlayerRegistrationImportResponse registration
+                : response.getRegistrations()) {
+
+                Player player = playerRepository.findById(
+                        registration.playerId()
+                ).orElseThrow();
+
+                assertEquals(
+                        PlayerRole.UNSPECIFIED,
+                        player.getRole()
+                );
+
+                assertNull(player.getBattingStyle());
+                assertNull(player.getBowlingStyle());
+
+                assertEquals(
+                        PlayerRegistrationStatus.PENDING,
+                        player.getRegistrationStatus()
+                );
+        }
+
+        Player displayNameOnlyPlayer = playerRepository.findById(
+                response.getRegistrations().get(0).playerId()
+        ).orElseThrow();
+
+        assertEquals(displayName, displayNameOnlyPlayer.getFirstName());
+
+        Player firstNameOnlyPlayer = playerRepository.findById(
+                response.getRegistrations().get(1).playerId()
+        ).orElseThrow();
+
+        assertEquals(firstNameOnly, firstNameOnlyPlayer.getFirstName());
     }
 
     @Test
@@ -13690,4 +13762,157 @@ class CricklocalBackendApplicationTests {
 
         assertEquals(SeriesStatus.COMPLETED, series.getStatus());
     }
+
+    @Test
+    void publicSeriesSquadShouldReturnOnlyActivePlayersAndCaptain()
+                throws Exception {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Series series = new Series();
+        series.setName("Public Squad Series " + testId);
+        series.setTotalMatches(1);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        Team team = new Team();
+        team.setName("Public Squad Team " + testId);
+        team.setShortName("PST" + testId);
+        team.setCity("Nellore");
+        team = teamRepository.save(team);
+
+        SeriesTeam participant = new SeriesTeam();
+        participant.setSeries(series);
+        participant.setTeam(team);
+        seriesTeamRepository.save(participant);
+
+        Player captain = new Player();
+        captain.setFirstName("Squad");
+        captain.setLastName("Captain");
+        captain.setDisplayName("Public Captain " + testId);
+        captain.setPhone("9000000001");
+        captain.setRole(PlayerRole.BATTER);
+        captain = playerRepository.save(captain);
+
+        TeamPlayer captainMembership = new TeamPlayer();
+        captainMembership.setTeam(team);
+        captainMembership.setPlayer(captain);
+        captainMembership.setJerseyNumber(7);
+        captainMembership = teamPlayerRepository.save(captainMembership);
+
+        team.setCaptain(captainMembership);
+        teamRepository.save(team);
+
+        Player inactivePlayer = new Player();
+        inactivePlayer.setFirstName("Inactive");
+        inactivePlayer.setDisplayName("Inactive Player " + testId);
+        inactivePlayer.setRole(PlayerRole.BATTER);
+        inactivePlayer = playerRepository.save(inactivePlayer);
+
+        TeamPlayer inactiveMembership = new TeamPlayer();
+        inactiveMembership.setTeam(team);
+        inactiveMembership.setPlayer(inactivePlayer);
+        inactiveMembership.setJerseyNumber(18);
+        inactiveMembership.setActive(false);
+        teamPlayerRepository.save(inactiveMembership);
+
+        String token = seriesPublicAccessService
+                .generateAccess(series.getId())
+                .accessToken();
+
+        mockMvc.perform(
+                get("/api/series/public/" + token
+                        + "/teams/" + team.getId() + "/squad")
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].playerId").value(captain.getId()))
+        .andExpect(jsonPath("$[0].displayName")
+                .value("Public Captain " + testId))
+        .andExpect(jsonPath("$[0].jerseyNumber").value(7))
+        .andExpect(jsonPath("$[0].captain").value(true))
+        .andExpect(jsonPath("$[0].phone").doesNotExist());
+    }
+
+    @Test
+    void publicSeriesSquadShouldRejectTeamOutsideSeries()
+                throws Exception {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Series series = new Series();
+        series.setName("Squad Access Series " + testId);
+        series.setTotalMatches(1);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        Team participatingTeam = new Team();
+        participatingTeam.setName("Participating Team " + testId);
+        participatingTeam.setShortName("PAT" + testId);
+        participatingTeam.setCity("Nellore");
+        participatingTeam = teamRepository.save(participatingTeam);
+
+        SeriesTeam participant = new SeriesTeam();
+        participant.setSeries(series);
+        participant.setTeam(participatingTeam);
+        seriesTeamRepository.save(participant);
+
+        Team outsideTeam = new Team();
+        outsideTeam.setName("Outside Team " + testId);
+        outsideTeam.setShortName("OUT" + testId);
+        outsideTeam.setCity("Nellore");
+        outsideTeam = teamRepository.save(outsideTeam);
+
+        String token = seriesPublicAccessService
+                .generateAccess(series.getId())
+                .accessToken();
+
+        mockMvc.perform(
+                get("/api/series/public/" + token
+                        + "/teams/" + outsideTeam.getId() + "/squad")
+        )
+        .andExpect(status().isNotFound());
+     }
+
+     @Test
+     void publicSeriesSquadShouldRejectInvalidAndRevokedTokens()
+                throws Exception {
+
+        String testId = String.valueOf(System.currentTimeMillis());
+
+        Series series = new Series();
+        series.setName("Revoked Squad Series " + testId);
+        series.setTotalMatches(1);
+        series.setStartDate(java.time.LocalDate.now());
+        series = seriesRepository.save(series);
+
+        Team team = new Team();
+        team.setName("Revoked Squad Team " + testId);
+        team.setShortName("RST" + testId);
+        team.setCity("Nellore");
+        team = teamRepository.save(team);
+
+        SeriesTeam participant = new SeriesTeam();
+        participant.setSeries(series);
+        participant.setTeam(team);
+        seriesTeamRepository.save(participant);
+
+        String validToken = seriesPublicAccessService
+                .generateAccess(series.getId())
+                .accessToken();
+
+        mockMvc.perform(
+                get("/api/series/public/invalid-token/teams/"
+                        + team.getId() + "/squad")
+        )
+        .andExpect(status().isNotFound());
+
+        seriesPublicAccessService.revokeAccess(series.getId());
+
+        mockMvc.perform(
+                get("/api/series/public/" + validToken
+                        + "/teams/" + team.getId() + "/squad")
+        )
+        .andExpect(status().isNotFound());
+     }
 }

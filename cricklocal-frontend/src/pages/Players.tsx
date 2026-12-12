@@ -29,9 +29,9 @@ const initialForm: CreatePlayerRequest = {
   lastName: "",
   displayName: "",
   phone: "",
-  battingStyle: "RIGHT_HAND",
-  bowlingStyle: "NONE",
-  role: "BATTER",
+  battingStyle: null,
+  bowlingStyle: null,
+  role: null,
 };
 
 function formatRole(role: PlayerRole): string {
@@ -44,16 +44,26 @@ function formatRole(role: PlayerRole): string {
       return "Batter";
     case "BOWLER":
       return "Bowler";
+    case "UNSPECIFIED":
+      return "Not provided";
     default:
       return role;
   }
 }
 
-function formatBattingStyle(style: BattingStyle): string {
+function formatBattingStyle(
+  style: BattingStyle | null | undefined,
+): string {
+  if (!style) return "Not provided";
+
   return style === "LEFT_HAND" ? "Left Hand" : "Right Hand";
 }
 
-function formatBowlingStyle(style: BowlingStyle): string {
+function formatBowlingStyle(
+  style: BowlingStyle | null | undefined,
+): string {
+  if (!style) return "Not provided";
+
   switch (style) {
     case "RIGHT_ARM_FAST":
       return "Right Arm Fast";
@@ -181,9 +191,9 @@ export default function Players() {
       lastName: player.lastName ?? "",
       displayName: player.displayName,
       phone: player.phone ?? "",
-      battingStyle: player.battingStyle,
-      bowlingStyle: player.bowlingStyle,
-      role: player.role,
+      battingStyle: player.battingStyle ?? null,
+      bowlingStyle: player.bowlingStyle ?? null,
+      role: player.role === "UNSPECIFIED" ? null : player.role,
     });
 
     setFormError("");
@@ -215,10 +225,6 @@ export default function Players() {
       return;
     }
 
-    if (!form.battingStyle || !form.bowlingStyle || !form.role) {
-      setFormError("Please complete all required player details.");
-      return;
-    }
 
     try {
       setCreating(true);
@@ -229,9 +235,9 @@ export default function Players() {
         lastName: form.lastName?.trim() || undefined,
         displayName: form.displayName.trim(),
         phone: form.phone?.trim() || undefined,
-        battingStyle: form.battingStyle,
-        bowlingStyle: form.bowlingStyle,
-        role: form.role,
+        battingStyle: form.battingStyle || null,
+        bowlingStyle: form.bowlingStyle || null,
+        role: form.role || null,
       };
 
       if (editingPlayerId !== null) {
@@ -845,13 +851,12 @@ export default function Players() {
               </label>
 
               <select
-                value={form.role}
+                value={form.role ?? ""}
                 onChange={(event) =>
                   handleInputChange("role", event.target.value)
                 }
-                required
-                className="h-11 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-gray-800 outline-none transition focus:border-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               >
+                <option value="">Not provided</option>
                 <option value="BATTER">Batter</option>
                 <option value="BOWLER">Bowler</option>
                 <option value="ALL_ROUNDER">All Rounder</option>
@@ -866,13 +871,12 @@ export default function Players() {
               </label>
 
               <select
-                value={form.battingStyle}
+                value={form.battingStyle ?? ""}
                 onChange={(event) =>
                   handleInputChange("battingStyle", event.target.value)
                 }
-                required
-                className="h-11 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-gray-800 outline-none transition focus:border-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               >
+                <option value="">Not provided</option>
                 <option value="RIGHT_HAND">Right Hand</option>
                 <option value="LEFT_HAND">Left Hand</option>
               </select>
@@ -885,13 +889,12 @@ export default function Players() {
               </label>
 
               <select
-                value={form.bowlingStyle}
+                value={form.bowlingStyle ?? ""}
                 onChange={(event) =>
                   handleInputChange("bowlingStyle", event.target.value)
                 }
-                required
-                className="h-11 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-gray-800 outline-none transition focus:border-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               >
+                <option value="">Not provided</option>
                 <option value="NONE">None</option>
                 <option value="RIGHT_ARM_FAST">Right Arm Fast</option>
                 <option value="RIGHT_ARM_MEDIUM">Right Arm Medium</option>

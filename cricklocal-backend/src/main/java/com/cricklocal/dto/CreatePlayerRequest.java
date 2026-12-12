@@ -4,7 +4,6 @@ import com.cricklocal.enums.BattingStyle;
 import com.cricklocal.enums.BowlingStyle;
 import com.cricklocal.enums.PlayerRole;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public class CreatePlayerRequest {
@@ -23,13 +22,10 @@ public class CreatePlayerRequest {
     @Size(max = 20, message = "Phone must not exceed 20 characters")
     private String phone;
 
-    @NotNull(message = "Batting style is required")
     private BattingStyle battingStyle;
 
-    @NotNull(message = "Bowling style is required")
     private BowlingStyle bowlingStyle;
 
-    @NotNull(message = "Player role is required")
     private PlayerRole role;
 
     public String getFirstName() {

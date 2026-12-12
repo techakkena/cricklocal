@@ -29,6 +29,21 @@ public interface TeamPlayerRepository extends JpaRepository<TeamPlayer, Long> {
 
     List<TeamPlayer> findByPlayerAndActiveTrue(Player player);
 
+    @Query("""
+        select tp
+        from TeamPlayer tp
+        join fetch tp.player p
+        join fetch tp.team t
+        left join fetch t.captain captain
+        where t.id = :teamId
+        and tp.active = true
+        and p.active = true
+        order by tp.jerseyNumber asc, p.displayName asc
+        """)
+        List<TeamPlayer> findActivePublicRosterByTeamId(
+                @Param("teamId") Long teamId
+    );
+
     /**
      * A player must remain with the same team while a shared series is active.
      * Inactive membership rows are intentionally included so removing a player

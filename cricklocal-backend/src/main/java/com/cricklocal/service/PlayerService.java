@@ -5,6 +5,7 @@ import com.cricklocal.dto.CreatePlayerRequest;
 import com.cricklocal.dto.PlayerResponse;
 import com.cricklocal.dto.PlayerTeamResponse;
 import com.cricklocal.enums.PlayerScope;
+import com.cricklocal.enums.PlayerRole;
 import com.cricklocal.entity.Player;
 import com.cricklocal.entity.TeamPlayer;
 import com.cricklocal.exception.ResourceNotFoundException;
@@ -39,7 +40,11 @@ public class PlayerService {
         player.setPhone(request.getPhone());
         player.setBattingStyle(request.getBattingStyle());
         player.setBowlingStyle(request.getBowlingStyle());
-        player.setRole(request.getRole());
+        player.setRole(
+                request.getRole() != null
+                        ? request.getRole()
+                        : PlayerRole.UNSPECIFIED
+        );
 
         Player savedPlayer = playerRepository.save(player);
 
@@ -57,7 +62,11 @@ public class PlayerService {
         player.setPhone(request.getPhone());
         player.setBattingStyle(request.getBattingStyle());
         player.setBowlingStyle(request.getBowlingStyle());
-        player.setRole(request.getRole());
+        player.setRole(
+                request.getRole() != null
+                        ? request.getRole()
+                        : PlayerRole.UNSPECIFIED
+        );
         player.setScope(PlayerScope.LOCAL);
 
         Player savedPlayer = playerRepository.save(player);
@@ -118,7 +127,11 @@ public PlayerResponse updatePlayer(
     player.setPhone(request.getPhone());
     player.setBattingStyle(request.getBattingStyle());
     player.setBowlingStyle(request.getBowlingStyle());
-    player.setRole(request.getRole());
+    player.setRole(
+            request.getRole() != null
+                    ? request.getRole()
+                    : PlayerRole.UNSPECIFIED
+    );
 
     return toPlayerResponse(playerRepository.save(player));
 }

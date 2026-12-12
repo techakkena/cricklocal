@@ -11,9 +11,9 @@ export interface CreatePlayerRequest {
   lastName?: string;
   displayName: string;
   phone?: string;
-  battingStyle: BattingStyle;
-  bowlingStyle: BowlingStyle;
-  role: PlayerRole;
+  battingStyle?: BattingStyle | null;
+  bowlingStyle?: BowlingStyle | null;
+  role?: PlayerRole | null;
 }
 
 export interface PlayerImportError {

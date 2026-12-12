@@ -32,8 +32,8 @@ function formatCreatedDate(createdAt: string) {
 }
 
 function formatEnumValue(value: string | null | undefined) {
-  if (!value) {
-    return "—";
+  if (!value || value === "UNSPECIFIED") {
+    return "Not provided";
   }
 
   return value

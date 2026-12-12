@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
-import { getPublicSeriesDetails } from "../api/seriesApi";
+import {
+  getPublicSeriesDetails,
+  getPublicTeamSquad,
+} from "../api/seriesApi";
+
+import type {
+  PublicTeamSquadPlayerResponse,
+} from "../api/seriesApi";
 import ScorecardDetails from "./ScorecardDetails";
 import type {
   PublicSeriesFixtureResponse,
@@ -60,11 +67,9 @@ function MatchCard({
           <p className="text-xs text-gray-500">
             Match {match.matchNumber ?? "\u2014"}
           </p>
-
           <h3 className="mt-1 font-semibold text-gray-800">
             {match.name}
           </h3>
-
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {match.teams.map((team) => {
               const captainName = seriesTeams.find(
@@ -83,9 +88,8 @@ function MatchCard({
                     Captain: {captainName || "Not assigned"}
                   </p>
                 </div>
-              );
+               );
             })}
-
             {match.teams.length === 0 && (
               <span className="text-sm text-gray-500">
                 Teams not assigned
@@ -230,47 +234,102 @@ export default function PublicSeriesDisplay() {
   const [details, setDetails] = useState<SeriesDetailsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selectedSquadTeamId, setSelectedSquadTeamId] =
+    useState<number | null>(null);
+
+  const [squadPlayers, setSquadPlayers] =
+    useState<PublicTeamSquadPlayerResponse[]>([]);
+
+  const [squadLoading, setSquadLoading] = useState(false);
+  const [squadError, setSquadError] = useState("");
+
+  useEffect(() => {
+      let cancelled = false;
+
+      async function loadPublicSeries() {
+        if (!token) {
+          setError("Invalid public series link.");
+          setLoading(false);
+          return;
+        }
+
+        try {
+          setLoading(true);
+          setError("");
+
+          const response = await getPublicSeriesDetails(token);
+
+          if (!cancelled) {
+            setDetails(response);
+          }
+        } catch (err) {
+          if (!cancelled) {
+            setError(
+              err instanceof Error
+                ? err.message
+                : "This public series link is invalid or has been revoked.",
+            );
+          }
+        } finally {
+          if (!cancelled) {
+            setLoading(false);
+          }
+        }
+      }
+
+      loadPublicSeries();
+
+           return () => {
+        cancelled = true;
+      };
+  }, [token]);
 
   useEffect(() => {
     let cancelled = false;
 
-    async function loadPublicSeries() {
-      if (!token) {
-        setError("Invalid public series link.");
-        setLoading(false);
-        return;
-      }
+    if (selectedSquadTeamId === null || !token) {
+      setSquadPlayers([]);
+      setSquadError("");
+      setSquadLoading(false);
+      return;
+    }
 
+    async function loadSquad() {
       try {
-        setLoading(true);
-        setError("");
+        setSquadLoading(true);
+        setSquadError("");
+        setSquadPlayers([]);
 
-        const response = await getPublicSeriesDetails(token);
+        const response = await getPublicTeamSquad(
+          token!,
+          selectedSquadTeamId!,
+        );
 
         if (!cancelled) {
-          setDetails(response);
+          setSquadPlayers(response);
         }
       } catch (err) {
         if (!cancelled) {
-          setError(
+          setSquadError(
             err instanceof Error
               ? err.message
-              : "This public series link is invalid or has been revoked.",
+              : "Unable to load this team's squad.",
           );
+          setSquadPlayers([]);
         }
       } finally {
         if (!cancelled) {
-          setLoading(false);
+          setSquadLoading(false);
         }
       }
     }
 
-    loadPublicSeries();
+    loadSquad();
 
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [selectedSquadTeamId, token]);
 
   if (loading) {
     return (
@@ -415,6 +474,65 @@ export default function PublicSeriesDisplay() {
                       {team.captainName || "Captain not assigned"}
                     </p>
                   </div>
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedSquadTeamId((current) =>
+                          current === team.teamId ? null : team.teamId,
+                        )
+                      }
+                      aria-expanded={selectedSquadTeamId === team.teamId}
+                      className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+                    >
+                      {selectedSquadTeamId === team.teamId ? "Hide Squad" : "View Squad"}
+                    </button>
+                  </div>
+
+                  {selectedSquadTeamId === team.teamId && (
+                    <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                      <h4 className="mb-3 text-sm font-bold text-gray-800">
+                        {team.teamName} - Squad
+                      </h4>
+
+                      {squadLoading ? (
+                        <p className="text-sm text-gray-500">Loading squad...</p>
+                      ) : squadError ? (
+                        <p className="text-sm text-red-600">{squadError}</p>
+                      ) : squadPlayers.length === 0 ? (
+                        <p className="text-sm text-gray-500">
+                          No active players are currently assigned to this team.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {squadPlayers.map((player, index) => (
+                            <div
+                              key={player.playerId}
+                              className="flex items-center justify-between gap-3 rounded-md bg-white px-3 py-2"
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span className="text-xs text-gray-400">
+                                  {index + 1}.
+                                </span>
+                                <span className="truncate text-sm font-medium text-gray-800">
+                                  {player.displayName}
+                                </span>
+                                {player.captain && (
+                                  <span className="shrink-0 rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-semibold text-yellow-800">
+                                    Captain
+                                  </span>
+                                )}
+                              </div>
+
+                              <span className="shrink-0 rounded-md bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-600">
+                                #{player.jerseyNumber}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

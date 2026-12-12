@@ -143,6 +143,22 @@ export function getPublicSeriesDetails(
   );
 }
 
+export interface PublicTeamSquadPlayerResponse {
+  playerId: number;
+  displayName: string;
+  jerseyNumber: number;
+  captain: boolean;
+}
+
+export function getPublicTeamSquad(
+  token: string,
+  teamId: number,
+): Promise<PublicTeamSquadPlayerResponse[]> {
+  return apiGet<PublicTeamSquadPlayerResponse[]>(
+    `/api/series/public/${encodeURIComponent(token)}/teams/${teamId}/squad`,
+  );
+}
+
 export interface UpdateSeriesDrawRequest {
   assignments: {
     teamId: number;

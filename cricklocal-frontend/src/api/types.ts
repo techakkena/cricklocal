@@ -182,7 +182,8 @@ export type PlayerRole =
   | "BATTER"
   | "BOWLER"
   | "ALL_ROUNDER"
-  | "WICKET_KEEPER";
+  | "WICKET_KEEPER"
+  | "UNSPECIFIED";
 
 export type BattingStyle = "RIGHT_HAND" | "LEFT_HAND";
 
@@ -212,8 +213,8 @@ export interface PlayerResponse {
   lastName: string | null;
   displayName: string;
   phone: string | null;
-  battingStyle: BattingStyle;
-  bowlingStyle: BowlingStyle;
+  battingStyle: BattingStyle | null;
+  bowlingStyle: BowlingStyle | null;
   role: PlayerRole;
   scope: "GLOBAL" | "LOCAL";
   active: boolean;

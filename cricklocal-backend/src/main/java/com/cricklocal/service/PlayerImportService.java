@@ -188,6 +188,17 @@ public class PlayerImportService {
                 String bowlingStyleValue = getCellValue(row.getCell(5));
                 String roleValue = getCellValue(row.getCell(6));
 
+                // Allow organisers to provide either First Name or Display Name.
+                if (firstName.isBlank() && !displayName.isBlank()) {
+                    firstName = displayName;
+                }
+
+                if (displayName.isBlank() && !firstName.isBlank()) {
+                    displayName = lastName.isBlank()
+                            ? firstName
+                            : firstName + " " + lastName;
+                }
+
                 int errorsBefore = errors.size();
 
                 PlayerRole role = parseRole(
@@ -331,10 +342,7 @@ public class PlayerImportService {
             List<PlayerImportError> errors) {
 
         if (value.isBlank()) {
-            errors.add(new PlayerImportError(
-                    rowNumber,
-                    "Role is required"));
-            return null;
+            return PlayerRole.UNSPECIFIED;
         }
 
         try {
@@ -353,9 +361,6 @@ public class PlayerImportService {
             List<PlayerImportError> errors) {
 
         if (value.isBlank()) {
-            errors.add(new PlayerImportError(
-                    rowNumber,
-                    "Batting style is required"));
             return null;
         }
 
@@ -375,9 +380,6 @@ public class PlayerImportService {
             List<PlayerImportError> errors) {
 
         if (value.isBlank()) {
-            errors.add(new PlayerImportError(
-                    rowNumber,
-                    "Bowling style is required"));
             return null;
         }
 

@@ -29,4 +29,9 @@ public interface SeriesTeamRepository extends JpaRepository<SeriesTeam, Long> {
     List<SeriesTeam> findBySeries(Series series);
 
     boolean existsByEntryStage(SeriesStage entryStage);
+
+    boolean existsBySeries_IdAndTeam_Id(
+                Long seriesId,
+                Long teamId
+    );
 }

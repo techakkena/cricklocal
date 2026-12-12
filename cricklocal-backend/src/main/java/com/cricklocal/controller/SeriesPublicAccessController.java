@@ -7,6 +7,12 @@ import com.cricklocal.service.SeriesPublicAccessService;
 import com.cricklocal.service.SeriesFixtureService;
 import com.cricklocal.service.SeriesService;
 
+import com.cricklocal.dto.PublicTeamSquadPlayerResponse;
+import com.cricklocal.entity.TeamPlayer;
+import com.cricklocal.repository.TeamPlayerRepository;
+import com.cricklocal.repository.SeriesTeamRepository;
+import org.springframework.web.server.ResponseStatusException;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -18,14 +24,21 @@ public class SeriesPublicAccessController {
     private final SeriesPublicAccessService accessService;
     private final SeriesService seriesService;
     private final SeriesFixtureService seriesFixtureService;
+    private final TeamPlayerRepository teamPlayerRepository;
+    private final SeriesTeamRepository seriesTeamRepository;
 
     public SeriesPublicAccessController(
             SeriesPublicAccessService accessService,
             SeriesService seriesService,
-            SeriesFixtureService seriesFixtureService) {
+            SeriesFixtureService seriesFixtureService,
+            TeamPlayerRepository teamPlayerRepository,
+            SeriesTeamRepository seriesTeamRepository) {
+
         this.accessService = accessService;
         this.seriesService = seriesService;
         this.seriesFixtureService = seriesFixtureService;
+        this.teamPlayerRepository = teamPlayerRepository;
+        this.seriesTeamRepository = seriesTeamRepository;
     }
 
     @GetMapping("/{seriesId}/public-access")
@@ -63,5 +76,49 @@ public class SeriesPublicAccessController {
                 seriesFixtureService.getFixtures(series.getId()));
 
         return response;
+    }
+
+    @GetMapping("/public/{token}/teams/{teamId}/squad")
+    public List<PublicTeamSquadPlayerResponse> getPublicTeamSquad(
+            @PathVariable String token,
+            @PathVariable Long teamId) {
+
+        Series series = accessService.validateAccess(token);
+
+        boolean belongsToSeries =
+                seriesTeamRepository.existsBySeries_IdAndTeam_Id(
+                        series.getId(),
+                        teamId
+                );
+
+        if (!belongsToSeries) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Team not found in this public series"
+            );
+        }
+
+        return teamPlayerRepository
+                .findActivePublicRosterByTeamId(teamId)
+                .stream()
+                .map(teamPlayer -> {
+
+                    TeamPlayer captain =
+                            teamPlayer.getTeam().getCaptain();
+
+                    boolean isCaptain =
+                            captain != null
+                                    && captain.getId().equals(
+                                            teamPlayer.getId()
+                                    );
+
+                    return new PublicTeamSquadPlayerResponse(
+                            teamPlayer.getPlayer().getId(),
+                            teamPlayer.getPlayer().getDisplayName(),
+                            teamPlayer.getJerseyNumber(),
+                            isCaptain
+                    );
+                })
+                .toList();
     }
 }

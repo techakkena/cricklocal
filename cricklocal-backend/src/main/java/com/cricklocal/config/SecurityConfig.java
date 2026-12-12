@@ -94,7 +94,7 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/series/public/*"
+                                "/api/series/public/**"
                         ).permitAll()
                         // All remaining APIs require authentication
                         .requestMatchers("/api/**").authenticated()

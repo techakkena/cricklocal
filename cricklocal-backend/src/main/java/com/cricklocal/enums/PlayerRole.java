@@ -4,5 +4,6 @@ public enum PlayerRole {
     BATTER,
     BOWLER,
     ALL_ROUNDER,
-    WICKET_KEEPER
+    WICKET_KEEPER,
+    UNSPECIFIED
 }
