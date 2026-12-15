@@ -75,11 +75,16 @@ public class SecurityConfig {
                                 "/api/player-registration/invitations/*"
                         ).permitAll()
 
-                        // Public scorecard, protected by its method-level permission
-                        // or a valid public display token
+                        // Public score display APIs.
+                        // Actual access is still protected by controller-level
+                        // @PreAuthorize checks using permissions or a valid display token.
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/matches/*/scorecard"
+                                "/api/matches/*/scorecard",
+                                "/api/matches/*",
+                                "/api/matches/*/lineup",
+                                "/api/innings/*/state",
+                                "/api/innings/*/deliveries"
                         ).permitAll()
 
                         // Public token validation endpoints
