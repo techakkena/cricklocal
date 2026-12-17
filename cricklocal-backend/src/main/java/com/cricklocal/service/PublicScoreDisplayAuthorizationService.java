@@ -55,19 +55,11 @@ public class PublicScoreDisplayAuthorizationService {
             return false;
         }
 
-        // Keep existing individual match-token access unchanged.
-        try {
-            var access = displayAccessService.validateAccess(displayToken);
+        // Resolve the innings' match and reuse match authorization.
+        // This supports both individual match tokens and public series tokens.
+        Long matchId = inningsRepository.findMatchIdById(inningsId)
+                .orElse(null);
 
-            Long authorizedMatchId = access.getMatch().getId();
-
-            return inningsRepository.existsByIdAndMatch_Id(
-                    inningsId,
-                    authorizedMatchId
-            );
-
-        } catch (IllegalArgumentException exception) {
-            return false;
-        }
+        return matchId != null && canAccessMatch(matchId, displayToken);
     }
 }

@@ -32,6 +32,7 @@ import type {
 } from "../api/types";
 
 import { getNextBatterOptions } from "../utils/nextBatterOptions";
+import OverByOverReview from "../components/OverByOverReview";
 
 
 type MultiRunExtra = "BYE" | "LEG_BYE";
@@ -46,6 +47,8 @@ export default function ScoreOperator() {
 
   const [deliveries, setDeliveries] =
   useState<DeliveryResponse[]>([]);
+  const [reviewDeliveries, setReviewDeliveries] =
+    useState<DeliveryResponse[]>([]);
 
   const [needsNextBowler, setNeedsNextBowler] =
     useState(false);
@@ -229,6 +232,10 @@ export default function ScoreOperator() {
         : null;
 
     setDeliveries(updatedDeliveries);
+    setReviewDeliveries((current) => [
+      ...current.filter((delivery) => delivery.inningsId !== inningsId),
+      ...updatedDeliveries,
+    ]);
 
     if (!updatedState) {
       setInningsStateData(null);
@@ -338,6 +345,12 @@ export default function ScoreOperator() {
         setMatch(matchResponse);
         setScorecard(scorecardResponse);
         setMatchLineup(lineupResponse);
+
+        const allInningsDeliveries = await Promise.all(
+          inningsResponse.map((item) => getInningsDeliveries(item.id)),
+        );
+        setReviewDeliveries(allInningsDeliveries.flat());
+
         const liveInnings =
           inningsResponse.find(
             (item) => item.status === "IN_PROGRESS",
@@ -1023,6 +1036,16 @@ const handleMultiRunExtra = async (extraRuns: number) => {
           </div>
         )}
       </div>
+      {scorecard?.innings.map((scorecardInnings) => (
+        <OverByOverReview
+          key={scorecardInnings.inningsId}
+          title={`Over-by-Over Review — Innings ${scorecardInnings.inningsNumber}: ${scorecardInnings.battingTeamName}`}
+          deliveries={reviewDeliveries.filter(
+            (delivery) => delivery.inningsId === scorecardInnings.inningsId,
+          )}
+          adjustments={scorecardInnings.shortRunAdjustments ?? []}
+        />
+      ))}
       {/* Short Runs Activity */}
         {(currentInningsAdjustments.length > 0 ||
           allInningsAdjustments.length > 0) && (

@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { getMatchScorecard } from "../api/matchesApi";
+import { getInningsDeliveries, getMatchScorecard } from "../api/matchesApi";
+
+import OverByOverReview from "../components/OverByOverReview";
 
 import type {
   BattingInningsResponse,
   ScorecardResponse,
   FallOfWicketResponse,
   FieldingEventResponse,
+  DeliveryResponse,
 } from "../api/types";
 
 interface ScorecardDetailsProps {
@@ -186,6 +189,7 @@ export default function ScorecardDetails({
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deliveriesByInnings, setDeliveriesByInnings] = useState<Record<number, DeliveryResponse[]>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -201,14 +205,27 @@ export default function ScorecardDetails({
         setLoading(true);
         setError("");
         setScorecard(null);
+        setDeliveriesByInnings({});
 
         const response = await getMatchScorecard(
           numericMatchId,
           displayToken,
         );
 
+        const deliveryLists = await Promise.all(
+          response.innings.map((innings) =>
+            getInningsDeliveries(innings.inningsId, displayToken),
+          ),
+        );
+
+        const deliveryMap: Record<number, DeliveryResponse[]> = {};
+        response.innings.forEach((innings, index) => {
+          deliveryMap[innings.inningsId] = deliveryLists[index] ?? [];
+        });
+
         if (!cancelled) {
           setScorecard(response);
+          setDeliveriesByInnings(deliveryMap);
         }
       } catch (err) {
         if (!cancelled) {
@@ -449,6 +466,8 @@ export default function ScorecardDetails({
             innings.fieldingEvents ?? [];
           const fieldingSummary =
             getFieldingSummary(fieldingEvents);
+          const inningsDeliveries =
+            deliveriesByInnings[innings.inningsId] ?? [];
 
           return (
             <div
@@ -490,6 +509,13 @@ export default function ScorecardDetails({
                 </div>
 
               </div>
+
+              <OverByOverReview
+                key={innings.inningsId}
+                title={`Over-by-Over Review — Innings ${innings.inningsNumber}`}
+                deliveries={inningsDeliveries}
+                adjustments={innings.shortRunAdjustments ?? []}
+              />
 
               {/* Batting */}
               <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
