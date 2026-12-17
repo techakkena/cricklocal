@@ -59,6 +59,7 @@ public class DeliveryController {
     @GetMapping("/{inningsId}/deliveries")
     @PreAuthorize(
         "@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)"
+        + " or @permissionAuthorizationService.isAllowed(authentication, 'SCORECARDS', T(com.cricklocal.entity.PermissionAction).VIEW)"
         + " or @publicScoreDisplayAuthorizationService.canAccessInnings(#p0, #p1)"
         )
         public List<DeliveryResponse> getDeliveries(
