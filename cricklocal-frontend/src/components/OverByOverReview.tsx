@@ -251,6 +251,7 @@ export default function OverByOverReview({
                             <th className="px-3 py-2 text-right">Bat</th>
                             <th className="px-3 py-2 text-right">Extras</th>
                             <th className="px-3 py-2 text-right">Total</th>
+                            <th className="px-3 py-2 text-right">Score</th>
                             <th className="px-3 py-2">Event</th>
                           </tr>
                         </thead>
@@ -287,6 +288,9 @@ export default function OverByOverReview({
                               </td>
                               <td className="px-3 py-3 text-right font-bold">
                                 {delivery.totalRuns}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-3 text-right font-semibold">
+                                {delivery.inningsTotalRuns}/{delivery.inningsWickets}
                               </td>
                               <td className="min-w-[180px] px-3 py-3">
                                 {getDeliveryDescription(delivery)}
