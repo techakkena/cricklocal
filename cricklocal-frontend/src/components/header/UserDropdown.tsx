@@ -2,6 +2,7 @@ import { useState } from "react";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { useAuth } from "../../context/AuthContext";
+import { API_BASE_URL } from "../../api/apiClient";
 
 export default function UserDropdown() {
   const [isOpen, setIsOpen] = useState(false);
@@ -17,9 +18,6 @@ export default function UserDropdown() {
 
   async function handleSignOut() {
     try {
-      const API_BASE_URL =
-        import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
-
       await fetch(`${API_BASE_URL}/logout`, {
         method: "POST",
         credentials: "include",

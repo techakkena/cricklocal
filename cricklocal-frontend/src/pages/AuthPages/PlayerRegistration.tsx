@@ -6,6 +6,7 @@ import {
   getPlayerRegistrationInvitation,
   type PlayerRegistrationInvitationResponse,
 } from "../../api/playerRegistrationApi";
+import { API_BASE_URL } from "../../api/apiClient";
 
 const REGISTRATION_TOKEN_STORAGE_KEY =
   "cricketlocal_player_registration_token";
@@ -58,8 +59,8 @@ export default function PlayerRegistration() {
     );
 
     window.location.href =
-      `${import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080"}/oauth2/authorization/google`
-  };
+    `${API_BASE_URL}/oauth2/authorization/google`;
+    };
 
   return (
     <>

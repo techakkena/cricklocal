@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from "./apiClient";
+import { apiGet, apiPost, API_BASE_URL } from "./apiClient";
 
 export interface PlayerRegistrationInvitationResponse {
   playerId: number;
@@ -159,10 +159,7 @@ export function getPlayerRegistrationLink(
 }
 
 export function getPlayerRegistrationExportUrl(): string {
-  const apiBaseUrl =
-    import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
-
-  return `${apiBaseUrl}/api/players/registrations/export`;
+  return `${API_BASE_URL}/api/players/registrations/export`;
 }
 
 export interface PlayerRegistrationInvitationBackfillResponse {
