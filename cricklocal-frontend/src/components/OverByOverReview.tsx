@@ -42,7 +42,7 @@ function getDeliveryDescription(delivery: DeliveryResponse): string {
       ? `${delivery.dismissedPlayerName} dismissed`
       : "Wicket";
     const dismissal = delivery.wicketType
-      ? delivery.wicketType.replaceAll("_", " ")
+      ? delivery.wicketType.replace(/_/g, " ")
       : "WICKET";
     const fielder = delivery.fielderName
       ? ` · Fielder: ${delivery.fielderName}`
@@ -51,7 +51,7 @@ function getDeliveryDescription(delivery: DeliveryResponse): string {
   }
 
   if (delivery.extraType && delivery.extraType !== "NONE") {
-    return `${delivery.extraType.replaceAll("_", " ")} · ${delivery.extraRuns} extra run(s)`;
+    return `${delivery.extraType.replace(/_/g, " ")} · ${delivery.extraRuns} extra run(s)`;
   }
 
   if ((delivery.runsOffBat ?? 0) === 0) return "Dot ball";
@@ -281,7 +281,7 @@ export default function OverByOverReview({
                                 {delivery.extraRuns}
                                 {delivery.extraType !== "NONE" && (
                                   <span className="ml-1 text-xs text-gray-500">
-                                    {delivery.extraType.replaceAll("_", " ")}
+                                    {delivery.extraType.replace(/_/g, " ")}
                                   </span>
                                 )}
                               </td>
