@@ -6,6 +6,7 @@ import com.cricklocal.entity.Team;
 import com.cricklocal.enums.InningsStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -55,4 +56,7 @@ public interface InningsRepository
     );
 
     boolean existsByIdAndMatch_Id(Long inningsId, Long matchId);
+
+    @Query("select i.match.id from Innings i where i.id = :inningsId")
+    Optional<Long> findMatchIdById(@Param("inningsId") Long inningsId);
 }
