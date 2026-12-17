@@ -10,6 +10,8 @@ import {
   validateScoreDisplayAccess,
 } from "../../api/matchesApi";
 
+import OverByOverReview from "../../components/OverByOverReview";
+
 import type {
   DeliveryResponse,
   InningsStateResponse,
@@ -1720,6 +1722,14 @@ export default function ScoreDisplay() {
                           </div>
                         );
                       })()}
+                      <OverByOverReview
+                        key={innings.inningsId}
+                        title={`Over-by-Over Review — Innings ${innings.inningsNumber}`}
+                        deliveries={reportDeliveries.filter(
+                          (delivery) => delivery.inningsId === innings.inningsId,
+                        )}
+                        adjustments={innings.shortRunAdjustments ?? []}
+                      />
                       {/* Innings Summary */}
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                         <div>
