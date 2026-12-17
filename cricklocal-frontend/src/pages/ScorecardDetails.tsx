@@ -218,16 +218,14 @@ export default function ScorecardDetails({
           ),
         );
 
+        const deliveryMap: Record<number, DeliveryResponse[]> = {};
+        response.innings.forEach((innings, index) => {
+          deliveryMap[innings.inningsId] = deliveryLists[index] ?? [];
+        });
+
         if (!cancelled) {
           setScorecard(response);
-          setDeliveriesByInnings(
-            Object.fromEntries(
-              response.innings.map((innings, index) => [
-                innings.inningsId,
-                deliveryLists[index],
-              ]),
-            ),
-          );
+          setDeliveriesByInnings(deliveryMap);
         }
       } catch (err) {
         if (!cancelled) {
