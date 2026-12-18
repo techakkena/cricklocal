@@ -40,7 +40,13 @@ function permissionKey(permission: PermissionItemResponse): string {
   return permission.moduleKey + ":" + permission.action;
 }
 
-export default function RoleDefaultPermissionsPanel() {
+interface RoleDefaultPermissionsPanelProps {
+  onSaved?: () => void | Promise<void>;
+}
+
+export default function RoleDefaultPermissionsPanel({
+  onSaved,
+}: RoleDefaultPermissionsPanelProps) {
   const [selectedRole, setSelectedRole] =
     useState<ConfigurableRole>("ADMIN");
   const [roleDefaults, setRoleDefaults] =
@@ -144,10 +150,24 @@ export default function RoleDefaultPermissionsPanel() {
 
   function togglePermission(permission: PermissionItemResponse) {
     const key = permissionKey(permission);
-    setPendingChanges((current) => ({
-      ...current,
-      [key]: !getDisplayedValue(permission),
-    }));
+    setPendingChanges((current) => {
+      const currentValue = Object.prototype.hasOwnProperty.call(current, key)
+        ? current[key]
+        : permission.roleDefault === true;
+      const nextValue = !currentValue;
+      const originalValue = permission.roleDefault === true;
+
+      if (nextValue === originalValue) {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      }
+
+      return {
+        ...current,
+        [key]: nextValue,
+      };
+    });
     setMessage("");
     setError("");
   }
@@ -189,6 +209,11 @@ export default function RoleDefaultPermissionsPanel() {
         selectedRole +
           " default permissions saved. Users without individual overrides will inherit these settings.",
       );
+      try {
+        await onSaved?.();
+      } catch (refreshError) {
+        console.error("Role defaults saved, but user list refresh failed.", refreshError);
+      }
     } catch (err) {
       console.error(err);
       setError("Failed to save role defaults. Please reload and check the saved values.");
@@ -405,7 +430,7 @@ export default function RoleDefaultPermissionsPanel() {
               <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {hasChanges
                   ? Object.keys(pendingChanges).length + " permission(s) changed."
-                  : "Changes are saved automatically after you select Save Changes."}
+                  : "Select permissions to change, then choose Save Changes."}
               </div>
             </div>
             <div className="flex gap-3">
