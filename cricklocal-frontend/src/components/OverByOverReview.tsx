@@ -17,8 +17,15 @@ function getPreferredInningsId(
   innings: InningsScorecardResponse[],
   currentInningsId?: number | null,
 ): number | null {
-  // Prefer the latest active innings. Some scorecard responses can contain
-  // more than one active-looking status while an innings transition is syncing.
+  // The page passes its current innings explicitly when it has a live
+  // scoring context. Otherwise, prefer the latest innings marked active.
+  if (currentInningsId != null) {
+    const explicitCurrent = innings.find(
+      (item) => item.inningsId === currentInningsId,
+    );
+    if (explicitCurrent) return explicitCurrent.inningsId;
+  }
+
   const activeInnings = [...innings]
     .filter(
       (item) =>
@@ -28,13 +35,6 @@ function getPreferredInningsId(
 
   if (activeInnings.length > 0) {
     return activeInnings[0].inningsId;
-  }
-
-  if (currentInningsId != null) {
-    const explicitCurrent = innings.find(
-      (item) => item.inningsId === currentInningsId,
-    );
-    if (explicitCurrent) return explicitCurrent.inningsId;
   }
 
   const latestInnings = [...innings].sort(
@@ -313,10 +313,12 @@ export default function OverByOverReview({
             empty: "border-gray-300 text-gray-500 dark:border-gray-700 dark:text-gray-400",
           };
 
-  const actualActiveInnings = sortedInnings.find(
-    (item) =>
-      item.status === "LIVE" || item.status === "IN_PROGRESS",
-  ) ?? null;
+  const actualActiveInnings = [...sortedInnings]
+    .filter(
+      (item) =>
+        item.status === "LIVE" || item.status === "IN_PROGRESS",
+    )
+    .sort((a, b) => b.inningsNumber - a.inningsNumber)[0] ?? null;
   const latestInningsId =
     sortedInnings.length > 0
       ? sortedInnings[sortedInnings.length - 1].inningsId
