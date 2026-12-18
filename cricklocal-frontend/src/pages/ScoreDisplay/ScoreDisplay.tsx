@@ -414,10 +414,7 @@ export default function ScoreDisplay() {
 
           // Automatically expand when the active innings changes.
           // Otherwise, preserve the user's manual selection.
-          const latestInningsNumber =
-            response.innings[
-              response.innings.length - 1
-            ].inningsNumber;
+          const latestInningsNumber = liveInnings.inningsNumber;
 
           if (
             lastAutoExpandedInningsRef.current !==
