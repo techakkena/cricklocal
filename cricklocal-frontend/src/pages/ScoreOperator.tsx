@@ -901,7 +901,8 @@ const handleMultiRunExtra = async (extraRuns: number) => {
   const currentOverDeliveries =
     deliveries.filter(
       (delivery) =>
-        delivery.overNumber === currentOverNumber,
+        delivery.overNumber === currentOverNumber &&
+        delivery.wicketType !== "RETIRED_HURT",
     );
 
   
