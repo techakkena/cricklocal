@@ -209,6 +209,8 @@ function getDeliveryTitle(delivery: DeliveryResponse): string {
 function getRetiredHurtPlayerIds(
   deliveries: DeliveryResponse[],
   batting: ScorecardResponse["innings"][number]["batting"] = [],
+  strikerId?: number | null,
+  nonStrikerId?: number | null,
 ): Set<number> {
   const retiredHurtPlayerIds = new Set<number>();
 
@@ -240,6 +242,10 @@ function getRetiredHurtPlayerIds(
       retiredHurtPlayerIds.add(batter.playerId);
     }
   }
+
+  // A retired-hurt batter shown at either end has already returned.
+  if (strikerId != null) retiredHurtPlayerIds.delete(strikerId);
+  if (nonStrikerId != null) retiredHurtPlayerIds.delete(nonStrikerId);
 
   return retiredHurtPlayerIds;
 }
@@ -739,6 +745,8 @@ export default function ScoreDisplay() {
   const retiredHurtPlayerIds = getRetiredHurtPlayerIds(
     deliveries,
     liveInnings?.batting ?? [],
+    inningsState?.strikerId ?? null,
+    inningsState?.nonStrikerId ?? null,
   );
 
   return (
