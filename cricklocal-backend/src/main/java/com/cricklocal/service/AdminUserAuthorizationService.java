@@ -24,6 +24,46 @@ public class AdminUserAuthorizationService {
     }
 
     public boolean canPromotePlayers(Authentication authentication) {
-        return superAdminAuthorizationService.isSuperAdmin(authentication);
+        User actor = authenticatedUser(authentication);
+        return canPromote(actor, authentication);
+    }
+
+    public User requirePromotionActor(Authentication authentication) {
+        User actor = authenticatedUser(authentication);
+        if (!canPromote(actor, authentication)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Only an active Admin or Super Admin can promote players to Admin");
+        }
+        return actor;
+    }
+
+    private User authenticatedUser(Authentication authentication) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
+            return null;
+        }
+
+        try {
+            return authenticationService.getUserForGoogleLogin(oauth2User);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private boolean canPromote(User actor, Authentication authentication) {
+        if (actor == null
+                || actor.getAccountStatus() != com.cricklocal.entity.UserAccountStatus.ACTIVE
+                || !Boolean.TRUE.equals(actor.getActive())) {
+            return false;
+        }
+
+        if (actor.getRole() == UserRole.SUPER_ADMIN) {
+            return superAdminAuthorizationService.isSuperAdmin(authentication)
+                    && adminAccessService.hasActiveAdminAccess(actor);
+        }
+
+        return actor.getRole() == UserRole.ADMIN
+                && adminAccessService.hasActiveAdminAccess(actor);
     }
 }

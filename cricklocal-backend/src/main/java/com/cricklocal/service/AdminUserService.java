@@ -90,7 +90,7 @@ public class AdminUserService {
 
     @Transactional
     public User approveAdmin(Long userId, User changedBy) {
-        requireSuperAdminActor(changedBy);
+        requirePromotionActor(changedBy);
         User user = getUser(userId);
 
         if (user.getRole() != UserRole.PLAYER) {
@@ -139,6 +139,18 @@ public class AdminUserService {
         userPermissionOverrideRepository.deleteByUser_Id(user.getId());
         user.setRole(targetRole);
         return userRepository.save(user);
+    }
+
+    private void requirePromotionActor(User actor) {
+        if (actor == null
+                || (actor.getRole() != UserRole.ADMIN
+                    && actor.getRole() != UserRole.SUPER_ADMIN)
+                || actor.getAccountStatus() != UserAccountStatus.ACTIVE
+                || !Boolean.TRUE.equals(actor.getActive())
+                || !adminAccessService.hasActiveAdminAccess(actor)) {
+            throw new AccessDeniedException(
+                    "Only an active Admin or Super Admin can promote players to Admin");
+        }
     }
 
     private void requireSuperAdminActor(User actor) {

@@ -5,6 +5,7 @@ import com.cricklocal.entity.User;
 import com.cricklocal.entity.UserRole;
 import com.cricklocal.dto.WithdrawAdminRequest;
 import com.cricklocal.service.AuthenticationService;
+import com.cricklocal.service.AdminUserAuthorizationService;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import com.cricklocal.service.AdminUserService;
@@ -20,12 +21,15 @@ public class AdminUserController {
 
     private final AdminUserService adminUserService;
     private final AuthenticationService authenticationService;
+    private final AdminUserAuthorizationService adminUserAuthorizationService;
 
     public AdminUserController(
             AdminUserService adminUserService,
-            AuthenticationService authenticationService) {
+            AuthenticationService authenticationService,
+            AdminUserAuthorizationService adminUserAuthorizationService) {
         this.adminUserService = adminUserService;
         this.authenticationService = authenticationService;
+        this.adminUserAuthorizationService = adminUserAuthorizationService;
     }
 
     @GetMapping
@@ -35,7 +39,7 @@ public class AdminUserController {
     }
 
     @GetMapping("/eligible-players")
-    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
+    @PreAuthorize("@adminUserAuthorizationService.canPromotePlayers(authentication)")
     public ResponseEntity<List<AdminUserCandidateResponse>> getEligiblePlayersForAdminPromotion() {
         return ResponseEntity.ok(
                 adminUserService.getEligiblePlayersForAdminPromotion()
@@ -69,13 +73,16 @@ public class AdminUserController {
     }
 
     @PostMapping("/{userId}/approve-admin")
-    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
+    @PreAuthorize("@adminUserAuthorizationService.canPromotePlayers(authentication)")
     public ResponseEntity<User> approveAdmin(
             @PathVariable Long userId,
             Authentication authentication) {
 
         return ResponseEntity.ok(
-                adminUserService.approveAdmin(userId, currentUser(authentication))
+                adminUserService.approveAdmin(
+                        userId,
+                        adminUserAuthorizationService.requirePromotionActor(authentication)
+                )
         );
     }
 
