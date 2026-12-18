@@ -94,7 +94,32 @@ public class SeriesController {
             @PathVariable Long seriesId,
             Authentication authentication) {
         playerDataScopeService.requireSeriesAccess(seriesId, authentication);
-        return seriesService.getSeriesDetails(seriesId);
+
+        SeriesDetailsResponse response = seriesService.getSeriesDetails(seriesId);
+
+        if (playerDataScopeService.isPlayer(authentication)) {
+            Long playerId = playerDataScopeService
+                    .requireCurrentPlayer(authentication)
+                    .getId();
+
+            response.setTopBatsmen(
+                    response.getTopBatsmen().stream()
+                            .filter(item -> playerId.equals(item.getPlayerId()))
+                            .toList()
+            );
+            response.setTopBowlers(
+                    response.getTopBowlers().stream()
+                            .filter(item -> playerId.equals(item.getPlayerId()))
+                            .toList()
+            );
+            response.setTopFielders(
+                    response.getTopFielders().stream()
+                            .filter(item -> playerId.equals(item.getPlayerId()))
+                            .toList()
+            );
+        }
+
+        return response;
     }
 
     @PutMapping("/{seriesId}")
@@ -160,7 +185,21 @@ public class SeriesController {
             @PathVariable Long seriesId,
             Authentication authentication) {
         playerDataScopeService.requireSeriesAccess(seriesId, authentication);
-        return seriesParticipationService.getSeriesParticipants(seriesId);
+
+        List<SeriesParticipationResponse> participants =
+                seriesParticipationService.getSeriesParticipants(seriesId);
+
+        if (!playerDataScopeService.isPlayer(authentication)) {
+            return participants;
+        }
+
+        Long playerId = playerDataScopeService
+                .requireCurrentPlayer(authentication)
+                .getId();
+
+        return participants.stream()
+                .filter(item -> playerId.equals(item.getPlayerId()))
+                .toList();
     }
 
     @DeleteMapping("/{seriesId}/players/{playerId}")
