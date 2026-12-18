@@ -222,6 +222,64 @@ export interface PlayerResponse {
   teams: PlayerTeamResponse[];
 }
 
+export interface PlayerRosterMemberResponse {
+  playerId: number;
+  playerName: string;
+  jerseyNumber: number | null;
+  playerRole: PlayerRole | null;
+  captain: boolean;
+}
+
+export interface PlayerTeamPortalResponse {
+  teamId: number;
+  teamName: string;
+  shortName: string;
+  city: string | null;
+  jerseyNumber: number | null;
+  captain: boolean;
+  roster: PlayerRosterMemberResponse[];
+}
+
+export interface PlayerPerformanceSummaryResponse {
+  matchesPlayed: number;
+  runs: number;
+  ballsFaced: number;
+  fours: number;
+  sixes: number;
+  wickets: number;
+  ballsBowled: number;
+  runsConceded: number;
+  catches: number;
+  runOuts: number;
+  stumpings: number;
+}
+
+export interface PlayerMatchPerformanceResponse {
+  matchId: number;
+  matchName: string;
+  matchDate: string | null;
+  teamName: string | null;
+  runs: number;
+  ballsFaced: number;
+  fours: number;
+  sixes: number;
+  wickets: number;
+  ballsBowled: number;
+  runsConceded: number;
+  catches: number;
+  runOuts: number;
+  stumpings: number;
+}
+
+export interface PlayerPortalResponse {
+  profile: PlayerResponse;
+  teams: PlayerTeamPortalResponse[];
+  matches: MatchResponse[];
+  series: SeriesResponse[];
+  performance: PlayerPerformanceSummaryResponse;
+  recentPerformances: PlayerMatchPerformanceResponse[];
+}
+
 export type SeriesStatus =
   | "PLANNED"
   | "LIVE"
