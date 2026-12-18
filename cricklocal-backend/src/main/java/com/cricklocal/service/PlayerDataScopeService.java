@@ -63,7 +63,11 @@ public class PlayerDataScopeService {
         }
 
         User user = authenticationService.getUserForGoogleLogin(oauth2User);
-        return user != null && user.getRole() == UserRole.PLAYER;
+        return user != null
+                && user.getRole() == UserRole.PLAYER
+                && user.getAccountStatus()
+                        == com.cricklocal.entity.UserAccountStatus.ACTIVE
+                && Boolean.TRUE.equals(user.getActive());
     }
 
     @Transactional(readOnly = true)
@@ -229,6 +233,11 @@ public class PlayerDataScopeService {
         User user = authenticationService.getUserForGoogleLogin(oauth2User);
         if (user == null) {
             throw new AccessDeniedException("Authenticated user was not found");
+        }
+        if (user.getAccountStatus()
+                    != com.cricklocal.entity.UserAccountStatus.ACTIVE
+                || !Boolean.TRUE.equals(user.getActive())) {
+            throw new AccessDeniedException("Your CricketLocal account is inactive");
         }
         return user;
     }
