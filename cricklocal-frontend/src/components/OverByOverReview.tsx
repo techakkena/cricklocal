@@ -17,6 +17,19 @@ function getPreferredInningsId(
   innings: InningsScorecardResponse[],
   currentInningsId?: number | null,
 ): number | null {
+  // Prefer the latest active innings. Some scorecard responses can contain
+  // more than one active-looking status while an innings transition is syncing.
+  const activeInnings = [...innings]
+    .filter(
+      (item) =>
+        item.status === "LIVE" || item.status === "IN_PROGRESS",
+    )
+    .sort((a, b) => b.inningsNumber - a.inningsNumber);
+
+  if (activeInnings.length > 0) {
+    return activeInnings[0].inningsId;
+  }
+
   if (currentInningsId != null) {
     const explicitCurrent = innings.find(
       (item) => item.inningsId === currentInningsId,
@@ -24,24 +37,11 @@ function getPreferredInningsId(
     if (explicitCurrent) return explicitCurrent.inningsId;
   }
 
-  const activeInnings = [...innings]
-    .filter(
-      (item) =>
-        item.status === "LIVE" || item.status === "IN_PROGRESS",
-    )
-    .sort((a, b) => a.inningsNumber - b.inningsNumber);
-
-  if (activeInnings.length > 0) {
-    return activeInnings[activeInnings.length - 1].inningsId;
-  }
-
   const latestInnings = [...innings].sort(
-    (a, b) => a.inningsNumber - b.inningsNumber,
+    (a, b) => b.inningsNumber - a.inningsNumber,
   );
 
-  return latestInnings.length > 0
-    ? latestInnings[latestInnings.length - 1].inningsId
-    : null;
+  return latestInnings.length > 0 ? latestInnings[0].inningsId : null;
 }
 
 function getDeliveryDescription(delivery: DeliveryResponse): string {
@@ -344,7 +344,21 @@ export default function OverByOverReview({
         <button
           type="button"
           aria-expanded={isExpanded}
-          onClick={() => setIsExpanded((current) => !current)}
+          onClick={() => {
+            if (isExpanded) {
+              setIsExpanded(false);
+              return;
+            }
+
+            // Reopening the panel always returns to the current innings
+            // and its latest recorded over. Historical review remains
+            // available through the selectors while the panel is open.
+            manuallySelectedInningsRef.current = false;
+            manuallySelectedOverRef.current = false;
+            setSelectedInningsId(preferredInningsId);
+            setSelectedOverNumber(null);
+            setIsExpanded(true);
+          }}
           className={
             "h-9 shrink-0 rounded-lg border px-3 text-xs font-semibold " +
             styles.control
@@ -546,7 +560,9 @@ export default function OverByOverReview({
                         getOutcomeClasses(delivery, theme)
                       }
                     >
-                      {selectedOver.overNumber + "." + delivery.ballInOver}
+                      {Math.max(selectedOver.overNumber - 1, 0) +
+                        "." +
+                        delivery.ballInOver}
                     </span>
                   ))}
                 </div>
@@ -568,7 +584,9 @@ export default function OverByOverReview({
                             getOutcomeClasses(delivery, theme)
                           }
                         >
-                          {selectedOver.overNumber + "." + delivery.ballInOver}
+                          {Math.max(selectedOver.overNumber - 1, 0) +
+                            "." +
+                            delivery.ballInOver}
                         </span>
                         <p
                           className={
