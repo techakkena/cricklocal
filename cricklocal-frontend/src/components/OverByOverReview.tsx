@@ -317,12 +317,12 @@ export default function OverByOverReview({
     (item) =>
       item.status === "LIVE" || item.status === "IN_PROGRESS",
   ) ?? null;
-  const activeInningsId =
-    currentInningsId ?? actualActiveInnings?.inningsId ?? latestInningsId;
   const latestInningsId =
     sortedInnings.length > 0
       ? sortedInnings[sortedInnings.length - 1].inningsId
       : null;
+  const activeInningsId =
+    currentInningsId ?? actualActiveInnings?.inningsId ?? latestInningsId;
 
   return (
     <section className={"rounded-2xl border p-4 sm:p-5 " + styles.shell}>
