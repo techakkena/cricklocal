@@ -5,6 +5,7 @@ import type {
   DeliveryResponse,
   InningsStateResponse,
   RecordDeliveryRequest,
+  RetireHurtRequest,
   SetInningsStateRequest,
 } from "./types";
 
@@ -53,6 +54,17 @@ export function recordDelivery(
 ): Promise<DeliveryResponse> {
   return apiPost<DeliveryResponse>(
     `/api/innings/${inningsId}/deliveries`,
+    request,
+    getScoreOperatorSessionHeaders(),
+  );
+}
+
+export function retireHurt(
+  inningsId: number,
+  request: RetireHurtRequest,
+): Promise<void> {
+  return apiPostNoContent(
+    `/api/innings/${inningsId}/retired-hurt`,
     request,
     getScoreOperatorSessionHeaders(),
   );
