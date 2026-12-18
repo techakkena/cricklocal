@@ -7,10 +7,11 @@ import type {
   PlayerPortalResponse,
 } from "../api/types";
 
-type PlayerTab = "OVERVIEW" | "TEAMS" | "MATCHES" | "SERIES" | "PERFORMANCE";
+type PlayerTab = "OVERVIEW" | "PROFILE" | "TEAMS" | "MATCHES" | "SERIES" | "PERFORMANCE";
 
 const TABS: { id: PlayerTab; label: string }[] = [
   { id: "OVERVIEW", label: "Overview" },
+  { id: "PROFILE", label: "My Profile" },
   { id: "TEAMS", label: "My Teams" },
   { id: "MATCHES", label: "My Matches" },
   { id: "SERIES", label: "My Series" },
@@ -336,6 +337,36 @@ export default function PlayerDashboard() {
               </section>
             )}
           </div>
+        )}
+
+        {activeTab === "PROFILE" && (
+          <section className="space-y-4">
+            <SectionTitle
+              title="My Player Profile"
+              description="Your registered CricketLocal player identity and cricket details."
+            />
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Player name</p>
+                <p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{profile.displayName}</p>
+                <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">Phone</p>
+                <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{profile.phone || "Not provided"}</p>
+                <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">Player category</p>
+                <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{profile.role.replace(/_/g, " ")}</p>
+              </div>
+              <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Batting style</p>
+                <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{profile.battingStyle?.replace(/_/g, " ") ?? "Not specified"}</p>
+                <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">Bowling style</p>
+                <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{profile.bowlingStyle?.replace(/_/g, " ") ?? "Not specified"}</p>
+                <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">Active team memberships</p>
+                <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{teams.length}</p>
+              </div>
+            </div>
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-900/40 dark:bg-blue-900/10 dark:text-blue-300">
+              Need to correct your player details? Please contact your team administrator so your official player record can be updated.
+            </div>
+          </section>
         )}
 
         {activeTab === "TEAMS" && (
