@@ -216,14 +216,17 @@ public class StatisticsRebuildService {
                     && delivery.getDismissedPlayer() != null) {
 
                 BattingInnings retiredBatting =
-                        battingInningsRepository
-                                .findByInningsAndPlayer(
-                                        innings,
-                                        delivery.getDismissedPlayer())
-                                .orElseGet(() ->
-                                        createBattingRow(
+                        delivery.getDismissedPlayer().getId()
+                                .equals(battingInnings.getPlayer().getId())
+                                ? battingInnings
+                                : battingInningsRepository
+                                        .findByInningsAndPlayer(
                                                 innings,
-                                                delivery.getDismissedPlayer()));
+                                                delivery.getDismissedPlayer())
+                                        .orElseGet(() ->
+                                                createBattingRow(
+                                                        innings,
+                                                        delivery.getDismissedPlayer()));
 
                 retiredBatting.setDismissed(false);
                 retiredBatting.setDismissalType("RETIRED_HURT");
@@ -234,14 +237,17 @@ public class StatisticsRebuildService {
                     && delivery.getDismissedPlayer() != null) {
 
                 BattingInnings dismissedBatting =
-                        battingInningsRepository
-                                .findByInningsAndPlayer(
-                                        innings,
-                                        delivery.getDismissedPlayer())
-                                .orElseGet(() ->
-                                        createBattingRow(
+                        delivery.getDismissedPlayer().getId()
+                                .equals(battingInnings.getPlayer().getId())
+                                ? battingInnings
+                                : battingInningsRepository
+                                        .findByInningsAndPlayer(
                                                 innings,
-                                                delivery.getDismissedPlayer()));
+                                                delivery.getDismissedPlayer())
+                                        .orElseGet(() ->
+                                                createBattingRow(
+                                                        innings,
+                                                        delivery.getDismissedPlayer()));
 
                 dismissedBatting.setDismissed(true);
                 if (delivery.getWicketType() != null) {
