@@ -220,85 +220,15 @@ public class PermissionDefaultsInitializer implements CommandLineRunner {
         Map<String, Set<PermissionAction>> playerPermissions =
                 new LinkedHashMap<>();
 
-        playerPermissions.put(
-                "DASHBOARD",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "TEAMS",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "PLAYERS",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "GLOBAL_PLAYERS",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "LOCAL_PLAYERS",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "PLAYER_REGISTRATIONS",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "SERIES",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "MATCHES",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "MATCH_PREPARATION",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "MATCH_CENTER",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "LIVE_SCORING",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "SCORECARDS",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "STATISTICS",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "LEADERBOARDS",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "HISTORY",
-                actions(PermissionAction.VIEW)
-        );
-
-        playerPermissions.put(
-                "SETTINGS",
-                actions(PermissionAction.VIEW)
-        );
+        // PLAYER defaults are intentionally limited to read-only cricket
+        // information. Data is further scoped to the authenticated player's
+        // linked profile, teams, team fixtures and series participation.
+        playerPermissions.put("DASHBOARD", actions(PermissionAction.VIEW));
+        playerPermissions.put("TEAMS", actions(PermissionAction.VIEW));
+        playerPermissions.put("SERIES", actions(PermissionAction.VIEW));
+        playerPermissions.put("MATCHES", actions(PermissionAction.VIEW));
+        playerPermissions.put("SCORECARDS", actions(PermissionAction.VIEW));
+        playerPermissions.put("HISTORY", actions(PermissionAction.VIEW));
 
         initializeRole(
                 UserRole.ADMIN,
