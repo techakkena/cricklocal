@@ -107,7 +107,7 @@ public class SeriesController {
                             ? List.<com.cricklocal.dto.SeriesBattingLeaderResponse>of()
                             : response.getTopBatsmen())
                             .stream()
-                            .filter(item -> playerId.equals(item.getPlayerId()))
+                            .filter(item -> playerId.equals(item.playerId()))
                             .toList()
             );
             response.setTopBowlers(
@@ -115,7 +115,7 @@ public class SeriesController {
                             ? List.<com.cricklocal.dto.SeriesBowlingLeaderResponse>of()
                             : response.getTopBowlers())
                             .stream()
-                            .filter(item -> playerId.equals(item.getPlayerId()))
+                            .filter(item -> playerId.equals(item.playerId()))
                             .toList()
             );
             response.setTopFielders(
@@ -123,7 +123,7 @@ public class SeriesController {
                             ? List.<com.cricklocal.dto.SeriesFieldingLeaderResponse>of()
                             : response.getTopFielders())
                             .stream()
-                            .filter(item -> playerId.equals(item.getPlayerId()))
+                            .filter(item -> playerId.equals(item.playerId()))
                             .toList()
             );
         }
