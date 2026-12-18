@@ -1,16 +1,47 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   DeliveryResponse,
-  ShortRunAdjustmentResponse,
+  InningsScorecardResponse,
 } from "../api/types";
 
 type ReviewTheme = "auto" | "dark" | "light";
 
 interface OverByOverReviewProps {
+  innings: InningsScorecardResponse[];
   deliveries: DeliveryResponse[];
-  adjustments?: ShortRunAdjustmentResponse[];
-  title?: string;
+  currentInningsId?: number | null;
   theme?: ReviewTheme;
+}
+
+function getPreferredInningsId(
+  innings: InningsScorecardResponse[],
+  currentInningsId?: number | null,
+): number | null {
+  if (currentInningsId != null) {
+    const explicitCurrent = innings.find(
+      (item) => item.inningsId === currentInningsId,
+    );
+    if (explicitCurrent) return explicitCurrent.inningsId;
+  }
+
+  const activeInnings = [...innings]
+    .filter(
+      (item) =>
+        item.status === "LIVE" || item.status === "IN_PROGRESS",
+    )
+    .sort((a, b) => a.inningsNumber - b.inningsNumber);
+
+  if (activeInnings.length > 0) {
+    return activeInnings[activeInnings.length - 1].inningsId;
+  }
+
+  const latestInnings = [...innings].sort(
+    (a, b) => a.inningsNumber - b.inningsNumber,
+  );
+
+  return latestInnings.length > 0
+    ? latestInnings[latestInnings.length - 1].inningsId
+    : null;
 }
 
 function getDeliveryDescription(delivery: DeliveryResponse): string {
@@ -81,21 +112,61 @@ function getOutcomeClasses(
 }
 
 export default function OverByOverReview({
+  innings,
   deliveries,
-  adjustments = [],
-  title = "Over-by-Over Review",
+  currentInningsId = null,
   theme = "auto",
 }: OverByOverReviewProps) {
-  const manuallySelectedRef = useRef(false);
+  const manuallySelectedInningsRef = useRef(false);
+  const manuallySelectedOverRef = useRef(false);
+  const lastSelectedInningsRef = useRef<number | null>(null);
   const [isExpanded, setIsExpanded] = useState(true);
+
+  const sortedInnings = useMemo(
+    () => [...innings].sort((a, b) => a.inningsNumber - b.inningsNumber),
+    [innings],
+  );
+
+  const preferredInningsId = getPreferredInningsId(
+    sortedInnings,
+    currentInningsId,
+  );
+
+  const [selectedInningsId, setSelectedInningsId] = useState<number | null>(
+    () => preferredInningsId,
+  );
   const [selectedOverNumber, setSelectedOverNumber] = useState<number | null>(
     null,
+  );
+
+  useEffect(() => {
+    const selectedExists = sortedInnings.some(
+      (item) => item.inningsId === selectedInningsId,
+    );
+
+    if (!manuallySelectedInningsRef.current || !selectedExists) {
+      if (!selectedExists) manuallySelectedInningsRef.current = false;
+      setSelectedInningsId(preferredInningsId);
+    }
+  }, [preferredInningsId, sortedInnings, selectedInningsId]);
+
+  const selectedInnings =
+    sortedInnings.find((item) => item.inningsId === selectedInningsId) ?? null;
+
+  const inningsDeliveries = useMemo(
+    () =>
+      selectedInnings
+        ? deliveries.filter(
+            (delivery) => delivery.inningsId === selectedInnings.inningsId,
+          )
+        : [],
+    [deliveries, selectedInnings],
   );
 
   const overGroups = useMemo(() => {
     const grouped = new Map<number, DeliveryResponse[]>();
 
-    for (const delivery of deliveries) {
+    for (const delivery of inningsDeliveries) {
       if (delivery.overNumber == null) continue;
       const existing = grouped.get(delivery.overNumber) ?? [];
       existing.push(delivery);
@@ -107,6 +178,7 @@ export default function OverByOverReview({
         const orderedDeliveries = [...overDeliveries].sort(
           (a, b) => a.deliveryNumber - b.deliveryNumber || a.id - b.id,
         );
+
         return {
           overNumber,
           deliveries: orderedDeliveries,
@@ -128,7 +200,7 @@ export default function OverByOverReview({
         };
       })
       .sort((a, b) => a.overNumber - b.overNumber);
-  }, [deliveries]);
+  }, [inningsDeliveries]);
 
   const latestOverNumber =
     overGroups.length > 0
@@ -136,20 +208,30 @@ export default function OverByOverReview({
       : null;
 
   useEffect(() => {
-    if (latestOverNumber === null) {
-      setSelectedOverNumber(null);
+    const inningsChanged =
+      lastSelectedInningsRef.current !== selectedInningsId;
+
+    if (inningsChanged) {
+      lastSelectedInningsRef.current = selectedInningsId;
+      manuallySelectedOverRef.current = false;
+      setSelectedOverNumber(latestOverNumber);
       return;
     }
 
-    const selectedStillExists = overGroups.some(
+    const selectedOverExists = overGroups.some(
       (group) => group.overNumber === selectedOverNumber,
     );
 
-    if (!manuallySelectedRef.current || !selectedStillExists) {
-      if (!selectedStillExists) manuallySelectedRef.current = false;
+    if (!manuallySelectedOverRef.current || !selectedOverExists) {
+      if (!selectedOverExists) manuallySelectedOverRef.current = false;
       setSelectedOverNumber(latestOverNumber);
     }
-  }, [latestOverNumber, overGroups, selectedOverNumber]);
+  }, [
+    selectedInningsId,
+    latestOverNumber,
+    overGroups,
+    selectedOverNumber,
+  ]);
 
   const selectedIndex = overGroups.findIndex(
     (group) => group.overNumber === selectedOverNumber,
@@ -157,24 +239,35 @@ export default function OverByOverReview({
   const selectedOver =
     selectedIndex >= 0 ? overGroups[selectedIndex] : null;
 
+  const selectInnings = (inningsId: number) => {
+    manuallySelectedInningsRef.current = true;
+    manuallySelectedOverRef.current = false;
+    setSelectedInningsId(inningsId);
+    setSelectedOverNumber(null);
+  };
+
   const selectOver = (overNumber: number) => {
-    manuallySelectedRef.current = true;
+    manuallySelectedOverRef.current = true;
     setSelectedOverNumber(overNumber);
   };
 
   const selectLatestOver = () => {
-    manuallySelectedRef.current = false;
+    manuallySelectedOverRef.current = false;
     setSelectedOverNumber(latestOverNumber);
   };
 
-  const overAdjustments = selectedOver
-    ? adjustments.filter(
-        (adjustment) => adjustment.overNumber === selectedOver.overNumber,
-      )
-    : [];
+  const overAdjustments =
+    selectedInnings && selectedOver
+      ? selectedInnings.shortRunAdjustments.filter(
+          (adjustment) => adjustment.overNumber === selectedOver.overNumber,
+        )
+      : [];
+
   const activeDeduction = overAdjustments
     .filter((adjustment) => !adjustment.reversed)
     .reduce((total, adjustment) => total + adjustment.runsDeducted, 0);
+
+  const isDark = theme === "dark";
 
   const styles =
     theme === "dark"
@@ -189,7 +282,6 @@ export default function OverByOverReview({
           delivery: "border-gray-800 bg-gray-950/50",
           deliveryMeta: "text-gray-400",
           deliveryText: "text-gray-100",
-          neutralPill: "border-gray-700 bg-gray-800 text-gray-200",
           empty: "border-gray-700 text-gray-400",
         }
       : theme === "light"
@@ -204,7 +296,6 @@ export default function OverByOverReview({
             delivery: "border-gray-200 bg-white",
             deliveryMeta: "text-gray-500",
             deliveryText: "text-gray-900",
-            neutralPill: "border-gray-200 bg-gray-50 text-gray-700",
             empty: "border-gray-300 text-gray-500",
           }
         : {
@@ -221,252 +312,339 @@ export default function OverByOverReview({
               "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950/50",
             deliveryMeta: "text-gray-500 dark:text-gray-400",
             deliveryText: "text-gray-900 dark:text-gray-100",
-            neutralPill:
-              "border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200",
             empty: "border-gray-300 text-gray-500 dark:border-gray-700 dark:text-gray-400",
           };
+
+  const activeInningsId =
+    currentInningsId ?? preferredInningsId;
+  const activeInnings =
+    sortedInnings.find((item) => item.inningsId === activeInningsId) ?? null;
+  const latestInningsId =
+    sortedInnings.length > 0
+      ? sortedInnings[sortedInnings.length - 1].inningsId
+      : null;
 
   return (
     <section className={"rounded-2xl border p-4 sm:p-5 " + styles.shell}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h3 className="text-base font-bold">{title}</h3>
+          <h3 className="text-base font-bold">Over-by-Over Review</h3>
           <p className={"mt-1 text-xs " + styles.muted}>
-            {isExpanded
-              ? "Select an over to review each ball, runs and score progression."
-              : "Over review is collapsed. Open it to view ball-by-ball details."}
+            {selectedInnings
+              ? "Selected: Innings " +
+                selectedInnings.inningsNumber +
+                " · " +
+                selectedInnings.battingTeamName +
+                " · " +
+                overGroups.length +
+                " over(s)"
+              : "No innings available for review."}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-brand-500/10 px-3 py-1 text-xs font-semibold text-brand-600 dark:text-brand-400">
-            {overGroups.length} over(s)
-          </span>
-          <button
-            type="button"
-            aria-expanded={isExpanded}
-            onClick={() => setIsExpanded((current) => !current)}
-            className={
-              "h-9 rounded-lg border px-3 text-xs font-semibold " +
-              styles.control
-            }
-          >
-            {isExpanded ? "Close review ▲" : "Open review ▼"}
-          </button>
-        </div>
+        <button
+          type="button"
+          aria-expanded={isExpanded}
+          onClick={() => setIsExpanded((current) => !current)}
+          className={
+            "h-9 shrink-0 rounded-lg border px-3 text-xs font-semibold " +
+            styles.control
+          }
+        >
+          {isExpanded ? "Close review ▲" : "Open review ▼"}
+        </button>
       </div>
 
       {isExpanded && (
         <>
-          {overGroups.length > 0 && (
+          {sortedInnings.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                aria-label="Previous over"
-                disabled={selectedIndex <= 0}
-                onClick={() =>
-                  selectedIndex > 0 &&
-                  selectOver(overGroups[selectedIndex - 1].overNumber)
-                }
-                className={
-                  "h-9 w-9 rounded-lg border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-40 " +
-                  styles.control
-                }
-              >
-                ‹
-              </button>
               <select
-                aria-label="Select over"
-                value={selectedOverNumber ?? ""}
-                onChange={(event) => selectOver(Number(event.target.value))}
+                aria-label="Select innings"
+                value={selectedInningsId ?? ""}
+                onChange={(event) => selectInnings(Number(event.target.value))}
                 className={
-                  "h-9 min-w-[150px] rounded-lg border px-3 text-sm font-semibold outline-none " +
+                  "h-9 min-w-[190px] rounded-lg border px-3 text-sm font-semibold outline-none " +
                   styles.control
                 }
               >
-                {overGroups.map((group) => (
-                  <option key={group.overNumber} value={group.overNumber}>
-                    {"Over " +
-                      group.overNumber +
-                      " · " +
-                      group.runs +
-                      " runs · " +
-                      group.legalBalls +
-                      " balls"}
-                  </option>
-                ))}
+                {sortedInnings.map((item) => {
+                  const isActive =
+                    item.inningsId === activeInningsId &&
+                    (item.status === "LIVE" || item.status === "IN_PROGRESS");
+                  const isLatestFallback =
+                    !activeInnings && item.inningsId === latestInningsId;
+
+                  return (
+                    <option key={item.inningsId} value={item.inningsId}>
+                      {"Innings " +
+                        item.inningsNumber +
+                        " — " +
+                        item.battingTeamName +
+                        (isActive
+                          ? " (Current)"
+                          : isLatestFallback
+                            ? " (Latest)"
+                            : "")}
+                    </option>
+                  );
+                })}
               </select>
-              <button
-                type="button"
-                aria-label="Next over"
-                disabled={
-                  selectedIndex < 0 || selectedIndex >= overGroups.length - 1
-                }
-                onClick={() =>
-                  selectedIndex >= 0 &&
-                  selectedIndex < overGroups.length - 1 &&
-                  selectOver(overGroups[selectedIndex + 1].overNumber)
-                }
-                className={
-                  "h-9 w-9 rounded-lg border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-40 " +
-                  styles.control
-                }
-              >
-                ›
-              </button>
-              <button
-                type="button"
-                onClick={selectLatestOver}
-                disabled={selectedOverNumber === latestOverNumber}
-                className={
-                  "h-9 rounded-lg border px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 " +
-                  styles.control
-                }
-              >
-                Latest
-              </button>
+
+              {overGroups.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous over"
+                    disabled={selectedIndex <= 0}
+                    onClick={() =>
+                      selectedIndex > 0 &&
+                      selectOver(overGroups[selectedIndex - 1].overNumber)
+                    }
+                    className={
+                      "h-9 w-9 rounded-lg border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-40 " +
+                      styles.control
+                    }
+                  >
+                    ‹
+                  </button>
+                  <select
+                    aria-label="Select over"
+                    value={selectedOverNumber ?? ""}
+                    onChange={(event) => selectOver(Number(event.target.value))}
+                    className={
+                      "h-9 min-w-[150px] rounded-lg border px-3 text-sm font-semibold outline-none " +
+                      styles.control
+                    }
+                  >
+                    {overGroups.map((group) => (
+                      <option key={group.overNumber} value={group.overNumber}>
+                        {"Over " +
+                          group.overNumber +
+                          " · " +
+                          group.runs +
+                          " runs · " +
+                          group.legalBalls +
+                          " balls"}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    aria-label="Next over"
+                    disabled={
+                      selectedIndex < 0 ||
+                      selectedIndex >= overGroups.length - 1
+                    }
+                    onClick={() =>
+                      selectedIndex >= 0 &&
+                      selectedIndex < overGroups.length - 1 &&
+                      selectOver(overGroups[selectedIndex + 1].overNumber)
+                    }
+                    className={
+                      "h-9 w-9 rounded-lg border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-40 " +
+                      styles.control
+                    }
+                  >
+                    ›
+                  </button>
+                  <button
+                    type="button"
+                    onClick={selectLatestOver}
+                    disabled={selectedOverNumber === latestOverNumber}
+                    className={
+                      "h-9 rounded-lg border px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 " +
+                      styles.control
+                    }
+                  >
+                    Latest
+                  </button>
+                </>
+              )}
             </div>
           )}
-      {!selectedOver ? (
-        <p className={"mt-4 rounded-xl border border-dashed p-5 text-center text-sm " + styles.empty}>
-          No deliveries recorded for this innings yet.
-        </p>
-      ) : (
-        <>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-bold">
-                Over {selectedOver.overNumber}
-              </p>
-              <p className={"mt-0.5 text-xs " + styles.muted}>
-                {selectedOver.bowlers.length > 0
-                  ? "Bowler: " + selectedOver.bowlers.join(", ")
-                  : "Bowler not available"}
-              </p>
-            </div>
-            {activeDeduction > 0 && (
-              <span className="rounded-lg bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-600 dark:text-amber-300">
-                −{activeDeduction} short-run deduction
-              </span>
-            )}
-          </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[
-              ["Runs", selectedOver.runs],
-              ["Legal balls", selectedOver.legalBalls],
-              ["Wickets", selectedOver.wickets],
-              ["Deliveries", selectedOver.deliveries.length],
-            ].map(([label, value]) => (
-              <div
-                key={label}
-                className={"rounded-lg border px-3 py-2 " + styles.summary}
-              >
-                <p className={"text-[10px] font-semibold uppercase tracking-wide " + styles.summaryLabel}>
-                  {label}
-                </p>
-                <p className={"mt-0.5 text-sm font-bold " + styles.summaryValue}>
-                  {value}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-4">
-            <p className={"mb-2 text-xs font-semibold uppercase tracking-wide " + styles.muted}>
-              Ball sequence
+          {!selectedOver ? (
+            <p
+              className={
+                "mt-4 rounded-xl border border-dashed p-5 text-center text-sm " +
+                styles.empty
+              }
+            >
+              {selectedInnings
+                ? "No deliveries recorded for this innings yet."
+                : "No innings available for review."}
             </p>
-            <div className="flex flex-wrap gap-1.5">
-              {selectedOver.deliveries.map((delivery) => (
-                <span
-                  key={delivery.id}
-                  title={getDeliveryDescription(delivery)}
+          ) : (
+            <>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold">
+                    Innings {selectedInnings?.inningsNumber} · Over{" "}
+                    {selectedOver.overNumber}
+                  </p>
+                  <p className={"mt-0.5 text-xs " + styles.muted}>
+                    {selectedOver.bowlers.length > 0
+                      ? "Bowler: " + selectedOver.bowlers.join(", ")
+                      : "Bowler not available"}
+                  </p>
+                </div>
+                {activeDeduction > 0 && (
+                  <span className="rounded-lg bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-600 dark:text-amber-300">
+                    −{activeDeduction} short-run deduction
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  ["Runs", selectedOver.runs],
+                  ["Legal balls", selectedOver.legalBalls],
+                  ["Wickets", selectedOver.wickets],
+                  ["Deliveries", selectedOver.deliveries.length],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    className={"rounded-lg border px-3 py-2 " + styles.summary}
+                  >
+                    <p
+                      className={
+                        "text-[10px] font-semibold uppercase tracking-wide " +
+                        styles.summaryLabel
+                      }
+                    >
+                      {label}
+                    </p>
+                    <p
+                      className={
+                        "mt-0.5 text-sm font-bold " + styles.summaryValue
+                      }
+                    >
+                      {value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4">
+                <p
                   className={
-                    "inline-flex min-h-8 items-center justify-center rounded-full border px-2.5 text-xs font-bold " +
-                    getOutcomeClasses(delivery, theme)
+                    "mb-2 text-xs font-semibold uppercase tracking-wide " +
+                    styles.muted
                   }
                 >
-                  {selectedOver.overNumber + "." + delivery.ballInOver}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {selectedOver.deliveries.map((delivery) => (
-              <article
-                key={delivery.id}
-                className={"min-w-0 rounded-xl border p-3 " + styles.delivery}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                  Ball sequence
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedOver.deliveries.map((delivery) => (
                     <span
+                      key={delivery.id}
+                      title={getDeliveryDescription(delivery)}
                       className={
-                        "inline-flex rounded-md border px-2 py-0.5 text-xs font-bold " +
+                        "inline-flex min-h-8 items-center justify-center rounded-full border px-2.5 text-xs font-bold " +
                         getOutcomeClasses(delivery, theme)
                       }
                     >
                       {selectedOver.overNumber + "." + delivery.ballInOver}
                     </span>
-                    <p className={"mt-1 truncate text-xs " + styles.deliveryMeta}>
-                      {delivery.batterName} · {delivery.bowlerName}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className={"text-sm font-bold " + styles.deliveryText}>
-                      {delivery.totalRuns} run(s)
-                    </p>
-                    <p className={"mt-0.5 text-[11px] " + styles.deliveryMeta}>
-                      {delivery.inningsTotalRuns}/{delivery.inningsWickets}
-                    </p>
-                  </div>
+                  ))}
                 </div>
+              </div>
 
-                <div className={"mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] " + styles.deliveryMeta}>
-                  <span>Bat: {delivery.runsOffBat}</span>
-                  <span>Extras: {delivery.extraRuns}</span>
-                  {delivery.extraType !== "NONE" && (
-                    <span>{delivery.extraType.replace(/_/g, " ")}</span>
-                  )}
-                </div>
-                <p className={"mt-1 text-xs " + styles.deliveryMeta}>
-                  {getDeliveryDescription(delivery)}
-                </p>
-              </article>
-            ))}
-          </div>
-
-          {overAdjustments.length > 0 && (
-            <div className="mt-3 rounded-lg border border-amber-300/50 bg-amber-50/60 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
-                Short-run adjustments
-              </p>
-              <div className="space-y-1.5">
-                {overAdjustments.map((adjustment) => (
-                  <div
-                    key={adjustment.id}
-                    className="flex flex-wrap items-center justify-between gap-2 text-xs"
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {selectedOver.deliveries.map((delivery) => (
+                  <article
+                    key={delivery.id}
+                    className={
+                      "min-w-0 rounded-xl border p-3 " + styles.delivery
+                    }
                   >
-                    <span className="text-gray-700 dark:text-gray-300">
-                      {adjustment.reason || "Short-run deduction"} · −
-                      {adjustment.runsDeducted} run(s)
-                    </span>
-                    <span
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span
+                          className={
+                            "inline-flex rounded-md border px-2 py-0.5 text-xs font-bold " +
+                            getOutcomeClasses(delivery, theme)
+                          }
+                        >
+                          {selectedOver.overNumber + "." + delivery.ballInOver}
+                        </span>
+                        <p
+                          className={
+                            "mt-1 truncate text-xs " + styles.deliveryMeta
+                          }
+                        >
+                          {delivery.batterName} · {delivery.bowlerName}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p
+                          className={
+                            "text-sm font-bold " + styles.deliveryText
+                          }
+                        >
+                          {delivery.totalRuns} run(s)
+                        </p>
+                        <p
+                          className={
+                            "mt-0.5 text-[11px] " + styles.deliveryMeta
+                          }
+                        >
+                          {delivery.inningsTotalRuns}/{delivery.inningsWickets}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
                       className={
-                        adjustment.reversed
-                          ? "text-gray-500"
-                          : "font-semibold text-amber-700 dark:text-amber-300"
+                        "mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] " +
+                        styles.deliveryMeta
                       }
                     >
-                      {adjustment.reversed ? "REVERSED" : "ACTIVE"}
-                    </span>
-                  </div>
+                      <span>Bat: {delivery.runsOffBat}</span>
+                      <span>Extras: {delivery.extraRuns}</span>
+                      {delivery.extraType !== "NONE" && (
+                        <span>{delivery.extraType.replace(/_/g, " ")}</span>
+                      )}
+                    </div>
+                    <p className={"mt-1 text-xs " + styles.deliveryMeta}>
+                      {getDeliveryDescription(delivery)}
+                    </p>
+                  </article>
                 ))}
               </div>
-            </div>
+
+              {overAdjustments.length > 0 && (
+                <div className="mt-3 rounded-lg border border-amber-300/50 bg-amber-50/60 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                    Short-run adjustments
+                  </p>
+                  <div className="space-y-1.5">
+                    {overAdjustments.map((adjustment) => (
+                      <div
+                        key={adjustment.id}
+                        className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="text-gray-700 dark:text-gray-300">
+                          {adjustment.reason || "Short-run deduction"} · −
+                          {adjustment.runsDeducted} run(s)
+                        </span>
+                        <span
+                          className={
+                            adjustment.reversed
+                              ? "text-gray-500"
+                              : "font-semibold text-amber-700 dark:text-amber-300"
+                          }
+                        >
+                          {adjustment.reversed ? "REVERSED" : "ACTIVE"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
-        </>
-      )}
         </>
       )}
     </section>
