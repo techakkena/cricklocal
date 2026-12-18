@@ -1,7 +1,10 @@
 import {
   PermissionModuleResponse,
   PermissionOverrideRequest,
+  RoleDefaultPermissionRequest,
+  RoleDefaultPermissionsResponse,
   UserPermissionResponse,
+  UserRole,
 } from "../api/types";
 
 import {
@@ -15,6 +18,24 @@ export async function getPermissionModules(): Promise<
 > {
   return apiGet<PermissionModuleResponse[]>(
     "/api/admin/permissions/modules"
+  );
+}
+
+export async function getRoleDefaultPermissions(
+  role: Extract<UserRole, "ADMIN" | "PLAYER">
+): Promise<RoleDefaultPermissionsResponse> {
+  return apiGet<RoleDefaultPermissionsResponse>(
+    `/api/admin/permissions/roles/${role}`
+  );
+}
+
+export async function updateRoleDefaultPermission(
+  role: Extract<UserRole, "ADMIN" | "PLAYER">,
+  request: RoleDefaultPermissionRequest
+): Promise<RoleDefaultPermissionsResponse> {
+  return apiPut<RoleDefaultPermissionsResponse>(
+    `/api/admin/permissions/roles/${role}`,
+    request
   );
 }
 
