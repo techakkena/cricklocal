@@ -95,6 +95,17 @@ public class PlayerDataScopeService {
     }
 
     @Transactional(readOnly = true)
+    public void requireTeamAccess(
+            Long teamId,
+            Authentication authentication) {
+        if (isPlayer(authentication)
+                && !getAccessibleTeamIds(authentication).contains(teamId)) {
+            throw new AccessDeniedException(
+                    "This team is not linked to your player profile");
+        }
+    }
+
+    @Transactional(readOnly = true)
     public Set<Long> getAccessibleMatchIds(Authentication authentication) {
         Player player = requireCurrentPlayer(authentication);
         Set<Long> matchIds = new LinkedHashSet<>();
