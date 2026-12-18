@@ -4,6 +4,7 @@ import com.cricklocal.entity.BattingInnings;
 import com.cricklocal.entity.BowlingInnings;
 import com.cricklocal.entity.Delivery;
 import com.cricklocal.entity.Innings;
+import com.cricklocal.entity.Player;
 import com.cricklocal.enums.ExtraType;
 import com.cricklocal.enums.WicketType;
 import com.cricklocal.repository.BattingInningsRepository;
