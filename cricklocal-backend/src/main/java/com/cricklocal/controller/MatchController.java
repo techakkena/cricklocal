@@ -5,6 +5,8 @@ import com.cricklocal.dto.CreateMatchRequest;
 import com.cricklocal.dto.MatchResponse;
 import com.cricklocal.entity.Match;
 import com.cricklocal.service.MatchService;
+import com.cricklocal.service.PlayerDataScopeService;
+import org.springframework.security.core.Authentication;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,9 +20,13 @@ import java.util.List;
 public class MatchController {
 
     private final MatchService matchService;
+    private final PlayerDataScopeService playerDataScopeService;
 
-    public MatchController(MatchService matchService) {
+    public MatchController(
+            MatchService matchService,
+            PlayerDataScopeService playerDataScopeService) {
         this.matchService = matchService;
+        this.playerDataScopeService = playerDataScopeService;
     }
 
     @PostMapping
@@ -57,16 +63,36 @@ public class MatchController {
 
     @GetMapping
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public List<MatchResponse> getAllMatches() {
+    public List<MatchResponse> getAllMatches(Authentication authentication) {
+        List<MatchResponse> allMatches = matchService.getAllMatches();
 
-        return matchService.getAllMatches();
+        if (!playerDataScopeService.isPlayer(authentication)) {
+            return allMatches;
+        }
+
+        java.util.Set<Long> accessibleMatchIds =
+                playerDataScopeService.getAccessibleMatchIds(authentication);
+
+        return allMatches.stream()
+                .filter(match -> accessibleMatchIds.contains(match.getId()))
+                .toList();
     }
 
     @GetMapping("/history")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'HISTORY', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public List<MatchResponse> getMatchHistory() {
+    public List<MatchResponse> getMatchHistory(Authentication authentication) {
+        List<MatchResponse> matchHistory = matchService.getMatchHistory();
 
-        return matchService.getMatchHistory();
+        if (!playerDataScopeService.isPlayer(authentication)) {
+            return matchHistory;
+        }
+
+        java.util.Set<Long> accessibleMatchIds =
+                playerDataScopeService.getAccessibleMatchIds(authentication);
+
+        return matchHistory.stream()
+                .filter(match -> accessibleMatchIds.contains(match.getId()))
+                .toList();
     }
 
     @GetMapping("/{matchId}")
@@ -79,8 +105,10 @@ public class MatchController {
             @RequestHeader(
                     name = "X-Public-Display-Token",
                     required = false
-            ) String displayToken) {
+            ) String displayToken,
+            Authentication authentication) {
 
+        playerDataScopeService.requireMatchAccess(matchId, authentication);
         return matchService.getMatchById(matchId);
     }
 
