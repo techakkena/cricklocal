@@ -11,6 +11,7 @@ import {
   updateUserPermission,
   resetUserPermissions,
 } from "../../api/permissionsApi";
+import RoleDefaultPermissionsPanel from "./RoleDefaultPermissionsPanel";
 
 const ACTIONS: PermissionAction[] = [
   "VIEW",
@@ -49,6 +50,8 @@ const MODULE_GROUPS: Record<string, string[]> = {
 };
 
 export default function UserPermissions() {
+  const [activeView, setActiveView] =
+    useState<"USERS" | "ROLE_DEFAULTS">("USERS");
   const [users, setUsers] = useState<UserPermissionResponse[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
 
@@ -455,7 +458,7 @@ export default function UserPermissions() {
           </p>
         </div>
 
-        {hasChanges && (
+        {activeView === "USERS" && hasChanges && (
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -535,8 +538,37 @@ export default function UserPermissions() {
         />
       </div>
 
-      {/* Main Layout */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
+      {/* Permission management views */}
+      <div className="flex flex-wrap gap-2 rounded-xl border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-white/[0.03]">
+        <button
+          type="button"
+          onClick={() => setActiveView("USERS")}
+          className={
+            "rounded-lg px-4 py-2.5 text-sm font-semibold transition " +
+            (activeView === "USERS"
+              ? "bg-brand-500 text-white"
+              : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/[0.05]")
+          }
+        >
+          Individual User Permissions
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveView("ROLE_DEFAULTS")}
+          className={
+            "rounded-lg px-4 py-2.5 text-sm font-semibold transition " +
+            (activeView === "ROLE_DEFAULTS"
+              ? "bg-brand-500 text-white"
+              : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/[0.05]")
+          }
+        >
+          ADMIN / PLAYER Defaults
+        </button>
+      </div>
+
+      {activeView === "USERS" ? (
+        /* Main Layout */
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
         {/* Users Panel */}
         <div className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
           <div className="border-b border-gray-200 p-5 dark:border-gray-800">
@@ -940,6 +972,9 @@ export default function UserPermissions() {
           )}
         </div>
       </div>
+      ) : (
+        <RoleDefaultPermissionsPanel />
+      )}
     </div>
   );
 }
