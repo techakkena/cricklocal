@@ -75,11 +75,6 @@ public class StatisticsRebuildService {
                 }
             }
 
-            Set<Long> currentlyRetiredHurtPlayerIds = new HashSet<>();
-            for (Player player : activeRetiredHurtPlayers) {
-                currentlyRetiredHurtPlayerIds.add(player.getId());
-            }
-
             Set<Long> returnedAfterLegacyRetirementIds = new HashSet<>();
             InningsState currentState = inningsStateRepository
                     .findByInnings(innings)
