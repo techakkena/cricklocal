@@ -461,6 +461,23 @@ public class PermissionService {
             );
         }
 
+        // Keep PLAYER overrides within the same platform policy as role defaults.
+        // A null value is still allowed so old unsupported overrides can be reset.
+        if (user.getRole() == UserRole.PLAYER
+                && allowed != null
+                && (action != PermissionAction.VIEW
+                || !java.util.Set.of(
+                        "DASHBOARD",
+                        "TEAMS",
+                        "SERIES",
+                        "MATCHES",
+                        "SCORECARDS",
+                        "HISTORY"
+                ).contains(moduleKey))) {
+            throw new IllegalArgumentException(
+                    "PLAYER overrides are limited to VIEW access for team-scoped cricket modules");
+        }
+
         PermissionModule module =
                 permissionModuleRepository
                         .findByModuleKey(moduleKey)
