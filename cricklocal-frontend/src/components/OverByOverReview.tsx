@@ -4,107 +4,128 @@ import type {
   ShortRunAdjustmentResponse,
 } from "../api/types";
 
+type ReviewTheme = "auto" | "dark" | "light";
+
 interface OverByOverReviewProps {
   deliveries: DeliveryResponse[];
   adjustments?: ShortRunAdjustmentResponse[];
   title?: string;
-}
-
-function getDeliveryLabel(delivery: DeliveryResponse): string {
-  if (delivery.wicket) return "W";
-
-  switch (delivery.extraType) {
-    case "WIDE": {
-      const additionalRuns = Math.max(
-        0,
-        (delivery.extraRuns ?? 0) - 1,
-      );
-      return additionalRuns > 0 ? `Wd+${additionalRuns}` : "Wd";
-    }
-    case "NO_BALL":
-      return (delivery.runsOffBat ?? 0) > 0
-        ? `Nb+${delivery.runsOffBat}`
-        : "Nb";
-    case "BYE":
-      return `B${delivery.extraRuns ?? delivery.totalRuns}`;
-    case "LEG_BYE":
-      return `Lb${delivery.extraRuns ?? delivery.totalRuns}`;
-    case "PENALTY":
-      return `P${delivery.extraRuns ?? delivery.totalRuns}`;
-    default:
-      return String(delivery.totalRuns ?? 0);
-  }
+  theme?: ReviewTheme;
 }
 
 function getDeliveryDescription(delivery: DeliveryResponse): string {
   if (delivery.wicket) {
     const dismissed = delivery.dismissedPlayerName
-      ? `${delivery.dismissedPlayerName} dismissed`
+      ? delivery.dismissedPlayerName + " dismissed"
       : "Wicket";
     const dismissal = delivery.wicketType
       ? delivery.wicketType.replace(/_/g, " ")
       : "WICKET";
     const fielder = delivery.fielderName
-      ? ` · Fielder: ${delivery.fielderName}`
+      ? " · Fielder: " + delivery.fielderName
       : "";
-    return `${dismissed} · ${dismissal}${fielder}`;
+    return dismissed + " · " + dismissal + fielder;
   }
 
   if (delivery.extraType && delivery.extraType !== "NONE") {
-    return `${delivery.extraType.replace(/_/g, " ")} · ${delivery.extraRuns} extra run(s)`;
+    return (
+      delivery.extraType.replace(/_/g, " ") +
+      " · " +
+      delivery.extraRuns +
+      " extra run(s)"
+    );
   }
 
   if ((delivery.runsOffBat ?? 0) === 0) return "Dot ball";
   if (delivery.runsOffBat === 4) return "Four";
   if (delivery.runsOffBat === 6) return "Six";
-  return `${delivery.runsOffBat} run(s) off the bat`;
+  return delivery.runsOffBat + " run(s) off the bat";
 }
 
-function getOutcomeClasses(delivery: DeliveryResponse): string {
+function getOutcomeClasses(
+  delivery: DeliveryResponse,
+  theme: ReviewTheme,
+): string {
+  const isDark = theme === "dark";
+  const isAuto = theme === "auto";
+
   if (delivery.wicket) {
-    return "border-red-500/40 bg-red-500/10 text-red-500";
+    if (isDark) return "border-red-500/40 bg-red-500/10 text-red-300";
+    if (isAuto) {
+      return "border-red-200 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300";
+    }
+    return "border-red-200 bg-red-50 text-red-700";
   }
 
   if (delivery.extraType === "WIDE" || delivery.extraType === "NO_BALL") {
-    return "border-amber-500/40 bg-amber-500/10 text-amber-500";
+    if (isDark) return "border-amber-500/40 bg-amber-500/10 text-amber-300";
+    if (isAuto) {
+      return "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300";
+    }
+    return "border-amber-200 bg-amber-50 text-amber-700";
   }
 
   if (delivery.runsOffBat === 4 || delivery.runsOffBat === 6) {
-    return "border-emerald-500/40 bg-emerald-500/10 text-emerald-500";
+    if (isDark) return "border-emerald-500/40 bg-emerald-500/10 text-emerald-300";
+    if (isAuto) {
+      return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300";
+    }
+    return "border-emerald-200 bg-emerald-50 text-emerald-700";
   }
 
-  return "border-gray-300 bg-gray-100 text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100";
+  if (isDark) return "border-gray-700 bg-gray-800 text-gray-200";
+  if (isAuto) {
+    return "border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200";
+  }
+  return "border-gray-200 bg-gray-50 text-gray-700";
 }
 
 export default function OverByOverReview({
   deliveries,
   adjustments = [],
   title = "Over-by-Over Review",
+  theme = "auto",
 }: OverByOverReviewProps) {
   const manuallySelectedRef = useRef(false);
-  const [expandedOver, setExpandedOver] = useState<number | null>(null);
+  const [selectedOverNumber, setSelectedOverNumber] = useState<number | null>(
+    null,
+  );
 
   const overGroups = useMemo(() => {
     const grouped = new Map<number, DeliveryResponse[]>();
 
     for (const delivery of deliveries) {
-      const overNumber = delivery.overNumber;
-      if (overNumber == null) continue;
-
-      const existing = grouped.get(overNumber) ?? [];
+      if (delivery.overNumber == null) continue;
+      const existing = grouped.get(delivery.overNumber) ?? [];
       existing.push(delivery);
-      grouped.set(overNumber, existing);
+      grouped.set(delivery.overNumber, existing);
     }
 
     return Array.from(grouped.entries())
-      .map(([overNumber, overDeliveries]) => ({
-        overNumber,
-        deliveries: [...overDeliveries].sort(
-          (a, b) =>
-            a.deliveryNumber - b.deliveryNumber ||
-            a.id - b.id,
-        ),
-      }))
+      .map(([overNumber, overDeliveries]) => {
+        const orderedDeliveries = [...overDeliveries].sort(
+          (a, b) => a.deliveryNumber - b.deliveryNumber || a.id - b.id,
+        );
+        return {
+          overNumber,
+          deliveries: orderedDeliveries,
+          runs: orderedDeliveries.reduce(
+            (total, delivery) => total + (delivery.totalRuns ?? 0),
+            0,
+          ),
+          wickets: orderedDeliveries.filter(
+            (delivery) =>
+              Boolean(delivery.wicket) &&
+              delivery.wicketType !== "RETIRED_HURT",
+          ).length,
+          legalBalls: orderedDeliveries.filter(
+            (delivery) => delivery.legalDelivery,
+          ).length,
+          bowlers: Array.from(
+            new Set(orderedDeliveries.map((delivery) => delivery.bowlerName)),
+          ).filter(Boolean),
+        };
+      })
       .sort((a, b) => a.overNumber - b.overNumber);
   }, [deliveries]);
 
@@ -114,229 +135,322 @@ export default function OverByOverReview({
       : null;
 
   useEffect(() => {
-    if (!manuallySelectedRef.current && latestOverNumber !== null) {
-      setExpandedOver(latestOverNumber);
+    if (latestOverNumber === null) {
+      setSelectedOverNumber(null);
+      return;
     }
-  }, [latestOverNumber]);
 
-  const toggleOver = (overNumber: number) => {
-    manuallySelectedRef.current = true;
-    setExpandedOver((current) =>
-      current === overNumber ? null : overNumber,
+    const selectedStillExists = overGroups.some(
+      (group) => group.overNumber === selectedOverNumber,
     );
+
+    if (!manuallySelectedRef.current || !selectedStillExists) {
+      if (!selectedStillExists) manuallySelectedRef.current = false;
+      setSelectedOverNumber(latestOverNumber);
+    }
+  }, [latestOverNumber, overGroups, selectedOverNumber]);
+
+  const selectedIndex = overGroups.findIndex(
+    (group) => group.overNumber === selectedOverNumber,
+  );
+  const selectedOver =
+    selectedIndex >= 0 ? overGroups[selectedIndex] : null;
+
+  const selectOver = (overNumber: number) => {
+    manuallySelectedRef.current = true;
+    setSelectedOverNumber(overNumber);
   };
 
+  const selectLatestOver = () => {
+    manuallySelectedRef.current = false;
+    setSelectedOverNumber(latestOverNumber);
+  };
+
+  const overAdjustments = selectedOver
+    ? adjustments.filter(
+        (adjustment) => adjustment.overNumber === selectedOver.overNumber,
+      )
+    : [];
+  const activeDeduction = overAdjustments
+    .filter((adjustment) => !adjustment.reversed)
+    .reduce((total, adjustment) => total + adjustment.runsDeducted, 0);
+
+  const styles =
+    theme === "dark"
+      ? {
+          shell: "border-gray-800 bg-gray-900/70 text-gray-100",
+          muted: "text-gray-400",
+          control:
+            "border-gray-700 bg-gray-950 text-gray-100 hover:bg-gray-800",
+          summary: "border-gray-800 bg-gray-950/60",
+          summaryLabel: "text-gray-400",
+          summaryValue: "text-gray-100",
+          delivery: "border-gray-800 bg-gray-950/50",
+          deliveryMeta: "text-gray-400",
+          deliveryText: "text-gray-100",
+          neutralPill: "border-gray-700 bg-gray-800 text-gray-200",
+          empty: "border-gray-700 text-gray-400",
+        }
+      : theme === "light"
+        ? {
+            shell: "border-gray-200 bg-white text-gray-900",
+            muted: "text-gray-500",
+            control:
+              "border-gray-300 bg-white text-gray-800 hover:bg-gray-50",
+            summary: "border-gray-200 bg-gray-50",
+            summaryLabel: "text-gray-500",
+            summaryValue: "text-gray-900",
+            delivery: "border-gray-200 bg-white",
+            deliveryMeta: "text-gray-500",
+            deliveryText: "text-gray-900",
+            neutralPill: "border-gray-200 bg-gray-50 text-gray-700",
+            empty: "border-gray-300 text-gray-500",
+          }
+        : {
+            shell:
+              "border-gray-200 bg-white text-gray-900 dark:border-gray-800 dark:bg-gray-900/70 dark:text-gray-100",
+            muted: "text-gray-500 dark:text-gray-400",
+            control:
+              "border-gray-300 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100 dark:hover:bg-gray-800",
+            summary:
+              "border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-950/60",
+            summaryLabel: "text-gray-500 dark:text-gray-400",
+            summaryValue: "text-gray-900 dark:text-gray-100",
+            delivery:
+              "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950/50",
+            deliveryMeta: "text-gray-500 dark:text-gray-400",
+            deliveryText: "text-gray-900 dark:text-gray-100",
+            neutralPill:
+              "border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200",
+            empty: "border-gray-300 text-gray-500 dark:border-gray-700 dark:text-gray-400",
+          };
+
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03] sm:p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-            {title}
-          </h3>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Review every delivery, extra, wicket and over total.
+    <section className={"rounded-2xl border p-4 sm:p-5 " + styles.shell}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h3 className="text-base font-bold">{title}</h3>
+          <p className={"mt-1 text-xs " + styles.muted}>
+            Select an over to review each ball, runs and score progression.
           </p>
         </div>
-        <span className="rounded-full bg-brand-500/10 px-3 py-1 text-xs font-semibold text-brand-600 dark:text-brand-400">
-          {overGroups.length} over(s)
-        </span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-brand-500/10 px-3 py-1 text-xs font-semibold text-brand-600 dark:text-brand-400">
+            {overGroups.length} over(s)
+          </span>
+
+          {overGroups.length > 0 && (
+            <>
+              <button
+                type="button"
+                aria-label="Previous over"
+                disabled={selectedIndex <= 0}
+                onClick={() =>
+                  selectedIndex > 0 &&
+                  selectOver(overGroups[selectedIndex - 1].overNumber)
+                }
+                className={
+                  "h-9 w-9 rounded-lg border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-40 " +
+                  styles.control
+                }
+              >
+                ‹
+              </button>
+              <select
+                aria-label="Select over"
+                value={selectedOverNumber ?? ""}
+                onChange={(event) => selectOver(Number(event.target.value))}
+                className={
+                  "h-9 min-w-[150px] rounded-lg border px-3 text-sm font-semibold outline-none " +
+                  styles.control
+                }
+              >
+                {overGroups.map((group) => (
+                  <option key={group.overNumber} value={group.overNumber}>
+                    {"Over " +
+                      group.overNumber +
+                      " · " +
+                      group.runs +
+                      " runs · " +
+                      group.legalBalls +
+                      " balls"}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                aria-label="Next over"
+                disabled={
+                  selectedIndex < 0 || selectedIndex >= overGroups.length - 1
+                }
+                onClick={() =>
+                  selectedIndex >= 0 &&
+                  selectedIndex < overGroups.length - 1 &&
+                  selectOver(overGroups[selectedIndex + 1].overNumber)
+                }
+                className={
+                  "h-9 w-9 rounded-lg border text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-40 " +
+                  styles.control
+                }
+              >
+                ›
+              </button>
+              <button
+                type="button"
+                onClick={selectLatestOver}
+                disabled={selectedOverNumber === latestOverNumber}
+                className={
+                  "h-9 rounded-lg border px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 " +
+                  styles.control
+                }
+              >
+                Latest
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
-      {overGroups.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-gray-300 p-5 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+      {!selectedOver ? (
+        <p className={"mt-4 rounded-xl border border-dashed p-5 text-center text-sm " + styles.empty}>
           No deliveries recorded for this innings yet.
         </p>
       ) : (
-        <div className="space-y-3">
-          {overGroups.map(({ overNumber, deliveries: overDeliveries }) => {
-            const overAdjustments = adjustments.filter(
-              (adjustment) => adjustment.overNumber === overNumber,
-            );
-            const activeDeduction = overAdjustments
-              .filter((adjustment) => !adjustment.reversed)
-              .reduce(
-                (total, adjustment) => total + adjustment.runsDeducted,
-                0,
-              );
-            const ballRuns = overDeliveries.reduce(
-              (total, delivery) => total + (delivery.totalRuns ?? 0),
-              0,
-            );
-            const wickets = overDeliveries.filter(
-              (delivery) =>
-                Boolean(delivery.wicket) &&
-                delivery.wicketType !== "RETIRED_HURT",
-            ).length;
-            const legalBalls = overDeliveries.filter(
-              (delivery) => delivery.legalDelivery,
-            ).length;
-            const bowlers = Array.from(
-              new Set(overDeliveries.map((delivery) => delivery.bowlerName)),
-            ).filter(Boolean);
-            const expanded = expandedOver === overNumber;
+        <>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-bold">
+                Over {selectedOver.overNumber}
+              </p>
+              <p className={"mt-0.5 text-xs " + styles.muted}>
+                {selectedOver.bowlers.length > 0
+                  ? "Bowler: " + selectedOver.bowlers.join(", ")
+                  : "Bowler not available"}
+              </p>
+            </div>
+            {activeDeduction > 0 && (
+              <span className="rounded-lg bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-600 dark:text-amber-300">
+                −{activeDeduction} short-run deduction
+              </span>
+            )}
+          </div>
 
-            return (
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              ["Runs", selectedOver.runs],
+              ["Legal balls", selectedOver.legalBalls],
+              ["Wickets", selectedOver.wickets],
+              ["Deliveries", selectedOver.deliveries.length],
+            ].map(([label, value]) => (
               <div
-                key={overNumber}
-                className="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800"
+                key={label}
+                className={"rounded-lg border px-3 py-2 " + styles.summary}
               >
-                <button
-                  type="button"
-                  onClick={() => toggleOver(overNumber)}
-                  aria-expanded={expanded}
-                  className="flex w-full flex-col gap-3 bg-gray-50 px-4 py-3 text-left transition hover:bg-gray-100 dark:bg-gray-900/60 dark:hover:bg-gray-900 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-500/10 text-sm font-black text-brand-600 dark:text-brand-400">
-                      {overNumber}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-gray-900 dark:text-white">
-                        Over {overNumber}
-                      </p>
-                      <p className="truncate text-xs text-gray-500 dark:text-gray-400">
-                        {bowlers.length > 0
-                          ? `Bowler: ${bowlers.join(", ")}`
-                          : "Bowler not available"}
-                        {" · "}
-                        {legalBalls} legal ball(s)
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                    <span className="rounded-lg bg-white px-3 py-1.5 text-sm font-bold text-gray-900 dark:bg-gray-800 dark:text-white">
-                      {ballRuns} run(s)
-                    </span>
-                    {wickets > 0 && (
-                      <span className="rounded-lg bg-red-500/10 px-3 py-1.5 text-sm font-bold text-red-500">
-                        {wickets} wicket(s)
-                      </span>
-                    )}
-                    {activeDeduction > 0 && (
-                      <span className="rounded-lg bg-amber-500/10 px-3 py-1.5 text-sm font-bold text-amber-600 dark:text-amber-400">
-                        −{activeDeduction} short
-                      </span>
-                    )}
-                    <span className="px-1 text-sm text-gray-500 dark:text-gray-400">
-                      {expanded ? "▲" : "▼"}
-                    </span>
-                  </div>
-                </button>
-
-                {expanded && (
-                  <div className="space-y-4 border-t border-gray-200 p-3 dark:border-gray-800 sm:p-4">
-                    <div className="flex flex-wrap gap-2">
-                      {overDeliveries.map((delivery) => (
-                        <div
-                          key={delivery.id}
-                          title={getDeliveryDescription(delivery)}
-                          className={`flex min-h-11 min-w-11 items-center justify-center rounded-full border px-3 text-xs font-black ${getOutcomeClasses(delivery)}`}
-                        >
-                          {delivery.ballInOver != null
-                            ? `${overNumber}.${delivery.ballInOver} `
-                            : ""}
-                          {getDeliveryLabel(delivery)}
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
-                      <table className="w-full min-w-[720px] text-left text-sm">
-                        <thead className="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-900 dark:text-gray-400">
-                          <tr>
-                            <th className="px-3 py-2">Ball</th>
-                            <th className="px-3 py-2">Batter</th>
-                            <th className="px-3 py-2">Bowler</th>
-                            <th className="px-3 py-2 text-right">Bat</th>
-                            <th className="px-3 py-2 text-right">Extras</th>
-                            <th className="px-3 py-2 text-right">Total</th>
-                            <th className="px-3 py-2 text-right">Score</th>
-                            <th className="px-3 py-2">Event</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {overDeliveries.map((delivery) => (
-                            <tr
-                              key={delivery.id}
-                              className="border-t border-gray-100 dark:border-gray-800"
-                            >
-                              <td className="whitespace-nowrap px-3 py-3 font-semibold">
-                                {overNumber}.{delivery.ballInOver}
-                                {!delivery.legalDelivery && (
-                                  <span className="ml-1 text-[10px] text-amber-600 dark:text-amber-400">
-                                    EXTRA
-                                  </span>
-                                )}
-                              </td>
-                              <td className="whitespace-nowrap px-3 py-3">
-                                {delivery.batterName}
-                              </td>
-                              <td className="whitespace-nowrap px-3 py-3">
-                                {delivery.bowlerName}
-                              </td>
-                              <td className="px-3 py-3 text-right">
-                                {delivery.runsOffBat}
-                              </td>
-                              <td className="px-3 py-3 text-right">
-                                {delivery.extraRuns}
-                                {delivery.extraType !== "NONE" && (
-                                  <span className="ml-1 text-xs text-gray-500">
-                                    {delivery.extraType.replace(/_/g, " ")}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-3 py-3 text-right font-bold">
-                                {delivery.totalRuns}
-                              </td>
-                              <td className="whitespace-nowrap px-3 py-3 text-right font-semibold">
-                                {delivery.inningsTotalRuns}/{delivery.inningsWickets}
-                              </td>
-                              <td className="min-w-[180px] px-3 py-3">
-                                {getDeliveryDescription(delivery)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {overAdjustments.length > 0 && (
-                      <div className="rounded-lg border border-amber-300/50 bg-amber-50/60 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
-                        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
-                          Short-run adjustments for this over
-                        </p>
-                        <div className="space-y-2">
-                          {overAdjustments.map((adjustment) => (
-                            <div
-                              key={adjustment.id}
-                              className="flex flex-wrap items-center justify-between gap-2 text-sm"
-                            >
-                              <span className="text-gray-700 dark:text-gray-300">
-                                {adjustment.reason || "Short-run deduction"}
-                                {" · "}
-                                −{adjustment.runsDeducted} run(s)
-                              </span>
-                              <span
-                                className={
-                                  adjustment.reversed
-                                    ? "text-gray-500"
-                                    : "font-semibold text-amber-700 dark:text-amber-300"
-                                }
-                              >
-                                {adjustment.reversed ? "REVERSED" : "ACTIVE"}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
+                <p className={"text-[10px] font-semibold uppercase tracking-wide " + styles.summaryLabel}>
+                  {label}
+                </p>
+                <p className={"mt-0.5 text-sm font-bold " + styles.summaryValue}>
+                  {value}
+                </p>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+
+          <div className="mt-4">
+            <p className={"mb-2 text-xs font-semibold uppercase tracking-wide " + styles.muted}>
+              Ball sequence
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {selectedOver.deliveries.map((delivery) => (
+                <span
+                  key={delivery.id}
+                  title={getDeliveryDescription(delivery)}
+                  className={
+                    "inline-flex min-h-8 items-center justify-center rounded-full border px-2.5 text-xs font-bold " +
+                    getOutcomeClasses(delivery, theme)
+                  }
+                >
+                  {selectedOver.overNumber + "." + delivery.ballInOver}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {selectedOver.deliveries.map((delivery) => (
+              <article
+                key={delivery.id}
+                className={"min-w-0 rounded-xl border p-3 " + styles.delivery}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span
+                      className={
+                        "inline-flex rounded-md border px-2 py-0.5 text-xs font-bold " +
+                        getOutcomeClasses(delivery, theme)
+                      }
+                    >
+                      {selectedOver.overNumber + "." + delivery.ballInOver}
+                    </span>
+                    <p className={"mt-1 truncate text-xs " + styles.deliveryMeta}>
+                      {delivery.batterName} · {delivery.bowlerName}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className={"text-sm font-bold " + styles.deliveryText}>
+                      {delivery.totalRuns} run(s)
+                    </p>
+                    <p className={"mt-0.5 text-[11px] " + styles.deliveryMeta}>
+                      {delivery.inningsTotalRuns}/{delivery.inningsWickets}
+                    </p>
+                  </div>
+                </div>
+
+                <div className={"mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] " + styles.deliveryMeta}>
+                  <span>Bat: {delivery.runsOffBat}</span>
+                  <span>Extras: {delivery.extraRuns}</span>
+                  {delivery.extraType !== "NONE" && (
+                    <span>{delivery.extraType.replace(/_/g, " ")}</span>
+                  )}
+                </div>
+                <p className={"mt-1 text-xs " + styles.deliveryMeta}>
+                  {getDeliveryDescription(delivery)}
+                </p>
+              </article>
+            ))}
+          </div>
+
+          {overAdjustments.length > 0 && (
+            <div className="mt-3 rounded-lg border border-amber-300/50 bg-amber-50/60 p-3 dark:border-amber-900/50 dark:bg-amber-950/20">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                Short-run adjustments
+              </p>
+              <div className="space-y-1.5">
+                {overAdjustments.map((adjustment) => (
+                  <div
+                    key={adjustment.id}
+                    className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="text-gray-700 dark:text-gray-300">
+                      {adjustment.reason || "Short-run deduction"} · −
+                      {adjustment.runsDeducted} run(s)
+                    </span>
+                    <span
+                      className={
+                        adjustment.reversed
+                          ? "text-gray-500"
+                          : "font-semibold text-amber-700 dark:text-amber-300"
+                      }
+                    >
+                      {adjustment.reversed ? "REVERSED" : "ACTIVE"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
