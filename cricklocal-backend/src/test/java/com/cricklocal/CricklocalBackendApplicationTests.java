@@ -11209,11 +11209,8 @@ class CricklocalBackendApplicationTests {
         player = userRepository.saveAndFlush(player);
 
         /*
-        * PLAYER default:
-        *
-        * TEAMS.CREATE = false
-        *
-        * Super Admin explicitly enables it.
+        * PLAYER supports TEAMS.VIEW only.
+        * Super Admin explicitly enables the permitted VIEW override.
         */
         String requestBody = """
                 {
@@ -11302,7 +11299,7 @@ class CricklocalBackendApplicationTests {
         player = userRepository.saveAndFlush(player);
 
         /*
-        * First explicitly enable TEAMS.CREATE.
+        * First explicitly enable TEAMS.VIEW.
         */
         String enableRequest = """
                 {
@@ -11329,7 +11326,7 @@ class CricklocalBackendApplicationTests {
         .andExpect(status().isOk());
 
         /*
-        * Now explicitly disable TEAMS.CREATE.
+        * Now explicitly disable TEAMS.VIEW.
         */
         String disableRequest = """
                 {
@@ -11400,7 +11397,7 @@ class CricklocalBackendApplicationTests {
         player = userRepository.saveAndFlush(player);
 
         /*
-        * Explicitly enable TEAMS.CREATE.
+        * Explicitly enable TEAMS.VIEW.
         */
         String enableRequest = """
                 {
@@ -11427,7 +11424,7 @@ class CricklocalBackendApplicationTests {
         .andExpect(status().isOk());
 
         /*
-        * Reset TEAMS.CREATE.
+        * Reset TEAMS.VIEW.
         *
         * allowed = null means:
         * remove the user override and use
@@ -11504,7 +11501,7 @@ class CricklocalBackendApplicationTests {
         /*
         * Create multiple explicit overrides.
         */
-        String enableTeamsCreate = """
+        String enableTeamsView = """
                 {
                         "moduleKey": "TEAMS",
                         "action": "VIEW",
@@ -11524,11 +11521,11 @@ class CricklocalBackendApplicationTests {
                 .contentType(
                         org.springframework.http.MediaType.APPLICATION_JSON
                 )
-                .content(enableTeamsCreate)
+                .content(enableTeamsView)
         )
         .andExpect(status().isOk());
 
-        String enableSeriesCreate = """
+        String enableSeriesView = """
                 {
                         "moduleKey": "SERIES",
                         "action": "VIEW",
@@ -11548,7 +11545,7 @@ class CricklocalBackendApplicationTests {
                 .contentType(
                         org.springframework.http.MediaType.APPLICATION_JSON
                 )
-                .content(enableSeriesCreate)
+                .content(enableSeriesView)
         )
         .andExpect(status().isOk());
 
@@ -11930,7 +11927,7 @@ class CricklocalBackendApplicationTests {
         .andExpect(status().isForbidden());
 
         // ---------------------------------------------------------
-        // 5. Reset PLAYER -> TEAMS -> CREATE
+        // 5. Reset any legacy PLAYER -> TEAMS -> CREATE override
         // ---------------------------------------------------------
         permissionService.updateUserPermission(
                 player,
