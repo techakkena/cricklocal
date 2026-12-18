@@ -7,7 +7,6 @@ import com.cricklocal.entity.SeriesTeam;
 import com.cricklocal.entity.TeamPlayer;
 import com.cricklocal.entity.User;
 import com.cricklocal.entity.UserRole;
-import com.cricklocal.exception.ResourceNotFoundException;
 import com.cricklocal.repository.InningsRepository;
 import com.cricklocal.repository.MatchLineupRepository;
 import com.cricklocal.repository.MatchRepository;
