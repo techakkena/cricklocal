@@ -1948,6 +1948,14 @@ export default function ScoreDisplay() {
                                           )}
                                         </div>
 
+                                        {isRetiredHurt && (
+                                          <div
+                                            className={`mt-1 text-xs font-semibold ${secondaryText}`}
+                                          >
+                                            RETIRED HURT
+                                          </div>
+                                        )}
+
                                         {batting?.dismissed &&
                                           batting.dismissalType && (
                                             <div
