@@ -26,6 +26,7 @@ export function getNextBatterOptions<
   nonStrikerId: number | null | undefined,
   battingParticipantLimit?: number,
   retiredHurtPlayerIdsFromScorecard: number[] = [],
+  knownParticipantIds: number[] = [],
 ): T[] {
   const appearedPlayerIds = new Set<number>();
   const retiredHurtPlayerIds = new Set<number>();
@@ -57,6 +58,10 @@ export function getNextBatterOptions<
 
   retiredHurtPlayerIdsFromScorecard.forEach((playerId) => {
     retiredHurtPlayerIds.add(playerId);
+  });
+
+  knownParticipantIds.forEach((playerId) => {
+    appearedPlayerIds.add(playerId);
   });
 
   const currentlyAppearedPlayerIds = new Set(appearedPlayerIds);
