@@ -1,5 +1,6 @@
 package com.cricklocal.controller;
 
+import com.cricklocal.dto.AdminUserCandidateResponse;
 import com.cricklocal.entity.User;
 import com.cricklocal.service.AdminUserService;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,14 @@ public class AdminUserController {
         return ResponseEntity.ok(adminUserService.getUsers());
     }
 
+    @GetMapping("/eligible-players")
+    @PreAuthorize("@adminUserAuthorizationService.canPromotePlayers(authentication)")
+    public ResponseEntity<List<AdminUserCandidateResponse>> getEligiblePlayersForAdminPromotion() {
+        return ResponseEntity.ok(
+                adminUserService.getEligiblePlayersForAdminPromotion()
+        );
+    }
+
     @PostMapping("/{userId}/block")
     @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
     public ResponseEntity<User> blockUser(
@@ -45,7 +54,7 @@ public class AdminUserController {
     }
 
     @PostMapping("/{userId}/approve-admin")
-    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
+    @PreAuthorize("@adminUserAuthorizationService.canPromotePlayers(authentication)")
     public ResponseEntity<User> approveAdmin(
             @PathVariable Long userId) {
 
