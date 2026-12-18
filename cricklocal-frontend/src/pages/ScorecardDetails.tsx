@@ -456,11 +456,15 @@ export default function ScorecardDetails({
         innings={scorecard.innings}
         deliveries={Object.values(deliveriesByInnings).flat()}
         currentInningsId={
-          scorecard.innings.find(
-            (item) =>
-              item.status === "LIVE" || item.status === "IN_PROGRESS",
-          )?.inningsId ??
-          scorecard.innings[scorecard.innings.length - 1]?.inningsId ??
+          [...scorecard.innings]
+            .filter(
+              (item) =>
+                item.status === "LIVE" || item.status === "IN_PROGRESS",
+            )
+            .sort((a, b) => b.inningsNumber - a.inningsNumber)[0]?.inningsId ??
+          [...scorecard.innings].sort(
+            (a, b) => b.inningsNumber - a.inningsNumber,
+          )[0]?.inningsId ??
           null
         }
         theme="auto"
