@@ -266,18 +266,23 @@ public class PermissionService {
                                             Boolean override =
                                                     userOverrides.get(key);
 
-                                            Boolean effective;
+                                            boolean playerPolicyAllowed =
+                                                    user.getRole() != UserRole.PLAYER
+                                                            || (action == PermissionAction.VIEW
+                                                            && java.util.Set.of(
+                                                                    "DASHBOARD",
+                                                                    "TEAMS",
+                                                                    "SERIES",
+                                                                    "MATCHES",
+                                                                    "SCORECARDS",
+                                                                    "HISTORY"
+                                                            ).contains(module.getModuleKey()));
 
-                                            if (override != null) {
-                                                effective =
-                                                        override;
-                                            } else {
-                                                effective =
-                                                        Boolean.TRUE
-                                                                .equals(
-                                                                        roleDefault
-                                                                );
-                                            }
+                                            Boolean effective =
+                                                    playerPolicyAllowed
+                                                            && (override != null
+                                                            ? override
+                                                            : Boolean.TRUE.equals(roleDefault));
 
                                             return new PermissionItemResponse(
                                                     module.getModuleKey(),
