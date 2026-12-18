@@ -24,16 +24,30 @@ function formatOvers(legalBalls: number): string {
   return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 }
 
+function getCurrentInnings(scorecard: ScorecardResponse) {
+  const activeInnings = [...scorecard.innings]
+    .filter(
+      (innings) =>
+        innings.status === "LIVE" ||
+        innings.status === "IN_PROGRESS",
+    )
+    .sort((a, b) => b.inningsNumber - a.inningsNumber);
+
+  if (activeInnings.length > 0) return activeInnings[0];
+
+  return [...scorecard.innings].sort(
+    (a, b) => b.inningsNumber - a.inningsNumber,
+  )[0] ?? null;
+}
+
 function getStatusLabel(scorecard: ScorecardResponse): string {
-  const liveInnings = scorecard.innings.find(
+  const hasActiveInnings = scorecard.innings.some(
     (innings) =>
       innings.status === "LIVE" ||
       innings.status === "IN_PROGRESS",
   );
 
-  
-
-  if (liveInnings) {
+  if (hasActiveInnings) {
     return "LIVE";
   }
 
@@ -384,15 +398,7 @@ export default function ScoreDisplay() {
           allInningsDeliveries.flat(),
         );
 
-        const liveInnings =
-          response.innings.find(
-            (innings) =>
-              innings.status === "LIVE" ||
-              innings.status === "IN_PROGRESS",
-          ) ??
-          response.innings[
-            response.innings.length - 1
-          ];
+        const liveInnings = getCurrentInnings(response);
 
         if (liveInnings) {
           const [
@@ -515,15 +521,7 @@ export default function ScoreDisplay() {
     );
   }
 
-  const liveInnings =
-    scorecard.innings.find(
-      (innings) =>
-        innings.status === "LIVE" ||
-        innings.status === "IN_PROGRESS",
-    ) ??
-    scorecard.innings[
-      scorecard.innings.length - 1
-    ];
+  const liveInnings = getCurrentInnings(scorecard);
 
   const isSecondInnings =
     liveInnings?.inningsNumber === 2;
