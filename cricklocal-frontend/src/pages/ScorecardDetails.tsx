@@ -543,6 +543,9 @@ export default function ScorecardDetails({
                       </p>
                     </div>
 
+                    <span className="shrink-0 text-xs font-semibold text-brand-600 dark:text-brand-400">
+                      {isExpanded ? "Hide details" : "View details"}
+                    </span>
                     <span className="shrink-0 text-lg font-semibold text-gray-500 dark:text-gray-400">
                       {isExpanded ? "▲" : "▼"}
                     </span>
