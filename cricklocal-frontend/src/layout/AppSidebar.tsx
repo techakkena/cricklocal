@@ -93,6 +93,14 @@ const othersItems: NavItem[] = [
   },
 ];
 
+const playerNavItems: NavItem[] = [
+  {
+    icon: <GridIcon />,
+    name: "My Cricket",
+    path: "/",
+  },
+];
+
 const superAdminItems: NavItem[] = [
   {
     icon: <GroupIcon />,
@@ -454,9 +462,12 @@ const AppSidebar: React.FC = () => {
                   <HorizontaLDots className="size-6" />
                 )}
               </h2>
-              {renderMenuItems(navItems, "main")}
+              {renderMenuItems(
+                user?.role === "PLAYER" ? playerNavItems : navItems,
+                "main",
+              )}
             </div>
-            <div className="">
+            {user?.role !== "PLAYER" && <div className="">
               <h2
                 className={`mb-4 text-xs uppercase flex leading-[20px] text-gray-400 ${
                   !isExpanded && !isHovered
@@ -471,7 +482,7 @@ const AppSidebar: React.FC = () => {
                 )}
               </h2>
               {renderMenuItems(othersItems, "others")}
-            </div>
+            </div>}
             {isSuperAdmin && (
             <div className="mt-6">
               <h2
@@ -493,7 +504,7 @@ const AppSidebar: React.FC = () => {
           )}
           </div>
         </nav>
-        {isExpanded || isHovered || isMobileOpen ? <SidebarWidget /> : null}
+        {user?.role !== "PLAYER" && (isExpanded || isHovered || isMobileOpen ? <SidebarWidget /> : null)}
       </div>
     </aside>
   );
