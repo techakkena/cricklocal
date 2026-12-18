@@ -6,6 +6,7 @@ import com.cricklocal.dto.MatchResponse;
 import com.cricklocal.entity.Match;
 import com.cricklocal.service.MatchService;
 import com.cricklocal.service.PlayerDataScopeService;
+import com.cricklocal.service.PublicScoreDisplayAuthorizationService;
 import org.springframework.security.core.Authentication;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -21,12 +22,15 @@ public class MatchController {
 
     private final MatchService matchService;
     private final PlayerDataScopeService playerDataScopeService;
+    private final PublicScoreDisplayAuthorizationService publicScoreDisplayAuthorizationService;
 
     public MatchController(
             MatchService matchService,
-            PlayerDataScopeService playerDataScopeService) {
+            PlayerDataScopeService playerDataScopeService,
+            PublicScoreDisplayAuthorizationService publicScoreDisplayAuthorizationService) {
         this.matchService = matchService;
         this.playerDataScopeService = playerDataScopeService;
+        this.publicScoreDisplayAuthorizationService = publicScoreDisplayAuthorizationService;
     }
 
     @PostMapping
@@ -108,7 +112,16 @@ public class MatchController {
             ) String displayToken,
             Authentication authentication) {
 
-        playerDataScopeService.requireMatchAccess(matchId, authentication);
+        boolean validPublicToken =
+                publicScoreDisplayAuthorizationService.canAccessMatch(
+                        matchId,
+                        displayToken
+                );
+
+        if (!validPublicToken) {
+            playerDataScopeService.requireMatchAccess(matchId, authentication);
+        }
+
         return matchService.getMatchById(matchId);
     }
 
