@@ -258,7 +258,7 @@ export default function OverByOverReview({
 
   const overAdjustments =
     selectedInnings && selectedOver
-      ? selectedInnings.shortRunAdjustments.filter(
+      ? (selectedInnings.shortRunAdjustments ?? []).filter(
           (adjustment) => adjustment.overNumber === selectedOver.overNumber,
         )
       : [];
@@ -321,8 +321,7 @@ export default function OverByOverReview({
     sortedInnings.length > 0
       ? sortedInnings[sortedInnings.length - 1].inningsId
       : null;
-  const activeInningsId =
-    currentInningsId ?? actualActiveInnings?.inningsId ?? latestInningsId;
+  const activeInningsId = preferredInningsId;
 
   return (
     <section className={"rounded-2xl border p-4 sm:p-5 " + styles.shell}>
