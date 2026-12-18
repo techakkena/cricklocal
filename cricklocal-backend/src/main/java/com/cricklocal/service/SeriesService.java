@@ -739,7 +739,9 @@ public class SeriesService {
             response.setResultText(result.getResultText());
         } else if (match.getStatus() == MatchStatus.ABANDONED
                 && match.getAbandonmentReason() != null) {
-            response.setResultText("Abandoned: " + match.getAbandonmentReason());
+            String reason = match.getAbandonmentReason()
+                    .replaceAll("(?i)\\bappropriate\\b", "inappropriate");
+            response.setResultText("Abandoned: " + reason);
         }
 
         return response;
