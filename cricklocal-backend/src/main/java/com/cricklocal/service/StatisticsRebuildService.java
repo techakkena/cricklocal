@@ -15,7 +15,9 @@ import com.cricklocal.entity.FallOfWicket;
 import com.cricklocal.repository.FallOfWicketRepository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class StatisticsRebuildService {
@@ -40,7 +42,11 @@ public class StatisticsRebuildService {
     @Transactional
     public void rebuild(Innings innings) {
 
-            // Keep currently retired-hurt batters across a statistics rebuild.
+            List<Delivery> existingDeliveries =
+                    deliveryRepository.findByInningsOrderByDeliveryNumberAsc(innings);
+
+            // New retirements are stored on the batting row, so preserve their
+            // current active status across a statistics rebuild.
             List<Player> activeRetiredHurtPlayers =
                     battingInningsRepository
                             .findByInningsOrderByBattingPositionAsc(innings)
@@ -51,6 +57,29 @@ public class StatisticsRebuildService {
                             .map(BattingInnings::getPlayer)
                             .toList();
 
+            // Old versions stored retired hurt as a zero-run Delivery. Preserve
+            // the current returned/retired state from the scorecard row instead
+            // of re-marking every historical retirement as still active.
+            Set<Long> legacyRetiredHurtPlayerIds = new HashSet<>();
+            for (Delivery delivery : existingDeliveries) {
+                if (Boolean.TRUE.equals(delivery.getWicket())
+                        && delivery.getWicketType() == WicketType.RETIRED_HURT
+                        && delivery.getDismissedPlayer() != null) {
+                    legacyRetiredHurtPlayerIds.add(
+                            delivery.getDismissedPlayer().getId());
+                }
+            }
+
+            Set<Long> currentlyRetiredHurtPlayerIds = new HashSet<>();
+            for (Player player : activeRetiredHurtPlayers) {
+                currentlyRetiredHurtPlayerIds.add(player.getId());
+            }
+
+            Set<Long> returnedAfterLegacyRetirementIds =
+                    new HashSet<>(legacyRetiredHurtPlayerIds);
+            returnedAfterLegacyRetirementIds.removeAll(
+                    currentlyRetiredHurtPlayerIds);
+
             battingInningsRepository.deleteByInnings(innings);
             bowlingInningsRepository.deleteByInnings(innings);
             fallOfWicketRepository.deleteByInnings(innings);
@@ -58,8 +87,7 @@ public class StatisticsRebuildService {
             int runningScore = 0;
             int runningWickets = 0;
 
-            for (Delivery delivery :
-                    deliveryRepository.findByInningsOrderByDeliveryNumberAsc(innings)) {
+            for (Delivery delivery : existingDeliveries) {
 
                 boolean retiredHurtEvent =
                         Boolean.TRUE.equals(delivery.getWicket())
@@ -103,6 +131,30 @@ public class StatisticsRebuildService {
 
                     fallOfWicketRepository.save(fallOfWicket);
                 }
+            }
+
+            // Old retirement rows can still exist in delivery history. If the
+            // current scorecard had no active retired-hurt status for that
+            // player, do not restore the temporary status just because the
+            // old retirement delivery was replayed.
+            for (Long playerId : returnedAfterLegacyRetirementIds) {
+                existingDeliveries.stream()
+                        .map(Delivery::getDismissedPlayer)
+                        .filter(player -> player != null
+                                && player.getId().equals(playerId))
+                        .findFirst()
+                        .ifPresent(player ->
+                                battingInningsRepository
+                                        .findByInningsAndPlayer(innings, player)
+                                        .ifPresent(batting -> {
+                                            if (!Boolean.TRUE.equals(batting.getDismissed())
+                                                    && "RETIRED_HURT".equals(
+                                                            batting.getDismissalType())) {
+                                                batting.setDismissalType(null);
+                                                batting.setDismissedByPlayer(null);
+                                                battingInningsRepository.save(batting);
+                                            }
+                                        }));
             }
 
             // Restore current status for retirements made without a delivery.
