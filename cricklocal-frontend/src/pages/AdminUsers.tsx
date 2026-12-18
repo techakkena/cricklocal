@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  AdminPromotionCandidate,
   getEligiblePlayersForAdminPromotion,
   promotePlayerToAdmin,
 } from "../api/adminUsersApi";
+import type { AdminPromotionCandidate } from "../api/adminUsersApi";
 
 export default function AdminUsers() {
   const [players, setPlayers] = useState<AdminPromotionCandidate[]>([]);
@@ -39,7 +39,7 @@ export default function AdminUsers() {
 
     return players.filter((player) =>
       player.displayName.toLowerCase().includes(query)
-      || player.email.toLowerCase().includes(query)
+      || (player.email ?? "").toLowerCase().includes(query)
     );
   }, [players, search]);
 
@@ -167,7 +167,7 @@ export default function AdminUsers() {
                         {player.displayName}
                       </div>
                       <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                        {player.email}
+                        {player.email || "No email available"}
                       </div>
                       <div className="mt-1 text-[11px] text-gray-400">
                         User ID: {player.userId}
