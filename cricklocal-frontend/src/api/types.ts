@@ -548,6 +548,17 @@ export interface UserPermissionResponse {
   permissions: PermissionItemResponse[];
 }
 
+export interface RoleDefaultPermissionsResponse {
+  role: UserRole;
+  permissions: PermissionItemResponse[];
+}
+
+export interface RoleDefaultPermissionRequest {
+  moduleKey: string;
+  action: PermissionAction;
+  allowed: boolean;
+}
+
 export interface PermissionOverrideRequest {
   moduleKey: string;
   action: PermissionAction;
