@@ -30,7 +30,7 @@ export async function getRoleDefaultPermissions(
 }
 
 export async function updateRoleDefaultPermission(
-  role: Extract<UserRole, "ADMIN" | "PLAYER">,
+  role: Extract<UserRole, "ADMIN" | "PLAYER" | "VIEWER">,
   request: RoleDefaultPermissionRequest
 ): Promise<RoleDefaultPermissionsResponse> {
   return apiPut<RoleDefaultPermissionsResponse>(
