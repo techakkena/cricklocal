@@ -50,6 +50,26 @@ public class PermissionAuthorizationService {
             return false;
         }
 
+        // Player accounts are read-only and use a deliberately small set of
+        // team-scoped modules. Admin/global management modules remain denied
+        // even if a legacy PLAYER role-default row enabled them.
+        if (user.getRole() == UserRole.PLAYER) {
+            if (action != PermissionAction.VIEW) {
+                return false;
+            }
+
+            if (!java.util.Set.of(
+                    "DASHBOARD",
+                    "TEAMS",
+                    "SERIES",
+                    "MATCHES",
+                    "SCORECARDS",
+                    "HISTORY"
+            ).contains(moduleKey)) {
+                return false;
+            }
+        }
+
         return permissionService.hasPermission(
                 user,
                 moduleKey,
