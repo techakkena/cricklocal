@@ -7,7 +7,6 @@ import com.cricklocal.dto.PlayerPortalResponse;
 import com.cricklocal.dto.PlayerResponse;
 import com.cricklocal.dto.PlayerRosterMemberResponse;
 import com.cricklocal.dto.PlayerTeamPortalResponse;
-import com.cricklocal.dto.PlayerTeamResponse;
 import com.cricklocal.dto.SeriesResponse;
 import com.cricklocal.entity.BattingInnings;
 import com.cricklocal.entity.BowlingInnings;
@@ -28,7 +27,6 @@ import com.cricklocal.repository.MatchRepository;
 import com.cricklocal.repository.SeriesParticipationRepository;
 import com.cricklocal.repository.SeriesTeamRepository;
 import com.cricklocal.repository.TeamPlayerRepository;
-import com.cricklocal.repository.TeamRepository;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,7 +46,6 @@ public class PlayerPortalService {
 
     private final PlayerDataScopeService playerDataScopeService;
     private final PlayerService playerService;
-    private final TeamRepository teamRepository;
     private final TeamPlayerRepository teamPlayerRepository;
     private final MatchRepository matchRepository;
     private final MatchLineupRepository matchLineupRepository;
@@ -63,7 +60,6 @@ public class PlayerPortalService {
     public PlayerPortalService(
             PlayerDataScopeService playerDataScopeService,
             PlayerService playerService,
-            TeamRepository teamRepository,
             TeamPlayerRepository teamPlayerRepository,
             MatchRepository matchRepository,
             MatchLineupRepository matchLineupRepository,
@@ -76,7 +72,6 @@ public class PlayerPortalService {
             FieldingEventRepository fieldingEventRepository) {
         this.playerDataScopeService = playerDataScopeService;
         this.playerService = playerService;
-        this.teamRepository = teamRepository;
         this.teamPlayerRepository = teamPlayerRepository;
         this.matchRepository = matchRepository;
         this.matchLineupRepository = matchLineupRepository;
