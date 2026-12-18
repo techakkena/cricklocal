@@ -135,6 +135,14 @@ public class PlayerPortalService {
             }
         }
 
+        // Include competitions from the player's historical match appearances,
+        // even when the player is no longer on that team's active roster.
+        for (Match match : matchRepository.findAllById(matchIds)) {
+            if (match.getSeries() != null) {
+                seriesIds.add(match.getSeries().getId());
+            }
+        }
+
         for (SeriesParticipation participation :
                 seriesParticipationRepository.findByPlayerAndActiveTrue(player)) {
             seriesIds.add(participation.getSeries().getId());
