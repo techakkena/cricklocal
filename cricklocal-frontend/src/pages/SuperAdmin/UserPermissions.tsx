@@ -973,7 +973,26 @@ export default function UserPermissions() {
         </div>
       </div>
       ) : (
-        <RoleDefaultPermissionsPanel />
+        <RoleDefaultPermissionsPanel
+          onSaved={async () => {
+            try {
+              const refreshedUsers = await getPermissionUsers();
+              setUsers(refreshedUsers);
+
+              const refreshedSelectedUser = refreshedUsers.find(
+                (user) => user.userId === selectedUserId,
+              );
+              if (refreshedSelectedUser) {
+                setPermissions(refreshedSelectedUser);
+              }
+            } catch (refreshError) {
+              console.error(
+                "Role defaults saved, but user permission list refresh failed.",
+                refreshError,
+              );
+            }
+          }}
+        />
       )}
     </div>
   );
