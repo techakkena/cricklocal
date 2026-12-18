@@ -20,6 +20,8 @@ public interface BattingInningsRepository
             Player player
     );
 
+    List<BattingInnings> findByPlayer(Player player);
+
     boolean existsByInningsAndPlayer(
             Innings innings,
             Player player
