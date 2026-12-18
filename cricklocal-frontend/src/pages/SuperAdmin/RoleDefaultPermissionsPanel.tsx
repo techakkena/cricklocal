@@ -22,6 +22,26 @@ const ACTIONS: PermissionAction[] = [
   "APPROVE",
 ];
 
+const PLAYER_ALLOWED_DEFAULT_MODULES = [
+  "DASHBOARD",
+  "TEAMS",
+  "SERIES",
+  "MATCHES",
+  "SCORECARDS",
+  "HISTORY",
+];
+
+function isConfigurableForRole(
+  role: ConfigurableRole,
+  permission: PermissionItemResponse,
+): boolean {
+  return (
+    role !== "PLAYER" ||
+    (permission.action === "VIEW" &&
+      PLAYER_ALLOWED_DEFAULT_MODULES.includes(permission.moduleKey))
+  );
+}
+
 const MODULE_GROUPS: Record<string, string[]> = {
   General: ["DASHBOARD", "SETTINGS"],
   "Players & Teams": [
@@ -132,14 +152,19 @@ export default function RoleDefaultPermissionsPanel({
     return groups;
   }, [roleDefaults]);
 
-  const allowedCount = roleDefaults?.permissions.filter((permission) => {
+  const configurablePermissions =
+    roleDefaults?.permissions.filter((permission) =>
+      isConfigurableForRole(selectedRole, permission),
+    ) ?? [];
+
+  const allowedCount = configurablePermissions.filter((permission) => {
     const key = permissionKey(permission);
     return Object.prototype.hasOwnProperty.call(pendingChanges, key)
       ? pendingChanges[key]
       : permission.roleDefault === true;
-  }).length ?? 0;
+  }).length;
 
-  const totalCount = roleDefaults?.permissions.length ?? 0;
+  const totalCount = configurablePermissions.length;
 
   function getDisplayedValue(permission: PermissionItemResponse): boolean {
     const key = permissionKey(permission);
@@ -387,6 +412,8 @@ export default function RoleDefaultPermissionsPanel({
                             key,
                           );
                           const allowed = getDisplayedValue(permission);
+                          const restrictedByPlayerPolicy =
+                            !isConfigurableForRole(selectedRole, permission);
 
                           return (
                             <td
@@ -394,7 +421,15 @@ export default function RoleDefaultPermissionsPanel({
                               className="px-3 py-4 text-center"
                             >
                               <div className="flex flex-col items-center gap-1.5">
-                                <button
+                                {restrictedByPlayerPolicy ? (
+                                  <span
+                                    className="inline-flex min-w-[88px] justify-center rounded-full bg-gray-100 px-3 py-1.5 text-[11px] font-semibold text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                                    title="PLAYER accounts are read-only and limited to team-scoped modules."
+                                  >
+                                    Restricted
+                                  </span>
+                                ) : (
+                                  <button
                                   type="button"
                                   onClick={() => togglePermission(permission)}
                                   disabled={saving}
@@ -406,9 +441,14 @@ export default function RoleDefaultPermissionsPanel({
                                   }
                                 >
                                   {allowed ? "Allowed" : "Denied"}
-                                </button>
+                                  </button>
+                                )}
                                 <span className="text-[10px] text-gray-400">
-                                  {pending ? "Unsaved" : "Default"}
+                                  {restrictedByPlayerPolicy
+                                    ? "Platform policy"
+                                    : pending
+                                      ? "Unsaved"
+                                      : "Default"}
                                 </span>
                               </div>
                             </td>
