@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import PageMeta from "../components/common/PageMeta";
+import { usePermissions } from "../context/PermissionContext";
 import { getMyCricket } from "../api/playerPortalApi";
 import type {
   MatchResponse,
@@ -9,13 +10,17 @@ import type {
 
 type PlayerTab = "OVERVIEW" | "PROFILE" | "TEAMS" | "MATCHES" | "SERIES" | "PERFORMANCE";
 
-const TABS: { id: PlayerTab; label: string }[] = [
-  { id: "OVERVIEW", label: "Overview" },
-  { id: "PROFILE", label: "My Profile" },
-  { id: "TEAMS", label: "My Teams" },
-  { id: "MATCHES", label: "My Matches" },
-  { id: "SERIES", label: "My Series" },
-  { id: "PERFORMANCE", label: "My Performance" },
+const TABS: {
+  id: PlayerTab;
+  label: string;
+  moduleKey: string;
+}[] = [
+  { id: "OVERVIEW", label: "Overview", moduleKey: "DASHBOARD" },
+  { id: "PROFILE", label: "My Profile", moduleKey: "DASHBOARD" },
+  { id: "TEAMS", label: "My Teams", moduleKey: "TEAMS" },
+  { id: "MATCHES", label: "My Matches", moduleKey: "MATCHES" },
+  { id: "SERIES", label: "My Series", moduleKey: "SERIES" },
+  { id: "PERFORMANCE", label: "My Performance", moduleKey: "HISTORY" },
 ];
 
 function formatDate(value: string | null | undefined): string {
@@ -46,13 +51,20 @@ function statusClasses(status: string): string {
   }
 }
 
-function MatchCard({ match }: { match: MatchResponse }) {
+function MatchCard({
+  match,
+  canViewScorecard,
+}: {
+  match: MatchResponse;
+  canViewScorecard: boolean;
+}) {
   const teamNames = match.teams?.map((team) => team.teamName).join(" vs ") ||
     "Teams to be confirmed";
-  const canViewScorecard =
-    match.status === "LIVE" ||
-    match.status === "COMPLETED" ||
-    match.status === "ABANDONED";
+  const hasScorecard =
+    canViewScorecard &&
+    (match.status === "LIVE" ||
+      match.status === "COMPLETED" ||
+      match.status === "ABANDONED");
 
   return (
     <article className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
@@ -78,7 +90,7 @@ function MatchCard({ match }: { match: MatchResponse }) {
           {match.status.replace(/_/g, " ")}
         </span>
       </div>
-      {canViewScorecard && (
+      {hasScorecard && (
         <div className="mt-3">
           <Link
             to={`/scorecards/${match.id}`}
@@ -128,6 +140,16 @@ function SectionTitle({
 }
 
 export default function PlayerDashboard() {
+  const { hasPermission } = usePermissions();
+  const canViewTeams = hasPermission("TEAMS", "VIEW");
+  const canViewMatches = hasPermission("MATCHES", "VIEW");
+  const canViewSeries = hasPermission("SERIES", "VIEW");
+  const canViewPerformance = hasPermission("HISTORY", "VIEW");
+  const canViewScorecard = hasPermission("SCORECARDS", "VIEW");
+  const visibleTabs = TABS.filter((tab) =>
+    hasPermission(tab.moduleKey, "VIEW"),
+  );
+
   const [data, setData] = useState<PlayerPortalResponse | null>(null);
   const [activeTab, setActiveTab] = useState<PlayerTab>("OVERVIEW");
   const [loading, setLoading] = useState(true);
@@ -159,6 +181,12 @@ export default function PlayerDashboard() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!visibleTabs.some((tab) => tab.id === activeTab)) {
+      setActiveTab("OVERVIEW");
+    }
+  }, [activeTab, visibleTabs]);
 
   const upcomingMatches = useMemo(
     () => (data?.matches ?? []).filter((match) => match.status === "SCHEDULED"),
@@ -232,7 +260,7 @@ export default function PlayerDashboard() {
           </div>
 
           <div className="mt-6 flex gap-2 overflow-x-auto border-b border-gray-200 pb-2 dark:border-gray-800">
-            {TABS.map((tab) => (
+            {visibleTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -259,16 +287,16 @@ export default function PlayerDashboard() {
               <Metric label="Upcoming Matches" value={upcomingMatches.length} />
             </div>
 
-            {liveMatches.length > 0 && (
+            {canViewMatches && liveMatches.length > 0 && (
               <section className="space-y-3">
                 <SectionTitle title="Live Matches" description="Live fixtures involving your team." />
                 <div className="grid gap-3 lg:grid-cols-2">
-                  {liveMatches.map((match) => <MatchCard key={match.id} match={match} />)}
+                  {liveMatches.map((match) => <MatchCard key={match.id} match={match} canViewScorecard={canViewScorecard} />)}
                 </div>
               </section>
             )}
 
-            <section className="space-y-3">
+            {canViewMatches && <section className="space-y-3">
               <SectionTitle title="Upcoming Matches" description="Your team's upcoming schedule." />
               {upcomingMatches.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
@@ -276,12 +304,12 @@ export default function PlayerDashboard() {
                 </p>
               ) : (
                 <div className="grid gap-3 lg:grid-cols-2">
-                  {upcomingMatches.slice(0, 4).map((match) => <MatchCard key={match.id} match={match} />)}
+                  {upcomingMatches.slice(0, 4).map((match) => <MatchCard key={match.id} match={match} canViewScorecard={canViewScorecard} />)}
                 </div>
               )}
-            </section>
+            </section>}
 
-            <section className="space-y-3">
+            {canViewTeams && <section className="space-y-3">
               <SectionTitle title="My Teams" description="Your active team memberships." />
               {teams.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
@@ -300,14 +328,14 @@ export default function PlayerDashboard() {
                   ))}
                 </div>
               )}
-            </section>
+            </section>}
 
-            <section className="space-y-3">
+            {canViewPerformance && <section className="space-y-3">
               <SectionTitle title="Recent Match Performance" description="Your own batting, bowling and fielding records." />
               <PerformanceTable rows={recentPerformances} />
-            </section>
+            </section>}
 
-            <section className="space-y-3">
+            {canViewSeries && <section className="space-y-3">
               <SectionTitle title="My Series" description="Competitions involving your teams." />
               {series.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
@@ -326,13 +354,13 @@ export default function PlayerDashboard() {
                   ))}
                 </div>
               )}
-            </section>
+            </section>}
 
-            {recentMatches.length > 0 && (
+            {canViewMatches && recentMatches.length > 0 && (
               <section className="space-y-3">
                 <SectionTitle title="Recent Results" description="Completed and abandoned matches involving your team." />
                 <div className="grid gap-3 lg:grid-cols-2">
-                  {recentMatches.slice(0, 4).map((match) => <MatchCard key={match.id} match={match} />)}
+                  {recentMatches.slice(0, 4).map((match) => <MatchCard key={match.id} match={match} canViewScorecard={canViewScorecard} />)}
                 </div>
               </section>
             )}
@@ -369,7 +397,7 @@ export default function PlayerDashboard() {
           </section>
         )}
 
-        {activeTab === "TEAMS" && (
+        {activeTab === "TEAMS" && canViewTeams && (
           <section className="space-y-4">
             <SectionTitle title="My Teams" description="Squads and teammates in teams where you have an active membership." />
             {teams.length === 0 ? (
@@ -407,20 +435,20 @@ export default function PlayerDashboard() {
           </section>
         )}
 
-        {activeTab === "MATCHES" && (
+        {activeTab === "MATCHES" && canViewMatches && (
           <section className="space-y-4">
             <SectionTitle title="My Matches" description="Fixtures involving your current teams and matches where you appeared in the lineup." />
             {matches.length === 0 ? (
               <EmptyState text="No team fixtures or personal match history are linked to your account yet." />
             ) : (
               <div className="grid gap-3 lg:grid-cols-2">
-                {matches.map((match) => <MatchCard key={match.id} match={match} />)}
+                {matches.map((match) => <MatchCard key={match.id} match={match} canViewScorecard={canViewScorecard} />)}
               </div>
             )}
           </section>
         )}
 
-        {activeTab === "SERIES" && (
+        {activeTab === "SERIES" && canViewSeries && (
           <section className="space-y-4">
             <SectionTitle title="My Series" description="Competitions containing one of your teams or your direct player participation." />
             {series.length === 0 ? (
@@ -443,7 +471,7 @@ export default function PlayerDashboard() {
           </section>
         )}
 
-        {activeTab === "PERFORMANCE" && (
+        {activeTab === "PERFORMANCE" && canViewPerformance && (
           <section className="space-y-5">
             <SectionTitle title="My Performance" description="Career figures recorded for your player profile." />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
