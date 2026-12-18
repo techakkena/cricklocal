@@ -340,6 +340,23 @@ public class DeliveryService {
             }
         }
 
+        // A batter occupying either end has already returned. This also
+        // handles legacy RETIRED_HURT delivery rows whose return happened
+        // through a wicket replacement before the next ball was faced.
+        InningsState state = inningsStateRepository
+                .findByInnings(innings)
+                .orElse(null);
+        if (state != null) {
+            if (state.getStriker() != null) {
+                activeRetiredHurtPlayerIds.remove(
+                        state.getStriker().getId());
+            }
+            if (state.getNonStriker() != null) {
+                activeRetiredHurtPlayerIds.remove(
+                        state.getNonStriker().getId());
+            }
+        }
+
         return activeRetiredHurtPlayerIds;
     }
 
