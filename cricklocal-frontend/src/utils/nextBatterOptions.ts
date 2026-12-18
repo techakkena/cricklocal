@@ -25,6 +25,7 @@ export function getNextBatterOptions<
   strikerId: number | null | undefined,
   nonStrikerId: number | null | undefined,
   battingParticipantLimit?: number,
+  retiredHurtPlayerIdsFromScorecard: number[] = [],
 ): T[] {
   const appearedPlayerIds = new Set<number>();
   const retiredHurtPlayerIds = new Set<number>();
@@ -35,15 +36,28 @@ export function getNextBatterOptions<
     appearedPlayerIds.add(delivery.nonStrikerId);
 
     const playerId = delivery.dismissedPlayerId;
+    const isRetiredHurtEvent = delivery.wicketType === "RETIRED_HURT";
+
+    // A player who appears in a later ball has returned from retirement.
+    // Do not clear the status on the legacy retirement event itself.
+    if (!isRetiredHurtEvent) {
+      retiredHurtPlayerIds.delete(delivery.batterId);
+      retiredHurtPlayerIds.delete(delivery.nonStrikerId);
+    }
+
     if (playerId == null) continue;
 
-    if (delivery.wicketType === "RETIRED_HURT") {
+    if (isRetiredHurtEvent) {
       retiredHurtPlayerIds.add(playerId);
     } else if (delivery.wicketType != null) {
       dismissedPlayerIds.add(playerId);
       retiredHurtPlayerIds.delete(playerId);
     }
   }
+
+  retiredHurtPlayerIdsFromScorecard.forEach((playerId) => {
+    retiredHurtPlayerIds.add(playerId);
+  });
 
   const currentlyAppearedPlayerIds = new Set(appearedPlayerIds);
 
