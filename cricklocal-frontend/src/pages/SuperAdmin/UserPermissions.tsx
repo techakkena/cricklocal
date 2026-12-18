@@ -566,8 +566,7 @@ export default function UserPermissions() {
         </button>
       </div>
 
-      {activeView === "USERS" ? (
-        /* Main Layout */
+      <div className={activeView === "USERS" ? "" : "hidden"}>
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
         {/* Users Panel */}
         <div className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
@@ -972,7 +971,7 @@ export default function UserPermissions() {
           )}
         </div>
       </div>
-      ) : (
+      <div className={activeView === "ROLE_DEFAULTS" ? "" : "hidden"}>
         <RoleDefaultPermissionsPanel
           onSaved={async () => {
             try {
@@ -993,7 +992,7 @@ export default function UserPermissions() {
             }
           }}
         />
-      )}
+      </div>
     </div>
   );
 }
