@@ -10,6 +10,8 @@ import com.cricklocal.enums.MatchStatus;
 import com.cricklocal.repository.TeamRepository;
 import com.cricklocal.repository.TeamPlayerRepository;
 import com.cricklocal.service.TeamImportService;
+import com.cricklocal.service.PlayerDataScopeService;
+import org.springframework.security.core.Authentication;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,15 +30,18 @@ public class TeamController {
     private final TeamRepository teamRepository;
     private final TeamImportService teamImportService;
     private final TeamPlayerRepository teamPlayerRepository;
+    private final PlayerDataScopeService playerDataScopeService;
 
     public TeamController(
             TeamRepository teamRepository,
             TeamImportService teamImportService,
-            TeamPlayerRepository teamPlayerRepository) {
+            TeamPlayerRepository teamPlayerRepository,
+            PlayerDataScopeService playerDataScopeService) {
 
         this.teamRepository = teamRepository;
         this.teamImportService = teamImportService;
         this.teamPlayerRepository = teamPlayerRepository;
+        this.playerDataScopeService = playerDataScopeService;
     }
 
     // CREATE TEAM
@@ -63,7 +68,15 @@ public class TeamController {
     // VIEW ALL TEAMS
     @GetMapping
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public List<TeamResponse> getAllTeams() {
+    public List<TeamResponse> getAllTeams(Authentication authentication) {
+
+        if (playerDataScopeService.isPlayer(authentication)) {
+            return teamRepository.findAllById(
+                            playerDataScopeService.getAccessibleTeamIds(authentication))
+                    .stream()
+                    .map(this::toTeamResponse)
+                    .toList();
+        }
 
         return teamRepository.findAll()
                 .stream()
