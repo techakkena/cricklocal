@@ -208,20 +208,36 @@ function getDeliveryTitle(delivery: DeliveryResponse): string {
 
 function getRetiredHurtPlayerIds(
   deliveries: DeliveryResponse[],
+  batting: ScorecardResponse["innings"][number]["batting"] = [],
 ): Set<number> {
   const retiredHurtPlayerIds = new Set<number>();
 
   for (const delivery of deliveries) {
-    const playerId = delivery.dismissedPlayerId;
+    const isRetiredHurtEvent =
+      delivery.wicketType === "RETIRED_HURT";
 
-    if (playerId == null) {
-      continue;
+    // A batter appearing in a later delivery has returned to the crease.
+    // Keep the status on the legacy retirement event itself.
+    if (!isRetiredHurtEvent) {
+      retiredHurtPlayerIds.delete(delivery.batterId);
+      retiredHurtPlayerIds.delete(delivery.nonStrikerId);
     }
 
-    if (delivery.wicketType === "RETIRED_HURT") {
+    const playerId = delivery.dismissedPlayerId;
+    if (playerId == null) continue;
+
+    if (isRetiredHurtEvent) {
       retiredHurtPlayerIds.add(playerId);
     } else if (delivery.wicketType != null) {
       retiredHurtPlayerIds.delete(playerId);
+    }
+  }
+
+  // New retired-hurt events are stored on the batting scorecard row,
+  // not as delivery records.
+  for (const batter of batting) {
+    if (!batter.dismissed && batter.dismissalType === "RETIRED_HURT") {
+      retiredHurtPlayerIds.add(batter.playerId);
     }
   }
 
@@ -717,7 +733,10 @@ export default function ScoreDisplay() {
       </div>
     );
   }
-  const retiredHurtPlayerIds = getRetiredHurtPlayerIds(deliveries);
+  const retiredHurtPlayerIds = getRetiredHurtPlayerIds(
+    deliveries,
+    liveInnings?.batting ?? [],
+  );
 
   return (
     <div className={pageClasses}>
