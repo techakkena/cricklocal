@@ -1400,41 +1400,42 @@ public class DeliveryService {
                 && newBatter != null) {
 
         Set<Long> battingParticipantIds = new HashSet<>();
-        Set<Long> retiredHurtPlayerIds = new HashSet<>();
         Set<Long> dismissedPlayerIds = new HashSet<>();
 
         // Read previous delivery history.
         deliveryRepository
                 .findByInningsOrderByDeliveryNumberAsc(innings)
                 .forEach(delivery -> {
+                    if (delivery.getBatter() != null) {
+                        battingParticipantIds.add(delivery.getBatter().getId());
+                    }
 
-                        if (delivery.getBatter() != null) {
-                        battingParticipantIds.add(
-                                delivery.getBatter().getId());
-                        }
+                    if (delivery.getNonStriker() != null) {
+                        battingParticipantIds.add(delivery.getNonStriker().getId());
+                    }
 
-                        if (delivery.getNonStriker() != null) {
-                        battingParticipantIds.add(
-                                delivery.getNonStriker().getId());
-                        }
-
-                        if (Boolean.TRUE.equals(delivery.getWicket())
-                                && delivery.getDismissedPlayer() != null) {
-
-                        Long playerId =
-                                delivery.getDismissedPlayer().getId();
-
-                        if (delivery.getWicketType() == WicketType.RETIRED_HURT) {
-
-                                retiredHurtPlayerIds.add(playerId);
-
-                        } else {
-
-                                dismissedPlayerIds.add(playerId);
-                                retiredHurtPlayerIds.remove(playerId);
-                        }
-                        }
+                    if (Boolean.TRUE.equals(delivery.getWicket())
+                            && delivery.getWicketType() != WicketType.RETIRED_HURT
+                            && delivery.getDismissedPlayer() != null) {
+                        dismissedPlayerIds.add(
+                                delivery.getDismissedPlayer().getId());
+                    }
                 });
+
+        // Retired-hurt status is now stored on the batting row for new events.
+        // The helper also reconstructs any still-active legacy delivery events.
+        Set<Long> retiredHurtPlayerIds =
+                getActiveRetiredHurtPlayerIds(innings);
+
+        for (BattingInnings battingInnings :
+                battingInningsService.getByInnings(innings)) {
+            Long playerId = battingInnings.getPlayer().getId();
+            battingParticipantIds.add(playerId);
+
+            if (Boolean.TRUE.equals(battingInnings.getDismissed())) {
+                dismissedPlayerIds.add(playerId);
+            }
+        }
 
         // Include current batters.
         if (state.getStriker() != null) {
