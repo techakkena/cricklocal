@@ -423,6 +423,11 @@ export interface SetInningsStateRequest {
   bowlerId: number;
 }
 
+export interface RetireHurtRequest {
+  retiredPlayerId: number;
+  replacementPlayerId: number;
+}
+
 export interface RecordDeliveryRequest {
   batterId: number;
   nonStrikerId: number;
