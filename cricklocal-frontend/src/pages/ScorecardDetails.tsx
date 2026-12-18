@@ -191,6 +191,10 @@ export default function ScorecardDetails({
   const [error, setError] = useState("");
   const [deliveriesByInnings, setDeliveriesByInnings] = useState<Record<number, DeliveryResponse[]>>({});
 
+  const [expandedInningsIds, setExpandedInningsIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+
   useEffect(() => {
     let cancelled = false;
 
@@ -485,6 +489,7 @@ export default function ScorecardDetails({
             innings.fieldingEvents ?? [];
           const fieldingSummary =
             getFieldingSummary(fieldingEvents);
+          const isExpanded = expandedInningsIds.has(innings.inningsId);
 
           return (
             <div
@@ -493,7 +498,23 @@ export default function ScorecardDetails({
             >
 
               {/* Innings Summary */}
-              <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-white/[0.03]">
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                aria-controls={`innings-details-${innings.inningsId}`}
+                onClick={() =>
+                  setExpandedInningsIds((current) => {
+                    const next = new Set(current);
+                    if (next.has(innings.inningsId)) {
+                      next.delete(innings.inningsId);
+                    } else {
+                      next.add(innings.inningsId);
+                    }
+                    return next;
+                  })
+                }
+                className="w-full rounded-2xl border border-gray-200 bg-white p-6 text-left transition hover:bg-gray-50 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
+              >
 
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
@@ -511,24 +532,31 @@ export default function ScorecardDetails({
                     </p>
                   </div>
 
-                  <div className="text-left sm:text-right">
+                  <div className="flex items-center gap-3">
+                    <div className="text-left sm:text-right">
+                      <p className="text-3xl font-bold text-gray-800 dark:text-white/90">
+                        {innings.totalRuns}/{innings.wickets}
+                      </p>
 
-                    <p className="text-3xl font-bold text-gray-800 dark:text-white/90">
-                      {innings.totalRuns}/{innings.wickets}
-                    </p>
+                      <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                        {formatOvers(innings.legalBalls)} overs
+                      </p>
+                    </div>
 
-                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                      {formatOvers(innings.legalBalls)} overs
-                    </p>
-
+                    <span className="shrink-0 text-lg font-semibold text-gray-500 dark:text-gray-400">
+                      {isExpanded ? "▲" : "▼"}
+                    </span>
                   </div>
 
                 </div>
 
-              </div>
+              </button>
 
-
-
+              {isExpanded && (
+                <div
+                  id={`innings-details-${innings.inningsId}`}
+                  className="space-y-6"
+                >
               {/* Batting */}
               <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
 
@@ -1097,6 +1125,8 @@ export default function ScorecardDetails({
         )}
 
       </div>
+                </div>
+              )}
 
     </div>
   );
