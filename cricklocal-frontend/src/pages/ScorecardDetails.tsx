@@ -451,6 +451,21 @@ export default function ScorecardDetails({
   </div>
 )}
 
+      {/* One over review panel with innings and over selectors */}
+      <OverByOverReview
+        innings={scorecard.innings}
+        deliveries={Object.values(deliveriesByInnings).flat()}
+        currentInningsId={
+          scorecard.innings.find(
+            (item) =>
+              item.status === "LIVE" || item.status === "IN_PROGRESS",
+          )?.inningsId ??
+          scorecard.innings[scorecard.innings.length - 1]?.inningsId ??
+          null
+        }
+        theme="auto"
+      />
+
       {/* Innings */}
       <div className="space-y-10">
 
@@ -466,8 +481,6 @@ export default function ScorecardDetails({
             innings.fieldingEvents ?? [];
           const fieldingSummary =
             getFieldingSummary(fieldingEvents);
-          const inningsDeliveries =
-            deliveriesByInnings[innings.inningsId] ?? [];
 
           return (
             <div
@@ -510,12 +523,7 @@ export default function ScorecardDetails({
 
               </div>
 
-              <OverByOverReview
-                key={innings.inningsId}
-                title={`Over-by-Over Review — Innings ${innings.inningsNumber}`}
-                deliveries={inningsDeliveries}
-                adjustments={innings.shortRunAdjustments ?? []}
-              />
+
 
               {/* Batting */}
               <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
