@@ -267,8 +267,6 @@ export default function OverByOverReview({
     .filter((adjustment) => !adjustment.reversed)
     .reduce((total, adjustment) => total + adjustment.runsDeducted, 0);
 
-  const isDark = theme === "dark";
-
   const styles =
     theme === "dark"
       ? {
@@ -315,10 +313,12 @@ export default function OverByOverReview({
             empty: "border-gray-300 text-gray-500 dark:border-gray-700 dark:text-gray-400",
           };
 
+  const actualActiveInnings = sortedInnings.find(
+    (item) =>
+      item.status === "LIVE" || item.status === "IN_PROGRESS",
+  ) ?? null;
   const activeInningsId =
-    currentInningsId ?? preferredInningsId;
-  const activeInnings =
-    sortedInnings.find((item) => item.inningsId === activeInningsId) ?? null;
+    currentInningsId ?? actualActiveInnings?.inningsId ?? latestInningsId;
   const latestInningsId =
     sortedInnings.length > 0
       ? sortedInnings[sortedInnings.length - 1].inningsId
@@ -373,7 +373,9 @@ export default function OverByOverReview({
                     item.inningsId === activeInningsId &&
                     (item.status === "LIVE" || item.status === "IN_PROGRESS");
                   const isLatestFallback =
-                    !activeInnings && item.inningsId === latestInningsId;
+                    !actualActiveInnings &&
+                    item.inningsId === latestInningsId &&
+                    item.inningsId === activeInningsId;
 
                   return (
                     <option key={item.inningsId} value={item.inningsId}>
