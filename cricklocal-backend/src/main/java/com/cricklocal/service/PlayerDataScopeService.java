@@ -145,6 +145,15 @@ public class PlayerDataScopeService {
             seriesIds.add(participation.getSeries().getId());
         }
 
+        // Preserve access to competitions where the player personally appeared,
+        // even if the player has since left that team's active roster.
+        for (Match match : matchRepository.findAllById(
+                getAccessibleMatchIds(authentication))) {
+            if (match.getSeries() != null) {
+                seriesIds.add(match.getSeries().getId());
+            }
+        }
+
         return seriesIds;
     }
 
