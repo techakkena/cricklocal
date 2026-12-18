@@ -27,8 +27,10 @@ public class PlayerHistoryController {
     @GetMapping("/{playerId}/history")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'HISTORY', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<PlayerMatchHistoryResponse> getPlayerMatchHistory(
-            @PathVariable Long playerId) {
+            @PathVariable Long playerId,
+            Authentication authentication) {
 
+        playerDataScopeService.requirePlayerHistoryAccess(playerId, authentication);
         return playerHistoryService.getPlayerMatchHistory(playerId);
     }
 }
