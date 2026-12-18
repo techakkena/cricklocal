@@ -79,6 +79,15 @@ public class AuthenticationService {
 
         if (user == null) {
 
+            // During the initial rollout, only verified Gmail addresses may
+            // create new CricketLocal accounts. Existing linked accounts are
+            // not affected by this registration-only restriction.
+            if (!normalizedEmail.endsWith("@gmail.com")) {
+                throw new IllegalArgumentException(
+                        "New CricketLocal accounts can currently be created only with a @gmail.com address."
+                );
+            }
+
             user = new User();
 
             user.setEmail(normalizedEmail);
