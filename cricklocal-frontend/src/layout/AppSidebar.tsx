@@ -43,6 +43,7 @@ const navItems: NavItem[] = [
       { name: "Player Registrations", path: "/player-registrations" },
       { name: "Series", path: "/series" },
       { name: "Matches", path: "/matches" },
+      { name: "Promote Players to Admin", path: "/admin/users" },
     ],
   },
   {
@@ -153,6 +154,10 @@ const AppSidebar: React.FC = () => {
 
     if (path === "/admin/user-permissions") {
       return isSuperAdmin;
+    }
+
+    if (path === "/admin/users") {
+      return isSuperAdmin || (user?.role === "ADMIN" && isAdmin);
     }
 
     if (
