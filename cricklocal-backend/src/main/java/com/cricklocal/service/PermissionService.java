@@ -375,10 +375,23 @@ public class PermissionService {
                                                         ? null
                                                         : userOverrides.get(key);
 
+                                                boolean playerPolicyAllowed =
+                                                        user.getRole() != UserRole.PLAYER
+                                                                || (action == PermissionAction.VIEW
+                                                                && java.util.Set.of(
+                                                                        "DASHBOARD",
+                                                                        "TEAMS",
+                                                                        "SERIES",
+                                                                        "MATCHES",
+                                                                        "SCORECARDS",
+                                                                        "HISTORY"
+                                                                ).contains(module.getModuleKey()));
+
                                                 boolean effective = isSuperAdmin
-                                                        || (override != null
+                                                        || (playerPolicyAllowed
+                                                        && (override != null
                                                         ? override
-                                                        : Boolean.TRUE.equals(roleDefault));
+                                                        : Boolean.TRUE.equals(roleDefault)));
 
                                                 return new PermissionItemResponse(
                                                         module.getModuleKey(),
