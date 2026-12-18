@@ -51,7 +51,9 @@ function getDismissalText(
   fieldingEvents: FieldingEventResponse[],
 ): string {
   if (!batter.dismissed) {
-    return "not out";
+    return batter.dismissalType === "RETIRED_HURT"
+      ? "retired hurt"
+      : "not out";
   }
 
   const wicket = fallOfWickets.find(
