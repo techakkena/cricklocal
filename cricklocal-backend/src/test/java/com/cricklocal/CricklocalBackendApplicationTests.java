@@ -11982,6 +11982,46 @@ class CricklocalBackendApplicationTests {
      }
 
      @Test
+     void activeAdminCanPromoteAnActivePlayerToAdmin() throws Exception {
+
+        Authentication adminAuthentication =
+                createAdminAuthentication();
+
+        User player = createPlayerRegistrationTestUser();
+        player.setRole(UserRole.PLAYER);
+        player.setActive(true);
+        player.setAccountStatus(UserAccountStatus.ACTIVE);
+        player = userRepository.saveAndFlush(player);
+
+        mockMvc.perform(
+                get("/api/admin/users/eligible-players")
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(adminAuthentication)
+                        )
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isArray());
+
+        mockMvc.perform(
+                post("/api/admin/users/{userId}/approve-admin", player.getId())
+                        .with(
+                                SecurityMockMvcRequestPostProcessors
+                                        .authentication(adminAuthentication)
+                        )
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(player.getId()))
+        .andExpect(jsonPath("$.role").value("ADMIN"));
+
+        User promotedUser =
+                userRepository.findById(player.getId()).orElseThrow();
+
+        assertEquals(UserRole.ADMIN, promotedUser.getRole());
+        assertTrue(adminAccessService.hasActiveAdminAccess(promotedUser));
+    }
+
+     @Test
      void adminTeamCreatePermissionOverrideShouldControlApiAccess()
         throws Exception {
 
