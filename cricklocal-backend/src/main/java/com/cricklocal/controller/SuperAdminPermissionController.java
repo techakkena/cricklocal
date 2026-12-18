@@ -2,6 +2,8 @@ package com.cricklocal.controller;
 
 import com.cricklocal.dto.PermissionModuleResponse;
 import com.cricklocal.dto.PermissionOverrideRequest;
+import com.cricklocal.dto.RoleDefaultPermissionRequest;
+import com.cricklocal.dto.RoleDefaultPermissionsResponse;
 import com.cricklocal.dto.UserPermissionResponse;
 import com.cricklocal.entity.PermissionAction;
 import com.cricklocal.entity.PermissionModule;
@@ -58,6 +60,32 @@ public class SuperAdminPermissionController {
                         )
                 )
                 .toList();
+    }
+
+    @GetMapping("/roles/{role}")
+    @PreAuthorize(
+            "@permissionAuthorizationService.isSuperAdmin(authentication)"
+    )
+    public RoleDefaultPermissionsResponse getRoleDefaultPermissions(
+            @PathVariable UserRole role) {
+
+        return permissionService.getRoleDefaultPermissions(role);
+    }
+
+    @PutMapping("/roles/{role}")
+    @PreAuthorize(
+            "@permissionAuthorizationService.isSuperAdmin(authentication)"
+    )
+    public RoleDefaultPermissionsResponse updateRoleDefaultPermission(
+            @PathVariable UserRole role,
+            @RequestBody RoleDefaultPermissionRequest request) {
+
+        return permissionService.updateRoleDefaultPermission(
+                role,
+                request.moduleKey(),
+                request.action(),
+                request.allowed()
+        );
     }
 
     @GetMapping("/users")
