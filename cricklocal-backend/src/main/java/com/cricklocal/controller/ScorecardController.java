@@ -3,6 +3,7 @@ package com.cricklocal.controller;
 import com.cricklocal.dto.ScorecardResponse;
 import com.cricklocal.service.ScorecardService;
 import com.cricklocal.service.PlayerDataScopeService;
+import com.cricklocal.service.PublicScoreDisplayAuthorizationService;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -13,12 +14,15 @@ public class ScorecardController {
 
     private final ScorecardService scorecardService;
     private final PlayerDataScopeService playerDataScopeService;
+    private final PublicScoreDisplayAuthorizationService publicScoreDisplayAuthorizationService;
 
     public ScorecardController(
             ScorecardService scorecardService,
-            PlayerDataScopeService playerDataScopeService) {
+            PlayerDataScopeService playerDataScopeService,
+            PublicScoreDisplayAuthorizationService publicScoreDisplayAuthorizationService) {
         this.scorecardService = scorecardService;
         this.playerDataScopeService = playerDataScopeService;
+        this.publicScoreDisplayAuthorizationService = publicScoreDisplayAuthorizationService;
     }
 
     @GetMapping("/{matchId}/scorecard")
@@ -34,7 +38,16 @@ public class ScorecardController {
             ) String displayToken,
             Authentication authentication) {
 
-        playerDataScopeService.requireMatchAccess(matchId, authentication);
+        boolean validPublicToken =
+                publicScoreDisplayAuthorizationService.canAccessMatch(
+                        matchId,
+                        displayToken
+                );
+
+        if (!validPublicToken) {
+            playerDataScopeService.requireMatchAccess(matchId, authentication);
+        }
+
         return scorecardService.getScorecard(matchId);
     }
 }
