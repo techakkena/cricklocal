@@ -971,6 +971,7 @@ export default function UserPermissions() {
           )}
         </div>
       </div>
+      </div>
       <div className={activeView === "ROLE_DEFAULTS" ? "" : "hidden"}>
         <RoleDefaultPermissionsPanel
           onSaved={async () => {
