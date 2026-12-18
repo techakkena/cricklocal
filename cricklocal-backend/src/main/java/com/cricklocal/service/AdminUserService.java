@@ -1,5 +1,6 @@
 package com.cricklocal.service;
 
+import com.cricklocal.dto.AdminUserCandidateResponse;
 import com.cricklocal.entity.User;
 import com.cricklocal.entity.UserAccountStatus;
 import com.cricklocal.entity.UserRole;
@@ -8,6 +9,7 @@ import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.time.Instant;
 
 @Service
 public class AdminUserService {
@@ -25,6 +27,22 @@ public class AdminUserService {
 
     public List<User> getUsers() {
         return userRepository.findAll();
+    }
+
+    public List<AdminUserCandidateResponse> getEligiblePlayersForAdminPromotion() {
+        return userRepository
+                .findAllByRoleAndActiveTrueAndAccountStatus(
+                        UserRole.PLAYER,
+                        UserAccountStatus.ACTIVE
+                )
+                .stream()
+                .map(user -> new AdminUserCandidateResponse(
+                        user.getId(),
+                        user.getDisplayName(),
+                        user.getEmail(),
+                        user.getRole().name()
+                ))
+                .toList();
     }
 
     @Transactional
@@ -54,18 +72,26 @@ public class AdminUserService {
 
         User user = getUser(userId);
 
-        if (user.getAccountStatus() == UserAccountStatus.BLOCKED
-                || !Boolean.TRUE.equals(user.getActive())) {
+        if (user.getRole() != UserRole.PLAYER) {
             throw new IllegalStateException(
-                    "Blocked user cannot be approved as ADMIN"
+                    "Only PLAYER accounts can be promoted to ADMIN"
             );
         }
 
-        if (!adminAccessService.hasActiveAdminAccess(user)) {
+        if (user.getAccountStatus() != UserAccountStatus.ACTIVE
+                || !Boolean.TRUE.equals(user.getActive())) {
             throw new IllegalStateException(
-                    "User does not have an active admin entitlement"
+                    "Inactive or blocked users cannot be promoted to ADMIN"
             );
         }
+
+        // Grant an active admin entitlement as part of the promotion.
+        // A null expiry means the entitlement does not expire automatically.
+        adminAccessService.activateAdminAccess(
+                user,
+                Instant.now(),
+                null
+        );
 
         user.setRole(UserRole.ADMIN);
 
