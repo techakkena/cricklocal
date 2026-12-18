@@ -20,6 +20,8 @@ import com.cricklocal.service.SeriesFixtureService;
 import com.cricklocal.service.SeriesParticipationService;
 import com.cricklocal.service.SeriesService;
 import com.cricklocal.service.SeriesStageService;
+import com.cricklocal.service.PlayerDataScopeService;
+import org.springframework.security.core.Authentication;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -35,17 +37,20 @@ public class SeriesController {
     private final SeriesParticipationService seriesParticipationService;
     private final SeriesStageService seriesStageService;
     private final SeriesFixtureService seriesFixtureService;
+    private final PlayerDataScopeService playerDataScopeService;
 
     public SeriesController(
             SeriesService seriesService,
             SeriesParticipationService seriesParticipationService,
             SeriesStageService seriesStageService,
-            SeriesFixtureService seriesFixtureService) {
+            SeriesFixtureService seriesFixtureService,
+            PlayerDataScopeService playerDataScopeService) {
 
         this.seriesService = seriesService;
         this.seriesParticipationService = seriesParticipationService;
         this.seriesStageService = seriesStageService;
         this.seriesFixtureService = seriesFixtureService;
+        this.playerDataScopeService = playerDataScopeService;
     }
 
     @PostMapping
@@ -59,20 +64,36 @@ public class SeriesController {
 
     @GetMapping
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public List<SeriesResponse> getAllSeries() {
+    public List<SeriesResponse> getAllSeries(Authentication authentication) {
+        List<SeriesResponse> allSeries = seriesService.getAllSeries();
 
-        return seriesService.getAllSeries();
+        if (!playerDataScopeService.isPlayer(authentication)) {
+            return allSeries;
+        }
+
+        java.util.Set<Long> accessibleSeriesIds =
+                playerDataScopeService.getAccessibleSeriesIds(authentication);
+
+        return allSeries.stream()
+                .filter(series -> accessibleSeriesIds.contains(series.getId()))
+                .toList();
     }
 
     @GetMapping("/{seriesId}")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public SeriesResponse getSeriesById(@PathVariable Long seriesId) {
+    public SeriesResponse getSeriesById(
+            @PathVariable Long seriesId,
+            Authentication authentication) {
+        playerDataScopeService.requireSeriesAccess(seriesId, authentication);
         return seriesService.getSeriesById(seriesId);
     }
 
     @GetMapping("/{seriesId}/details")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public SeriesDetailsResponse getSeriesDetails(@PathVariable Long seriesId) {
+    public SeriesDetailsResponse getSeriesDetails(
+            @PathVariable Long seriesId,
+            Authentication authentication) {
+        playerDataScopeService.requireSeriesAccess(seriesId, authentication);
         return seriesService.getSeriesDetails(seriesId);
     }
 
@@ -136,7 +157,9 @@ public class SeriesController {
     @GetMapping("/{seriesId}/players")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<SeriesParticipationResponse> getSeriesParticipants(
-            @PathVariable Long seriesId) {
+            @PathVariable Long seriesId,
+            Authentication authentication) {
+        playerDataScopeService.requireSeriesAccess(seriesId, authentication);
         return seriesParticipationService.getSeriesParticipants(seriesId);
     }
 
@@ -152,8 +175,9 @@ public class SeriesController {
     @GetMapping("/{seriesId}/stages")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<SeriesStageResponse> getStages(
-            @PathVariable Long seriesId) {
-
+            @PathVariable Long seriesId,
+            Authentication authentication) {
+        playerDataScopeService.requireSeriesAccess(seriesId, authentication);
         return seriesStageService.getStages(seriesId);
     }
 
@@ -192,8 +216,9 @@ public class SeriesController {
     @GetMapping("/{seriesId}/fixtures")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<SeriesFixtureResponse> getFixtures(
-            @PathVariable Long seriesId) {
-
+            @PathVariable Long seriesId,
+            Authentication authentication) {
+        playerDataScopeService.requireSeriesAccess(seriesId, authentication);
         return seriesFixtureService.getFixtures(seriesId);
     }
 
@@ -201,8 +226,9 @@ public class SeriesController {
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public SeriesFixtureResponse getFixture(
             @PathVariable Long seriesId,
-            @PathVariable Long fixtureId) {
-
+            @PathVariable Long fixtureId,
+            Authentication authentication) {
+        playerDataScopeService.requireSeriesAccess(seriesId, authentication);
         return seriesFixtureService.getFixture(seriesId, fixtureId);
     }
 
