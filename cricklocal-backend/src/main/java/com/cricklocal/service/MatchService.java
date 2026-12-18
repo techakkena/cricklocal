@@ -365,7 +365,12 @@ public class MatchService {
         response.setFormat(match.getFormat());
         response.setTotalOvers(match.getTotalOvers());
         response.setMaxPlayersPerTeam(match.getMaxPlayersPerTeam());
-        response.setAbandonmentReason(match.getAbandonmentReason());
+        response.setAbandonmentReason(
+                match.getAbandonmentReason() == null
+                        ? null
+                        : match.getAbandonmentReason()
+                                .replaceAll("(?i)\\bappropriate\\b", "inappropriate")
+        );
         response.setAbandonedAt(match.getAbandonedAt());
 
         if (match.getSeries() != null) {
