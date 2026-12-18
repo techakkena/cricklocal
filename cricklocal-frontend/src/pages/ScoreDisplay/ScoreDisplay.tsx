@@ -1524,6 +1524,16 @@ export default function ScoreDisplay() {
           </section>
         )}
 
+        {/* Single combined over review for current or selected innings */}
+        <div className="mt-4">
+          <OverByOverReview
+            innings={scorecard.innings}
+            deliveries={reportDeliveries}
+            currentInningsId={liveInnings?.inningsId ?? null}
+            theme={darkMode ? "dark" : "light"}
+          />
+        </div>
+
         {/* Innings */}
         <section className="mt-4 space-y-3">
           {scorecard.innings.map(
@@ -1722,15 +1732,7 @@ export default function ScoreDisplay() {
                           </div>
                         );
                       })()}
-                      <OverByOverReview
-                        key={innings.inningsId}
-                        title={`Over-by-Over Review — Innings ${innings.inningsNumber}`}
-                        deliveries={reportDeliveries.filter(
-                          (delivery) => delivery.inningsId === innings.inningsId,
-                        )}
-                        adjustments={innings.shortRunAdjustments ?? []}
-                        theme={darkMode ? "dark" : "light"}
-                      />
+
                       {/* Innings Summary */}
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                         <div>
