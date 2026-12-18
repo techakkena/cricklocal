@@ -87,6 +87,7 @@ export default function OverByOverReview({
   theme = "auto",
 }: OverByOverReviewProps) {
   const manuallySelectedRef = useRef(false);
+  const [isExpanded, setIsExpanded] = useState(true);
   const [selectedOverNumber, setSelectedOverNumber] = useState<number | null>(
     null,
   );
@@ -231,7 +232,9 @@ export default function OverByOverReview({
         <div className="min-w-0">
           <h3 className="text-base font-bold">{title}</h3>
           <p className={"mt-1 text-xs " + styles.muted}>
-            Select an over to review each ball, runs and score progression.
+            {isExpanded
+              ? "Select an over to review each ball, runs and score progression."
+              : "Over review is collapsed. Open it to view ball-by-ball details."}
           </p>
         </div>
 
@@ -239,9 +242,24 @@ export default function OverByOverReview({
           <span className="rounded-full bg-brand-500/10 px-3 py-1 text-xs font-semibold text-brand-600 dark:text-brand-400">
             {overGroups.length} over(s)
           </span>
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            onClick={() => setIsExpanded((current) => !current)}
+            className={
+              "h-9 rounded-lg border px-3 text-xs font-semibold " +
+              styles.control
+            }
+          >
+            {isExpanded ? "Close review ▲" : "Open review ▼"}
+          </button>
+        </div>
+      </div>
 
+      {isExpanded && (
+        <>
           {overGroups.length > 0 && (
-            <>
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 aria-label="Previous over"
@@ -307,11 +325,8 @@ export default function OverByOverReview({
               >
                 Latest
               </button>
-            </>
+            </div>
           )}
-        </div>
-      </div>
-
       {!selectedOver ? (
         <p className={"mt-4 rounded-xl border border-dashed p-5 text-center text-sm " + styles.empty}>
           No deliveries recorded for this innings yet.
@@ -450,6 +465,8 @@ export default function OverByOverReview({
               </div>
             </div>
           )}
+        </>
+      )}
         </>
       )}
     </section>
