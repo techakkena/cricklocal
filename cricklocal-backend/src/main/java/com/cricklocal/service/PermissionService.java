@@ -618,6 +618,20 @@ public class PermissionService {
             throw new IllegalArgumentException("Allowed value is required");
         }
 
+        if (role == UserRole.PLAYER
+                && (action != PermissionAction.VIEW
+                || !java.util.Set.of(
+                        "DASHBOARD",
+                        "TEAMS",
+                        "SERIES",
+                        "MATCHES",
+                        "SCORECARDS",
+                        "HISTORY"
+                ).contains(moduleKey))) {
+            throw new IllegalArgumentException(
+                    "PLAYER defaults are limited to VIEW access for team-scoped cricket modules");
+        }
+
         PermissionModule module = permissionModuleRepository
                 .findByModuleKey(moduleKey)
                 .orElseThrow(() ->
