@@ -732,6 +732,22 @@ public class DeliveryService {
                                         .orElseThrow(() ->
                                                 new ResourceNotFoundException(
                                                         "New batter not found"));
+
+                        // A retired-hurt batter may return on a later wicket.
+                        // Clear only their temporary status; preserve their score.
+                        BattingInnings returningBatting =
+                                battingInningsService.getOrCreate(
+                                        innings,
+                                        newBatter);
+
+                        if (!Boolean.TRUE.equals(returningBatting.getDismissed())
+                                && WicketType.RETIRED_HURT.name()
+                                        .equals(returningBatting.getDismissalType())) {
+                                returningBatting.setDismissalType(null);
+                                returningBatting.setDismissed(false);
+                                returningBatting.setDismissedByPlayer(null);
+                                battingInningsService.save(returningBatting);
+                        }
                 }
 
                 // 25. Update innings state
