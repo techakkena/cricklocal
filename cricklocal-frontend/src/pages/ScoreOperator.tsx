@@ -848,6 +848,9 @@ const handleMultiRunExtra = async (extraRuns: number) => {
       ? match.maxPlayersPerTeam ?? 11
       : undefined,
     retiredHurtPlayerIds,
+    currentInningsScorecard?.batting.map(
+      (batter) => batter.playerId,
+    ) ?? [],
   );
 
   const legalBalls =
