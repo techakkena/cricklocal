@@ -89,7 +89,7 @@ public class PlayerPortalService {
         this.fieldingEventRepository = fieldingEventRepository;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public PlayerPortalResponse getMyCricket(Authentication authentication) {
         Player player = playerDataScopeService.requireCurrentPlayer(authentication);
 
