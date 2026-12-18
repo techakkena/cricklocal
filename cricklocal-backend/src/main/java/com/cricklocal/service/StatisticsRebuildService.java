@@ -4,12 +4,14 @@ import com.cricklocal.entity.BattingInnings;
 import com.cricklocal.entity.BowlingInnings;
 import com.cricklocal.entity.Delivery;
 import com.cricklocal.entity.Innings;
+import com.cricklocal.entity.InningsState;
 import com.cricklocal.entity.Player;
 import com.cricklocal.enums.ExtraType;
 import com.cricklocal.enums.WicketType;
 import com.cricklocal.repository.BattingInningsRepository;
 import com.cricklocal.repository.BowlingInningsRepository;
 import com.cricklocal.repository.DeliveryRepository;
+import com.cricklocal.repository.InningsStateRepository;
 import org.springframework.stereotype.Service;
 import com.cricklocal.entity.FallOfWicket;
 import com.cricklocal.repository.FallOfWicketRepository;
@@ -26,17 +28,20 @@ public class StatisticsRebuildService {
     private final BattingInningsRepository battingInningsRepository;
     private final BowlingInningsRepository bowlingInningsRepository;
     private final FallOfWicketRepository fallOfWicketRepository;
+    private final InningsStateRepository inningsStateRepository;
 
     public StatisticsRebuildService(
             DeliveryRepository deliveryRepository,
             BattingInningsRepository battingInningsRepository,
             BowlingInningsRepository bowlingInningsRepository,
-            FallOfWicketRepository fallOfWicketRepository) {
+            FallOfWicketRepository fallOfWicketRepository,
+            InningsStateRepository inningsStateRepository) {
 
         this.deliveryRepository = deliveryRepository;
         this.battingInningsRepository = battingInningsRepository;
         this.bowlingInningsRepository = bowlingInningsRepository;
         this.fallOfWicketRepository = fallOfWicketRepository;
+        this.inningsStateRepository = inningsStateRepository;
     }
 
     @Transactional
@@ -75,10 +80,28 @@ public class StatisticsRebuildService {
                 currentlyRetiredHurtPlayerIds.add(player.getId());
             }
 
-            Set<Long> returnedAfterLegacyRetirementIds =
-                    new HashSet<>(legacyRetiredHurtPlayerIds);
-            returnedAfterLegacyRetirementIds.removeAll(
-                    currentlyRetiredHurtPlayerIds);
+            Set<Long> returnedAfterLegacyRetirementIds = new HashSet<>();
+            InningsState currentState = inningsStateRepository
+                    .findByInnings(innings)
+                    .orElse(null);
+
+            // If a legacy-retired batter is already occupying either end,
+            // they returned as the replacement on a wicket even if they have
+            // not faced another ball yet.
+            if (currentState != null) {
+                if (currentState.getStriker() != null
+                        && legacyRetiredHurtPlayerIds.contains(
+                                currentState.getStriker().getId())) {
+                    returnedAfterLegacyRetirementIds.add(
+                            currentState.getStriker().getId());
+                }
+                if (currentState.getNonStriker() != null
+                        && legacyRetiredHurtPlayerIds.contains(
+                                currentState.getNonStriker().getId())) {
+                    returnedAfterLegacyRetirementIds.add(
+                            currentState.getNonStriker().getId());
+                }
+            }
 
             battingInningsRepository.deleteByInnings(innings);
             bowlingInningsRepository.deleteByInnings(innings);
