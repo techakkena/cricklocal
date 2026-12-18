@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "../context/AuthContext";
 import {
   getEligiblePlayersForAdminPromotion,
   getActiveAdmins,
@@ -11,6 +12,9 @@ import type {
 } from "../api/adminUsersApi";
 
 export default function AdminUsers() {
+  const { user: currentUser, loading: authLoading } = useAuth();
+  const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
+
   const [players, setPlayers] = useState<AdminPromotionCandidate[]>([]);
   const [admins, setAdmins] = useState<AdminPromotionCandidate[]>([]);
   const [withdrawalTargets, setWithdrawalTargets] = useState<
@@ -26,33 +30,54 @@ export default function AdminUsers() {
   async function loadPlayers() {
     setLoading(true);
     setError("");
+    setMessage("");
 
     try {
-      const [eligiblePlayers, activeAdmins] = await Promise.all([
-        getEligiblePlayersForAdminPromotion(),
-        getActiveAdmins(),
-      ]);
+      // Player promotion is available to active Admins and Super Admins.
+      // Load this independently from the Super Admin-only Admin directory.
+      const eligiblePlayers = await getEligiblePlayersForAdminPromotion();
       setPlayers(eligiblePlayers);
-      setAdmins(activeAdmins);
-      setWithdrawalTargets((current) => {
-        const next = { ...current };
-        activeAdmins.forEach((admin) => {
-          if (!next[admin.userId]) next[admin.userId] = "PLAYER";
-        });
-        return next;
-      });
     } catch (err) {
+      setPlayers([]);
       setError(
         err instanceof Error ? err.message : "Failed to load eligible players."
       );
-    } finally {
       setLoading(false);
+      return;
     }
+
+    if (isSuperAdmin) {
+      try {
+        const activeAdmins = await getActiveAdmins();
+        setAdmins(activeAdmins);
+        setWithdrawalTargets((current) => {
+          const next = { ...current };
+          activeAdmins.forEach((admin) => {
+            if (!next[admin.userId]) next[admin.userId] = "PLAYER";
+          });
+          return next;
+        });
+      } catch (err) {
+        setAdmins([]);
+        setError(
+          err instanceof Error ? err.message : "Failed to load Admin accounts."
+        );
+      }
+    } else {
+      // Non-Super-Admins are not authorized to list or withdraw Admin users.
+      // Do not call the protected endpoint or treat its 403 as a page failure.
+      setAdmins([]);
+      setWithdrawalTargets({});
+    }
+
+    setLoading(false);
   }
 
   useEffect(() => {
-    void loadPlayers();
-  }, []);
+    if (!authLoading && currentUser) {
+      void loadPlayers();
+    }
+  }, [authLoading, currentUser?.id, currentUser?.role]);
 
   const filteredPlayers = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -141,8 +166,9 @@ export default function AdminUsers() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-gray-500 dark:text-gray-400">
             Select an active PLAYER account and promote it to ADMIN. The
-            promoted account receives an active Admin entitlement. Only
-            Super Admin can manage Super Admin accounts.
+            promoted account receives an active Admin entitlement. Active
+            Admins and Super Admins can promote players; only Super Admins
+            can view or withdraw existing Admin accounts.
           </p>
         </div>
 
@@ -257,6 +283,7 @@ export default function AdminUsers() {
         )}
       </div>
 
+      {isSuperAdmin && (
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="border-b border-gray-200 p-5 dark:border-gray-800">
           <h2 className="text-base font-semibold text-gray-900 dark:text-white">
@@ -329,6 +356,7 @@ export default function AdminUsers() {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
