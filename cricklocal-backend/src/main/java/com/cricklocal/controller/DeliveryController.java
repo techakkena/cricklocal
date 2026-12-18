@@ -2,6 +2,7 @@ package com.cricklocal.controller;
 
 import com.cricklocal.dto.DeliveryResponse;
 import com.cricklocal.dto.RecordDeliveryRequest;
+import com.cricklocal.dto.RetireHurtRequest;
 import com.cricklocal.service.DeliveryService;
 import com.cricklocal.service.ScoreOperatorAuthorizationService;
 import jakarta.validation.Valid;
@@ -54,6 +55,30 @@ public class DeliveryController {
         return deliveryService.recordDelivery(
                 inningsId,
                 request);
+    }
+
+    @PostMapping("/{inningsId}/retired-hurt")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).CREATE)")
+    public void retireHurt(
+            @PathVariable Long inningsId,
+            @RequestHeader(
+                    name = "X-Score-Operator-Session",
+                    required = false
+            )
+            String sessionToken,
+            @Valid @RequestBody RetireHurtRequest request) {
+
+        operatorAuthorizationService.requireSessionForInnings(
+                sessionToken,
+                inningsId
+        );
+
+        deliveryService.retireHurt(
+                inningsId,
+                request.getRetiredPlayerId(),
+                request.getReplacementPlayerId()
+        );
     }
 
     @GetMapping("/{inningsId}/deliveries")
