@@ -24,6 +24,7 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
         from MatchTeam mt, TeamPlayer tp
         where tp.player = :player
           and tp.active = true
+          and tp.team.active = true
           and mt.team = tp.team
         order by mt.match.scheduledAt desc, mt.match.id desc
         """)
