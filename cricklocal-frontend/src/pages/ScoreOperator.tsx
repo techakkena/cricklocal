@@ -1036,16 +1036,23 @@ const handleMultiRunExtra = async (extraRuns: number) => {
           </div>
         )}
       </div>
-      {scorecard?.innings.map((scorecardInnings) => (
-        <OverByOverReview
-          key={scorecardInnings.inningsId}
-          title={`Over-by-Over Review — Innings ${scorecardInnings.inningsNumber}: ${scorecardInnings.battingTeamName}`}
-          deliveries={reviewDeliveries.filter(
-            (delivery) => delivery.inningsId === scorecardInnings.inningsId,
-          )}
-          adjustments={scorecardInnings.shortRunAdjustments ?? []}
-        />
-      ))}
+      {innings &&
+        (innings.status === "LIVE" || innings.status === "IN_PROGRESS") &&
+        scorecard?.innings
+          .filter(
+            (scorecardInnings) =>
+              scorecardInnings.inningsId === innings.id,
+          )
+          .map((scorecardInnings) => (
+            <OverByOverReview
+              key={scorecardInnings.inningsId}
+              title={`Over-by-Over Review — Innings ${scorecardInnings.inningsNumber}: ${scorecardInnings.battingTeamName}`}
+              deliveries={reviewDeliveries.filter(
+                (delivery) => delivery.inningsId === scorecardInnings.inningsId,
+              )}
+              adjustments={scorecardInnings.shortRunAdjustments ?? []}
+            />
+          ))}
       {/* Short Runs Activity */}
         {(currentInningsAdjustments.length > 0 ||
           allInningsAdjustments.length > 0) && (
