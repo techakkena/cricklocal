@@ -14,6 +14,8 @@ import com.cricklocal.entity.FallOfWicket;
 import com.cricklocal.repository.FallOfWicketRepository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 public class StatisticsRebuildService {
 
@@ -37,6 +39,17 @@ public class StatisticsRebuildService {
     @Transactional
     public void rebuild(Innings innings) {
 
+            // Keep currently retired-hurt batters across a statistics rebuild.
+            List<Player> activeRetiredHurtPlayers =
+                    battingInningsRepository
+                            .findByInningsOrderByBattingPositionAsc(innings)
+                            .stream()
+                            .filter(item ->
+                                    !Boolean.TRUE.equals(item.getDismissed())
+                                            && "RETIRED_HURT".equals(item.getDismissalType()))
+                            .map(BattingInnings::getPlayer)
+                            .toList();
+
             battingInningsRepository.deleteByInnings(innings);
             bowlingInningsRepository.deleteByInnings(innings);
             fallOfWicketRepository.deleteByInnings(innings);
@@ -47,12 +60,26 @@ public class StatisticsRebuildService {
             for (Delivery delivery :
                     deliveryRepository.findByInningsOrderByDeliveryNumberAsc(innings)) {
 
+                boolean retiredHurtEvent =
+                        Boolean.TRUE.equals(delivery.getWicket())
+                                && delivery.getWicketType() == WicketType.RETIRED_HURT;
+
                 runningScore += delivery.getTotalRuns();
 
+                if (!retiredHurtEvent) {
+                    clearRetiredHurtOnReturn(innings, delivery);
+                }
+
                 rebuildBatting(innings, delivery);
-                rebuildBowling(innings, delivery);
+
+                // A legacy retired-hurt row is not a delivery and must not
+                // create or change bowling figures.
+                if (!retiredHurtEvent) {
+                    rebuildBowling(innings, delivery);
+                }
 
                 if (Boolean.TRUE.equals(delivery.getWicket())
+                        && !retiredHurtEvent
                         && delivery.getDismissedPlayer() != null) {
 
                     runningWickets++;
@@ -76,6 +103,54 @@ public class StatisticsRebuildService {
                     fallOfWicketRepository.save(fallOfWicket);
                 }
             }
+
+            // Restore current status for retirements made without a delivery.
+            for (Player player : activeRetiredHurtPlayers) {
+                BattingInnings batting = battingInningsRepository
+                        .findByInningsAndPlayer(innings, player)
+                        .orElseGet(() -> createBattingRow(innings, player));
+
+                if (!Boolean.TRUE.equals(batting.getDismissed())) {
+                    batting.setDismissed(false);
+                    batting.setDismissalType("RETIRED_HURT");
+                    batting.setDismissedByPlayer(null);
+                    battingInningsRepository.save(batting);
+                }
+            }
+    }
+
+    private BattingInnings createBattingRow(Innings innings, Player player) {
+            BattingInnings batting = new BattingInnings();
+            batting.setInnings(innings);
+            batting.setPlayer(player);
+            batting.setBattingPosition(
+                    battingInningsRepository
+                            .findByInningsOrderByBattingPositionAsc(innings)
+                            .size() + 1);
+            return batting;
+    }
+
+    private void clearRetiredHurtOnReturn(
+            Innings innings,
+            Delivery delivery) {
+
+            clearRetiredHurtStatus(innings, delivery.getBatter());
+            clearRetiredHurtStatus(innings, delivery.getNonStriker());
+        }
+
+    private void clearRetiredHurtStatus(Innings innings, Player player) {
+            if (player == null) {
+                return;
+            }
+
+            battingInningsRepository.findByInningsAndPlayer(innings, player)
+                    .filter(item ->
+                            !Boolean.TRUE.equals(item.getDismissed())
+                                    && "RETIRED_HURT".equals(item.getDismissalType()))
+                    .ifPresent(item -> {
+                        item.setDismissalType(null);
+                        battingInningsRepository.save(item);
+                    });
     }
 
     private void rebuildBatting(
@@ -136,19 +211,44 @@ public class StatisticsRebuildService {
             }
 
             if (Boolean.TRUE.equals(delivery.getWicket())
-                    && delivery.getDismissedPlayer() != null
-                    && delivery.getDismissedPlayer().getId()
-                            .equals(delivery.getBatter().getId())) {
+                    && delivery.getWicketType() == WicketType.RETIRED_HURT
+                    && delivery.getDismissedPlayer() != null) {
 
-                battingInnings.setDismissed(true);
+                BattingInnings retiredBatting =
+                        battingInningsRepository
+                                .findByInningsAndPlayer(
+                                        innings,
+                                        delivery.getDismissedPlayer())
+                                .orElseGet(() ->
+                                        createBattingRow(
+                                                innings,
+                                                delivery.getDismissedPlayer()));
 
+                retiredBatting.setDismissed(false);
+                retiredBatting.setDismissalType("RETIRED_HURT");
+                retiredBatting.setDismissedByPlayer(null);
+                battingInningsRepository.save(retiredBatting);
+
+            } else if (Boolean.TRUE.equals(delivery.getWicket())
+                    && delivery.getDismissedPlayer() != null) {
+
+                BattingInnings dismissedBatting =
+                        battingInningsRepository
+                                .findByInningsAndPlayer(
+                                        innings,
+                                        delivery.getDismissedPlayer())
+                                .orElseGet(() ->
+                                        createBattingRow(
+                                                innings,
+                                                delivery.getDismissedPlayer()));
+
+                dismissedBatting.setDismissed(true);
                 if (delivery.getWicketType() != null) {
-                    battingInnings.setDismissalType(
+                    dismissedBatting.setDismissalType(
                             delivery.getWicketType().name());
                 }
-
-                battingInnings.setDismissedByPlayer(
-                        delivery.getFielder());
+                dismissedBatting.setDismissedByPlayer(delivery.getFielder());
+                battingInningsRepository.save(dismissedBatting);
             }
 
             battingInningsRepository.save(battingInnings);
@@ -157,6 +257,11 @@ public class StatisticsRebuildService {
     private void rebuildBowling(
                 Innings innings,
                 Delivery delivery) {
+
+            if (Boolean.TRUE.equals(delivery.getWicket())
+                    && delivery.getWicketType() == WicketType.RETIRED_HURT) {
+                return;
+            }
 
             BowlingInnings bowlingInnings =
                     bowlingInningsRepository
