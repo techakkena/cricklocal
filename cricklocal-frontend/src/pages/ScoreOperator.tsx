@@ -14,6 +14,7 @@ import {
   getDeliveries,
   getInningsState,
   recordDelivery,
+  retireHurt,
   setInningsState,
   undoLastDelivery,
   completeMatch,
@@ -545,7 +546,10 @@ const handleMultiRunExtra = async (extraRuns: number) => {
       return;
     }
 
-    if (needsNextBowler) {
+    if (
+      needsNextBowler &&
+      selectedWicketType !== "RETIRED_HURT"
+    ) {
       setScoreError(
         "Please select the next bowler before recording a delivery.",
       );
@@ -579,6 +583,7 @@ const handleMultiRunExtra = async (extraRuns: number) => {
 
     if (
       selectedWicketType !== "RUN_OUT" &&
+      selectedWicketType !== "RETIRED_HURT" &&
       selectedDismissalEnd === "NON_STRIKER"
     ) {
       setScoreError(
@@ -591,30 +596,36 @@ const handleMultiRunExtra = async (extraRuns: number) => {
       setScoring(true);
       setScoreError("");
 
-      await recordDelivery(innings.id, {
-        batterId: inningsState.strikerId,
-        nonStrikerId: inningsState.nonStrikerId,
-        bowlerId: inningsState.currentBowlerId,
-        runsOffBat:
-          selectedWicketType === "RUN_OUT"
-            ? selectedRunOutRuns
-            : 0,
-        extraType: "NONE",
-        extraRuns: 0,
-        wicket: true,
-        wicketType: selectedWicketType,
-        dismissedPlayerId:
-          selectedDismissedPlayerId,
-        newBatterId: isFinalWicket
+      if (selectedWicketType === "RETIRED_HURT") {
+        // Retirement hurt is a batter-status event, not a delivery.
+        await retireHurt(innings.id, {
+          retiredPlayerId: selectedDismissedPlayerId,
+          replacementPlayerId: selectedNewBatterId!,
+        });
+      } else {
+        await recordDelivery(innings.id, {
+          batterId: inningsState.strikerId,
+          nonStrikerId: inningsState.nonStrikerId,
+          bowlerId: inningsState.currentBowlerId,
+          runsOffBat:
+            selectedWicketType === "RUN_OUT"
+              ? selectedRunOutRuns
+              : 0,
+          extraType: "NONE",
+          extraRuns: 0,
+          wicket: true,
+          wicketType: selectedWicketType,
+          dismissedPlayerId: selectedDismissedPlayerId,
+          newBatterId: isFinalWicket
             ? undefined
             : selectedNewBatterId ?? undefined,
-        dismissalEnd:
-          selectedWicketType === "RUN_OUT"
-            ? selectedDismissalEnd
-            : "STRIKER",
-        fielderId:
-          selectedFielderId ?? undefined,
-      });
+          dismissalEnd:
+            selectedWicketType === "RUN_OUT"
+              ? selectedDismissalEnd
+              : "STRIKER",
+          fielderId: selectedFielderId ?? undefined,
+        });
+      }
 
       await refreshScoreState(innings.id);
 
@@ -815,6 +826,18 @@ const handleMultiRunExtra = async (extraRuns: number) => {
     player.playerId !== inningsState?.currentBowlerId,
   );
 
+  const currentInningsScorecard = scorecard?.innings.find(
+    (item) => item.inningsId === innings?.id,
+  );
+
+  const retiredHurtPlayerIds = currentInningsScorecard?.batting
+    .filter(
+      (batter) =>
+        !batter.dismissed &&
+        batter.dismissalType === "RETIRED_HURT",
+    )
+    .map((batter) => batter.playerId) ?? [];
+
   const nextBatterOptions = getNextBatterOptions(
     battingTeamLineup,
     innings?.battingTeamId,
@@ -824,6 +847,7 @@ const handleMultiRunExtra = async (extraRuns: number) => {
     match?.format === "CUSTOM"
       ? match.maxPlayersPerTeam ?? 11
       : undefined,
+    retiredHurtPlayerIds,
   );
 
   const legalBalls =
@@ -1282,7 +1306,9 @@ const handleMultiRunExtra = async (extraRuns: number) => {
                   Record Wicket
                 </h3>
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  Select the dismissal details before recording the wicket.
+                  {selectedWicketType === "RETIRED_HURT"
+                    ? "Temporary retirement due to injury. No ball or wicket is recorded; the batter can return later."
+                    : "Select the dismissal details before recording the wicket."}
                 </p>
               </div>
 
@@ -1356,7 +1382,11 @@ const handleMultiRunExtra = async (extraRuns: number) => {
                 }
                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
               >
-                <option value="">Select dismissed player</option>
+                <option value="">
+                  {selectedWicketType === "RETIRED_HURT"
+                    ? "Select batter to retire"
+                    : "Select dismissed player"}
+                </option>
 
                 {inningsState && (
                   <>
@@ -1514,9 +1544,13 @@ const handleMultiRunExtra = async (extraRuns: number) => {
                 type="button"
                 onClick={handleWicket}
                 disabled={scoring}
-                className="rounded-lg bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className={`rounded-lg px-6 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${selectedWicketType === "RETIRED_HURT" ? "bg-amber-600 hover:bg-amber-700" : "bg-red-600 hover:bg-red-700"}`}
               >
-                {scoring ? "Recording..." : "Record Wicket"}
+                {scoring
+                  ? "Recording..."
+                  : selectedWicketType === "RETIRED_HURT"
+                    ? "Record Retired Hurt"
+                    : "Record Wicket"}
               </button>
             </div>
           </div>
