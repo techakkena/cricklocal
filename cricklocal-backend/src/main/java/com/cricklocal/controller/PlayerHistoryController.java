@@ -2,6 +2,8 @@ package com.cricklocal.controller;
 
 import com.cricklocal.dto.PlayerMatchHistoryResponse;
 import com.cricklocal.service.PlayerHistoryService;
+import com.cricklocal.service.PlayerDataScopeService;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,11 +14,14 @@ import java.util.List;
 public class PlayerHistoryController {
 
     private final PlayerHistoryService playerHistoryService;
+    private final PlayerDataScopeService playerDataScopeService;
 
     public PlayerHistoryController(
-            PlayerHistoryService playerHistoryService) {
+            PlayerHistoryService playerHistoryService,
+            PlayerDataScopeService playerDataScopeService) {
 
         this.playerHistoryService = playerHistoryService;
+        this.playerDataScopeService = playerDataScopeService;
     }
 
     @GetMapping("/{playerId}/history")
