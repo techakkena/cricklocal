@@ -1,6 +1,7 @@
 package com.cricklocal.service;
 
 import com.cricklocal.dto.PermissionItemResponse;
+import com.cricklocal.dto.RoleDefaultPermissionsResponse;
 import com.cricklocal.dto.UserPermissionResponse;
 import com.cricklocal.entity.PermissionAction;
 import com.cricklocal.entity.PermissionModule;
@@ -530,6 +531,116 @@ public class PermissionService {
 
         userPermissionOverrideRepository
                 .deleteByUser_Id(user.getId());
+    }
+
+    /**
+     * Return the configurable default permission matrix for ADMIN or PLAYER.
+     */
+    public RoleDefaultPermissionsResponse getRoleDefaultPermissions(
+            UserRole role) {
+
+        validateConfigurableRole(role);
+
+        List<PermissionModule> modules =
+                permissionModuleRepository.findByActiveTrueOrderByIdAsc();
+
+        Map<String, Boolean> defaults = new HashMap<>();
+
+        for (RolePermission permission : rolePermissionRepository.findByRole(role)) {
+            String key = buildPermissionKey(
+                    permission.getModule().getModuleKey(),
+                    permission.getAction()
+            );
+            defaults.put(key, Boolean.TRUE.equals(permission.getAllowed()));
+        }
+
+        List<PermissionItemResponse> permissions =
+                modules.stream()
+                        .flatMap(module ->
+                                java.util.Arrays.stream(PermissionAction.values())
+                                        .map(action -> {
+                                            String key = buildPermissionKey(
+                                                    module.getModuleKey(),
+                                                    action
+                                            );
+                                            boolean allowed = Boolean.TRUE.equals(
+                                                    defaults.get(key)
+                                            );
+
+                                            return new PermissionItemResponse(
+                                                    module.getModuleKey(),
+                                                    module.getModuleName(),
+                                                    action,
+                                                    allowed,
+                                                    null,
+                                                    allowed
+                                            );
+                                        })
+                        )
+                        .toList();
+
+        return new RoleDefaultPermissionsResponse(role, permissions);
+    }
+
+    /**
+     * Change one role default. Users with no individual override inherit
+     * this value immediately; explicit user overrides remain untouched.
+     */
+    @Transactional
+    public RoleDefaultPermissionsResponse updateRoleDefaultPermission(
+            UserRole role,
+            String moduleKey,
+            PermissionAction action,
+            Boolean allowed) {
+
+        validateConfigurableRole(role);
+
+        if (moduleKey == null || moduleKey.isBlank()) {
+            throw new IllegalArgumentException("Module key is required");
+        }
+        if (action == null) {
+            throw new IllegalArgumentException("Permission action is required");
+        }
+        if (allowed == null) {
+            throw new IllegalArgumentException("Allowed value is required");
+        }
+
+        PermissionModule module = permissionModuleRepository
+                .findByModuleKey(moduleKey)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Permission module not found: " + moduleKey
+                        )
+                );
+
+        if (!Boolean.TRUE.equals(module.getActive())) {
+            throw new IllegalArgumentException(
+                    "Permission module is inactive: " + moduleKey
+            );
+        }
+
+        RolePermission rolePermission = rolePermissionRepository
+                .findByRoleAndModule_ModuleKeyAndAction(role, moduleKey, action)
+                .orElseGet(() -> {
+                    RolePermission created = new RolePermission();
+                    created.setRole(role);
+                    created.setModule(module);
+                    created.setAction(action);
+                    return created;
+                });
+
+        rolePermission.setAllowed(allowed);
+        rolePermissionRepository.save(rolePermission);
+
+        return getRoleDefaultPermissions(role);
+    }
+
+    private void validateConfigurableRole(UserRole role) {
+        if (role != UserRole.ADMIN && role != UserRole.PLAYER) {
+            throw new IllegalArgumentException(
+                    "Only ADMIN and PLAYER role defaults can be configured"
+            );
+        }
     }
 
     /**
