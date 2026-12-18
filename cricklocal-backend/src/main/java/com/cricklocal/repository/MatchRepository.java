@@ -18,6 +18,18 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
             Integer matchNumber
     );
 
+    @Query("""
+        select distinct mt.match
+        from MatchTeam mt, TeamPlayer tp
+        where tp.player = :player
+          and tp.active = true
+          and mt.team = tp.team
+        order by mt.match.scheduledAt desc, mt.match.id desc
+        """)
+    List<Match> findMatchesForActivePlayerTeams(
+            @Param("player") com.cricklocal.entity.Player player
+    );
+
     List<Match> findBySeriesOrderByMatchNumberAsc(Series series);
 
     @Query("""
