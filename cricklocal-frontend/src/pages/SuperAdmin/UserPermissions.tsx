@@ -21,6 +21,15 @@ const ACTIONS: PermissionAction[] = [
   "APPROVE",
 ];
 
+const PLAYER_ALLOWED_DEFAULT_MODULES = [
+  "DASHBOARD",
+  "TEAMS",
+  "SERIES",
+  "MATCHES",
+  "SCORECARDS",
+  "HISTORY",
+];
+
 type PendingChanges = Record<string, boolean | null>;
 
 const MODULE_GROUPS: Record<string, string[]> = {
@@ -893,27 +902,38 @@ export default function UserPermissions() {
 
                                 const pending =
                                   hasPendingChange(key);
+                                const restrictedByPlayerPolicy =
+                                  permissions?.role === "PLAYER" &&
+                                  (action !== "VIEW" ||
+                                    !PLAYER_ALLOWED_DEFAULT_MODULES.includes(
+                                      modulePermission.moduleKey,
+                                    ));
 
                                 return (
                                   <td
                                     key={action}
                                     className="px-3 py-4 text-center"
                                   >
-                                    <PermissionControl
-                                      permission={displayed}
-                                      pending={pending}
-                                      disabled={saving}
-                                      onToggle={() =>
-                                        togglePermission(
-                                          permission
-                                        )
-                                      }
-                                      onReset={() =>
-                                        resetPermission(
-                                          permission
-                                        )
-                                      }
-                                    />
+                                    {restrictedByPlayerPolicy ? (
+                                      <span
+                                        className="inline-flex min-w-[88px] justify-center rounded-full bg-gray-100 px-3 py-1.5 text-[11px] font-semibold text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                                        title="PLAYER accounts are read-only and limited to team-scoped cricket modules."
+                                      >
+                                        Restricted
+                                      </span>
+                                    ) : (
+                                      <PermissionControl
+                                        permission={displayed}
+                                        pending={pending}
+                                        disabled={saving}
+                                        onToggle={() =>
+                                          togglePermission(permission)
+                                        }
+                                        onReset={() =>
+                                          resetPermission(permission)
+                                        }
+                                      />
+                                    )}
                                   </td>
                                 );
                               })}
