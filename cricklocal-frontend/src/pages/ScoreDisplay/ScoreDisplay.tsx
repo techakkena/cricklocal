@@ -272,7 +272,10 @@ function getCurrentOverDeliveries(
       overNumber?: number;
     };
 
-    return item.overNumber === overNumber;
+    return (
+      item.overNumber === overNumber &&
+      item.wicketType !== "RETIRED_HURT"
+    );
   });
 }
 
