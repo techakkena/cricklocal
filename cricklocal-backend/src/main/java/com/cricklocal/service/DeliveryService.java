@@ -365,6 +365,14 @@ public class DeliveryService {
                         Long inningsId,
                         RecordDeliveryRequest request) {
 
+                // Retirement hurt changes batter status only; it is never a delivery.
+                if (request != null
+                        && Boolean.TRUE.equals(request.getWicket())
+                        && request.getWicketType() == WicketType.RETIRED_HURT) {
+                        throw new IllegalArgumentException(
+                                "Retired hurt must be recorded as a batter status change, not as a delivery");
+                }
+
                 // 1. Find innings
                  Innings initialInnings = inningsRepository.findById(inningsId)
                         .orElseThrow(() ->
@@ -536,24 +544,12 @@ public class DeliveryService {
                 // 18. Validate extra runs
                 validateExtras(request);
 
-                // Retirement hurt is a batter-status change, not a delivery.
-                if (Boolean.TRUE.equals(request.getWicket())
-                        && request.getWicketType() == WicketType.RETIRED_HURT) {
-                        throw new IllegalArgumentException(
-                                "Retired hurt must be recorded as a batter status change, not as a delivery");
-                }
-
                 // 18. Validate wicket information
                 validateWicket(request, innings);
 
                 // 19. Calculate delivery values
-                boolean retiredHurt =
-                        Boolean.TRUE.equals(request.getWicket())
-                                && request.getWicketType() == WicketType.RETIRED_HURT;
-
                 boolean legalDelivery =
-                        !retiredHurt
-                                && request.getExtraType() != ExtraType.WIDE
+                        request.getExtraType() != ExtraType.WIDE
                                 && request.getExtraType() != ExtraType.NO_BALL;
 
                 int totalRuns =
