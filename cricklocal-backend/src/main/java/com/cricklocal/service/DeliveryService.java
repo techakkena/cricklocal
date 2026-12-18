@@ -95,6 +95,254 @@ public class DeliveryService {
         this.shortRunAdjustmentRepository = shortRunAdjustmentRepository;
     }
 
+    /**
+     * Record a temporary retirement due to injury without creating a Delivery.
+     * The replacement enters at the retiring batter's end; the over, ball
+     * count, score, wicket count and bowler statistics remain unchanged.
+     */
+    @Transactional
+    public void retireHurt(
+            Long inningsId,
+            Long retiredPlayerId,
+            Long replacementPlayerId) {
+
+        Innings initialInnings = inningsRepository.findById(inningsId)
+                .orElseThrow(() -> new ResourceNotFoundException("Innings not found"));
+
+        Match lockedMatch = matchRepository.findByIdForUpdate(
+                        initialInnings.getMatch().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Match not found"));
+
+        if (lockedMatch.getStatus() == MatchStatus.COMPLETED
+                || lockedMatch.getStatus() == MatchStatus.ABANDONED
+                || lockedMatch.getStatus() == MatchStatus.CANCELLED) {
+            throw new IllegalStateException(
+                    "Cannot change retired batter status for a completed, abandoned, or cancelled match");
+        }
+
+        Innings innings = inningsRepository.findById(inningsId)
+                .orElseThrow(() -> new ResourceNotFoundException("Innings not found"));
+
+        if (innings.getStatus() != InningsStatus.LIVE) {
+            throw new IllegalArgumentException("Innings is not live");
+        }
+
+        if (retiredPlayerId == null || replacementPlayerId == null) {
+            throw new IllegalArgumentException(
+                    "Retiring batter and replacement batter are required");
+        }
+
+        if (retiredPlayerId.equals(replacementPlayerId)) {
+            throw new IllegalArgumentException(
+                    "The replacement batter must be different from the retiring batter");
+        }
+
+        InningsState state = inningsStateRepository
+                .findByInnings(innings)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Innings state not found"));
+
+        Player retiredPlayer = playerRepository.findById(retiredPlayerId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Retiring batter not found"));
+
+        Player replacementPlayer = playerRepository.findById(replacementPlayerId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Replacement batter not found"));
+
+        boolean retiringStriker =
+                state.getStriker() != null
+                        && state.getStriker().getId().equals(retiredPlayerId);
+        boolean retiringNonStriker =
+                state.getNonStriker() != null
+                        && state.getNonStriker().getId().equals(retiredPlayerId);
+
+        if (!retiringStriker && !retiringNonStriker) {
+            throw new IllegalArgumentException(
+                    "Only the current striker or non-striker can retire hurt");
+        }
+
+        Player otherCurrentBatter =
+                retiringStriker ? state.getNonStriker() : state.getStriker();
+
+        if (otherCurrentBatter != null
+                && otherCurrentBatter.getId().equals(replacementPlayerId)) {
+            throw new IllegalArgumentException(
+                    "Replacement batter is already at the crease");
+        }
+
+        MatchLineup retiredLineup = matchLineupRepository
+                .findByMatchAndPlayer(innings.getMatch(), retiredPlayer)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Retiring batter is not in the match lineup"));
+
+        MatchLineup replacementLineup = matchLineupRepository
+                .findByMatchAndPlayer(innings.getMatch(), replacementPlayer)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Replacement batter is not in the match lineup"));
+
+        if (!retiredLineup.getTeam().getId()
+                .equals(innings.getBattingTeam().getId())
+                || !Boolean.TRUE.equals(retiredLineup.getPlaying())) {
+            throw new IllegalArgumentException(
+                    "Retiring batter must be in the batting team's playing XI");
+        }
+
+        if (!replacementLineup.getTeam().getId()
+                .equals(innings.getBattingTeam().getId())
+                || !Boolean.TRUE.equals(replacementLineup.getPlaying())) {
+            throw new IllegalArgumentException(
+                    "Replacement batter must be in the batting team's playing XI");
+        }
+
+        Set<Long> appearedPlayerIds = new HashSet<>();
+        for (Delivery delivery :
+                deliveryRepository.findByInningsOrderByDeliveryNumberAsc(innings)) {
+            if (delivery.getBatter() != null) {
+                appearedPlayerIds.add(delivery.getBatter().getId());
+            }
+            if (delivery.getNonStriker() != null) {
+                appearedPlayerIds.add(delivery.getNonStriker().getId());
+            }
+        }
+
+        for (BattingInnings battingInnings :
+                battingInningsService.getByInnings(innings)) {
+            appearedPlayerIds.add(battingInnings.getPlayer().getId());
+        }
+
+        if (state.getStriker() != null) {
+            appearedPlayerIds.add(state.getStriker().getId());
+        }
+        if (state.getNonStriker() != null) {
+            appearedPlayerIds.add(state.getNonStriker().getId());
+        }
+
+        Set<Long> activeRetiredHurtPlayerIds =
+                getActiveRetiredHurtPlayerIds(innings);
+
+        boolean replacementPreviouslyBatted =
+                appearedPlayerIds.contains(replacementPlayerId);
+        boolean replacementCanReturn =
+                activeRetiredHurtPlayerIds.contains(replacementPlayerId);
+
+        if (replacementPreviouslyBatted && !replacementCanReturn) {
+            throw new IllegalArgumentException(
+                    "A previous batter can return only if they are retired hurt");
+        }
+
+        if (!replacementPreviouslyBatted
+                && innings.getMatch().getFormat() == MatchFormat.CUSTOM
+                && appearedPlayerIds.size()
+                        >= innings.getMatch().getMaxPlayersPerTeam()) {
+            throw new IllegalArgumentException(
+                    "Maximum batting participants ("
+                            + innings.getMatch().getMaxPlayersPerTeam()
+                            + ") have already been used");
+        }
+
+        BattingInnings retiredBatting = battingInningsService.getOrCreate(
+                innings,
+                retiredPlayer);
+
+        if (Boolean.TRUE.equals(retiredBatting.getDismissed())) {
+            throw new IllegalArgumentException(
+                    "A dismissed batter cannot retire hurt");
+        }
+
+        retiredBatting.setDismissed(false);
+        retiredBatting.setDismissalType(WicketType.RETIRED_HURT.name());
+        retiredBatting.setDismissedByPlayer(null);
+        battingInningsService.save(retiredBatting);
+
+        // Reuse an existing batting row when a retired-hurt batter returns,
+        // preserving their runs, balls faced, boundaries and batting position.
+        BattingInnings replacementBatting = battingInningsService.getOrCreate(
+                innings,
+                replacementPlayer);
+
+        if (Boolean.TRUE.equals(replacementBatting.getDismissed())) {
+            throw new IllegalArgumentException(
+                    "A dismissed batter cannot return to the crease");
+        }
+
+        if (WicketType.RETIRED_HURT.name()
+                .equals(replacementBatting.getDismissalType())) {
+            replacementBatting.setDismissalType(null);
+            replacementBatting.setDismissed(false);
+            replacementBatting.setDismissedByPlayer(null);
+            battingInningsService.save(replacementBatting);
+        }
+
+        // Replace the batter at the same end. No delivery is saved and no
+        // runs, wickets, balls, overs, bowler figures or strike rotation change.
+        if (retiringStriker) {
+            state.setStriker(replacementPlayer);
+        } else {
+            state.setNonStriker(replacementPlayer);
+        }
+        inningsStateRepository.save(state);
+
+        // A different pair is now at the crease, so start a fresh partnership
+        // segment without treating the retirement as a wicket.
+        Partnership activePartnership =
+                partnershipService.getActivePartnership(innings);
+        if (activePartnership != null) {
+            activePartnership.setActive(false);
+            partnershipService.save(activePartnership);
+        }
+        initializePartnershipIfNeeded(innings);
+    }
+
+    private Set<Long> getActiveRetiredHurtPlayerIds(Innings innings) {
+        Set<Long> activeRetiredHurtPlayerIds = new HashSet<>();
+
+        for (Delivery delivery :
+                deliveryRepository.findByInningsOrderByDeliveryNumberAsc(innings)) {
+            boolean retiredHurtEvent =
+                    Boolean.TRUE.equals(delivery.getWicket())
+                            && delivery.getWicketType() == WicketType.RETIRED_HURT;
+
+            // A player appearing in a later delivery has returned to bat.
+            // Do not clear the status on the legacy retirement event itself.
+            if (!retiredHurtEvent) {
+                if (delivery.getBatter() != null) {
+                    activeRetiredHurtPlayerIds.remove(
+                            delivery.getBatter().getId());
+                }
+                if (delivery.getNonStriker() != null) {
+                    activeRetiredHurtPlayerIds.remove(
+                            delivery.getNonStriker().getId());
+                }
+            }
+
+            if (retiredHurtEvent && delivery.getDismissedPlayer() != null) {
+                activeRetiredHurtPlayerIds.add(
+                        delivery.getDismissedPlayer().getId());
+            } else if (Boolean.TRUE.equals(delivery.getWicket())
+                    && delivery.getDismissedPlayer() != null) {
+                activeRetiredHurtPlayerIds.remove(
+                        delivery.getDismissedPlayer().getId());
+            }
+        }
+
+        // New retired-hurt entries are stored on the batter's scorecard row,
+        // not in delivery history.
+        for (BattingInnings battingInnings :
+                battingInningsService.getByInnings(innings)) {
+            if (!Boolean.TRUE.equals(battingInnings.getDismissed())
+                    && WicketType.RETIRED_HURT.name()
+                            .equals(battingInnings.getDismissalType())) {
+                activeRetiredHurtPlayerIds.add(
+                        battingInnings.getPlayer().getId());
+            }
+        }
+
+        return activeRetiredHurtPlayerIds;
+    }
+
     @Transactional
     public DeliveryResponse recordDelivery(
                         Long inningsId,
