@@ -45,6 +45,7 @@ import PublicSeriesDisplay from "./pages/PublicSeriesDisplay";
 
 import SuperAdminRoute from "./components/auth/SuperAdminRoute";
 import UserPermissions from "./pages/SuperAdmin/UserPermissions";
+import AdminUsers from "./pages/AdminUsers";
 
 function AdminWorkspaceRoute({
   children,
@@ -54,6 +55,32 @@ function AdminWorkspaceRoute({
   const { user } = useAuth();
 
   if (user?.role === "PLAYER") {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function AdminPromotionRoute({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <p className="text-sm text-gray-500">Checking admin access...</p>
+      </div>
+    );
+  }
+
+  const allowed =
+    user?.role === "SUPER_ADMIN" ||
+    (user?.role === "ADMIN" && user.adminAccess?.active === true);
+
+  if (!allowed) {
     return <Navigate to="/" replace />;
   }
 
@@ -422,6 +449,16 @@ function AppContent() {
               description="Configure CricketLocal application settings."
             />,
           )}
+        />
+
+        {/* Admin user promotion */}
+        <Route
+          path="/admin/users"
+          element={
+            <AdminPromotionRoute>
+              <AdminUsers />
+            </AdminPromotionRoute>
+          }
         />
 
         {/* Super Admin */}
