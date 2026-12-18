@@ -12,6 +12,8 @@ import com.cricklocal.repository.MatchLineupRepository;
 import com.cricklocal.repository.PlayerRepository;
 import com.cricklocal.repository.TeamPlayerRepository;
 import com.cricklocal.repository.TeamRepository;
+import com.cricklocal.service.PlayerDataScopeService;
+import org.springframework.security.core.Authentication;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,17 +37,20 @@ public class TeamPlayerController {
     private final PlayerRepository playerRepository;
     private final TeamPlayerRepository teamPlayerRepository;
     private final MatchLineupRepository matchLineupRepository;
+    private final PlayerDataScopeService playerDataScopeService;
 
     public TeamPlayerController(
             TeamRepository teamRepository,
             PlayerRepository playerRepository,
             TeamPlayerRepository teamPlayerRepository,
-            MatchLineupRepository matchLineupRepository) {
+            MatchLineupRepository matchLineupRepository,
+            PlayerDataScopeService playerDataScopeService) {
 
         this.teamRepository = teamRepository;
         this.playerRepository = playerRepository;
         this.teamPlayerRepository = teamPlayerRepository;
         this.matchLineupRepository = matchLineupRepository;
+        this.playerDataScopeService = playerDataScopeService;
     }
 
     @PostMapping("/{teamId}/players/{playerId}")
@@ -185,7 +190,10 @@ public class TeamPlayerController {
     @GetMapping("/{teamId}/players")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<TeamRosterPlayerResponse> getTeamPlayers(
-            @PathVariable Long teamId) {
+            @PathVariable Long teamId,
+            Authentication authentication) {
+
+        playerDataScopeService.requireTeamAccess(teamId, authentication);
 
         Team team = teamRepository.findById(teamId)
                 .orElseThrow(() ->
@@ -201,7 +209,10 @@ public class TeamPlayerController {
     @GetMapping("/{teamId}/captain")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public ResponseEntity<TeamCaptainResponse> getCaptain(
-                @PathVariable Long teamId) {
+                @PathVariable Long teamId,
+                Authentication authentication) {
+
+        playerDataScopeService.requireTeamAccess(teamId, authentication);
 
         Team team = teamRepository.findById(teamId)
                 .orElseThrow(() ->
