@@ -11876,10 +11876,11 @@ class CricklocalBackendApplicationTests {
         // 3. Super Admin cannot grant PLAYER -> TEAMS -> CREATE.
         //    PLAYER accounts are intentionally read-only.
         // ---------------------------------------------------------
+        User playerForPermissionCheck = player;
         Assertions.assertThrows(
                 IllegalArgumentException.class,
                 () -> permissionService.updateUserPermission(
-                        player,
+                        playerForPermissionCheck,
                         "TEAMS",
                         PermissionAction.CREATE,
                         true
