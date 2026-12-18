@@ -8429,6 +8429,9 @@ class CricklocalBackendApplicationTests {
                 throws Exception {
 
         User admin = createPlayerRegistrationTestUser();
+        admin.setRole(UserRole.ADMIN);
+        admin.setActive(true);
+        admin = userRepository.saveAndFlush(admin);
 
         adminAccessService.activateAdminAccess(
                 admin,
@@ -9202,6 +9205,9 @@ class CricklocalBackendApplicationTests {
     void adminShouldBeAbleToViewPlayerRegistrations() throws Exception {
 
         User admin = createPlayerRegistrationTestUser();
+        admin.setRole(UserRole.ADMIN);
+        admin.setActive(true);
+        admin = userRepository.saveAndFlush(admin);
 
         adminAccessService.activateAdminAccess(
                 admin,
@@ -11212,7 +11218,7 @@ class CricklocalBackendApplicationTests {
         String requestBody = """
                 {
                         "moduleKey": "TEAMS",
-                        "action": "CREATE",
+                        "action": "VIEW",
                         "allowed": true
                 }
                 """;
@@ -11243,7 +11249,7 @@ class CricklocalBackendApplicationTests {
                         "$.permissions[?(@.moduleKey=='TEAMS')].action"
                 )
                 .value(
-                        org.hamcrest.Matchers.hasItem("CREATE")
+                        org.hamcrest.Matchers.hasItem("VIEW")
                 )
         )
         .andExpect(
@@ -11272,7 +11278,7 @@ class CricklocalBackendApplicationTests {
                                 .findByUser_IdAndModule_ModuleKeyAndAction(
                                         player.getId(),
                                         "TEAMS",
-                                        PermissionAction.CREATE
+                                        PermissionAction.VIEW
                                 )
                                 .orElseThrow();
 
@@ -11301,7 +11307,7 @@ class CricklocalBackendApplicationTests {
         String enableRequest = """
                 {
                         "moduleKey": "TEAMS",
-                        "action": "CREATE",
+                        "action": "VIEW",
                         "allowed": true
                 }
                 """;
@@ -11328,7 +11334,7 @@ class CricklocalBackendApplicationTests {
         String disableRequest = """
                 {
                         "moduleKey": "TEAMS",
-                        "action": "CREATE",
+                        "action": "VIEW",
                         "allowed": false
                 }
                 """;
@@ -11359,7 +11365,7 @@ class CricklocalBackendApplicationTests {
                         "$.permissions[?(@.moduleKey=='TEAMS')].action"
                 )
                 .value(
-                        org.hamcrest.Matchers.hasItem("CREATE")
+                        org.hamcrest.Matchers.hasItem("VIEW")
                 )
         )
         .andExpect(
@@ -11399,7 +11405,7 @@ class CricklocalBackendApplicationTests {
         String enableRequest = """
                 {
                         "moduleKey": "TEAMS",
-                        "action": "CREATE",
+                        "action": "VIEW",
                         "allowed": true
                 }
                 """;
@@ -11430,7 +11436,7 @@ class CricklocalBackendApplicationTests {
         String resetRequest = """
                 {
                         "moduleKey": "TEAMS",
-                        "action": "CREATE",
+                        "action": "VIEW",
                         "allowed": null
                 }
                 """;
@@ -11461,7 +11467,7 @@ class CricklocalBackendApplicationTests {
                         "$.permissions[?(@.moduleKey=='TEAMS')].action"
                 )
                 .value(
-                        org.hamcrest.Matchers.hasItem("CREATE")
+                        org.hamcrest.Matchers.hasItem("VIEW")
                 )
         )
         .andExpect(
@@ -11477,7 +11483,7 @@ class CricklocalBackendApplicationTests {
                         "$.permissions[?(@.moduleKey=='TEAMS')].effective"
                 )
                 .value(
-                        org.hamcrest.Matchers.hasItem(false)
+                        org.hamcrest.Matchers.hasItem(true)
                 )
         );
    }
@@ -11501,7 +11507,7 @@ class CricklocalBackendApplicationTests {
         String enableTeamsCreate = """
                 {
                         "moduleKey": "TEAMS",
-                        "action": "CREATE",
+                        "action": "VIEW",
                         "allowed": true
                 }
                 """;
@@ -11525,7 +11531,7 @@ class CricklocalBackendApplicationTests {
         String enableSeriesCreate = """
                 {
                         "moduleKey": "SERIES",
-                        "action": "CREATE",
+                        "action": "VIEW",
                         "allowed": true
                 }
                 """;
@@ -11601,7 +11607,7 @@ class CricklocalBackendApplicationTests {
                         "$.permissions[?(@.moduleKey=='TEAMS')].effective"
                 )
                 .value(
-                        org.hamcrest.Matchers.hasItem(false)
+                        org.hamcrest.Matchers.hasItem(true)
                 )
         )
         .andExpect(
@@ -11609,7 +11615,7 @@ class CricklocalBackendApplicationTests {
                         "$.permissions[?(@.moduleKey=='SERIES')].effective"
                 )
                 .value(
-                        org.hamcrest.Matchers.hasItem(false)
+                        org.hamcrest.Matchers.hasItem(true)
                 )
         );
    }
@@ -11870,34 +11876,31 @@ class CricklocalBackendApplicationTests {
         .andExpect(status().isForbidden());
 
         // ---------------------------------------------------------
-        // 3. Super Admin grants PLAYER -> TEAMS -> CREATE
+        // 3. Super Admin cannot grant PLAYER -> TEAMS -> CREATE.
+        //    PLAYER accounts are intentionally read-only.
         // ---------------------------------------------------------
-        permissionService.updateUserPermission(
-                player,
-                "TEAMS",
-                PermissionAction.CREATE,
-                true
+        Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> permissionService.updateUserPermission(
+                        player,
+                        "TEAMS",
+                        PermissionAction.CREATE,
+                        true
+                )
         );
 
-        userRepository.flush();
-
-        // Verify override was actually persisted
-        UserPermissionOverride enabledOverride =
+        Assertions.assertTrue(
                 userPermissionOverrideRepository
                         .findByUser_IdAndModule_ModuleKeyAndAction(
                                 player.getId(),
                                 "TEAMS",
                                 PermissionAction.CREATE
                         )
-                        .orElseThrow();
-
-        Assertions.assertEquals(
-                Boolean.TRUE,
-                enabledOverride.getAllowed()
+                        .isEmpty()
         );
 
         // ---------------------------------------------------------
-        // 4. PLAYER can now create a team
+        // 4. PLAYER remains unable to create a team
         // ---------------------------------------------------------
         mockMvc.perform(
                 post("/api/teams")
@@ -11924,7 +11927,7 @@ class CricklocalBackendApplicationTests {
                                         )
                                 ))
         )
-        .andExpect(status().isCreated());
+        .andExpect(status().isForbidden());
 
         // ---------------------------------------------------------
         // 5. Reset PLAYER -> TEAMS -> CREATE
