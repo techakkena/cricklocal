@@ -59,3 +59,33 @@ test("excludes non-playing players, other-team players and current batters", () 
     [1, 6],
   );
 });
+
+
+test("allows an active retired-hurt batter to return without opening another batting place", () => {
+  const lineup = Array.from({ length: 5 }, (_, index) => ({
+    playerId: index + 1,
+    teamId: 100,
+    playing: true,
+  }));
+
+  const deliveries = [
+    { batterId: 1, nonStrikerId: 2, dismissedPlayerId: null },
+    { batterId: 3, nonStrikerId: 1, dismissedPlayerId: null },
+  ];
+
+  const options = getNextBatterOptions(
+    lineup,
+    100,
+    deliveries,
+    3,
+    1,
+    3,
+    [2],
+    [1, 2, 3],
+  );
+
+  assert.deepEqual(
+    options.map((player) => player.playerId),
+    [2],
+  );
+});
