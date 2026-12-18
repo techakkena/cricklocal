@@ -46,6 +46,20 @@ import PublicSeriesDisplay from "./pages/PublicSeriesDisplay";
 import SuperAdminRoute from "./components/auth/SuperAdminRoute";
 import UserPermissions from "./pages/SuperAdmin/UserPermissions";
 
+function AdminWorkspaceRoute({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { user } = useAuth();
+
+  if (user?.role === "PLAYER") {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
 
@@ -166,9 +180,11 @@ function AppContent() {
         <Route
           path="/teams"
           element={
-            <PermissionRoute requirements={[{ moduleKey: "TEAMS" }]}>
-              <Teams />
-            </PermissionRoute>
+            <AdminWorkspaceRoute>
+              <PermissionRoute requirements={[{ moduleKey: "TEAMS" }]}>
+                <Teams />
+              </PermissionRoute>
+            </AdminWorkspaceRoute>
           }
         />
         <Route
@@ -201,7 +217,11 @@ function AppContent() {
         />
         <Route
           path="/series"
-          element={withViewPermission("SERIES", <Series />)}
+          element={
+            <AdminWorkspaceRoute>
+              {withViewPermission("SERIES", <Series />)}
+            </AdminWorkspaceRoute>
+          }
         />
         <Route
           path="/series/:seriesId"
@@ -213,7 +233,11 @@ function AppContent() {
         />
         <Route
           path="/matches"
-          element={withViewPermission("MATCHES", <Matches />)}
+          element={
+            <AdminWorkspaceRoute>
+              {withViewPermission("MATCHES", <Matches />)}
+            </AdminWorkspaceRoute>
+          }
         />
         <Route
           path="/matches/:matchId"
@@ -348,24 +372,32 @@ function AppContent() {
 
         <Route
           path="/history/players"
-          element={withViewPermission(
+          element={
+            <AdminWorkspaceRoute>
+              {withViewPermission(
             "HISTORY",
             <PlaceholderPage
               title="Player History"
               description="Browse player match history and career activity."
             />,
-          )}
+              )}
+            </AdminWorkspaceRoute>
+          }
         />
 
         <Route
           path="/history/teams"
-          element={withViewPermission(
+          element={
+            <AdminWorkspaceRoute>
+              {withViewPermission(
             "HISTORY",
             <PlaceholderPage
               title="Team History"
               description="Browse team history and past performances."
             />,
-          )}
+              )}
+            </AdminWorkspaceRoute>
+          }
         />
 
         {/* Settings */}
