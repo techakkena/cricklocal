@@ -1729,6 +1729,7 @@ export default function ScoreDisplay() {
                           (delivery) => delivery.inningsId === innings.inningsId,
                         )}
                         adjustments={innings.shortRunAdjustments ?? []}
+                        theme={darkMode ? "dark" : "light"}
                       />
                       {/* Innings Summary */}
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
