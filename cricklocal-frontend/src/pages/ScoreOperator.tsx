@@ -1304,7 +1304,9 @@ const handleMultiRunExtra = async (extraRuns: number) => {
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-gray-800 dark:text-white">
-                  Record Wicket
+                  {selectedWicketType === "RETIRED_HURT"
+                    ? "Record Retired Hurt"
+                    : "Record Wicket"}
                 </h3>
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                   {selectedWicketType === "RETIRED_HURT"
@@ -1333,7 +1335,9 @@ const handleMultiRunExtra = async (extraRuns: number) => {
             {/* Wicket Type */}
             <div>
               <label className="mb-2 block text-xs font-medium text-gray-700 dark:text-gray-300">
-                Wicket Type
+                {selectedWicketType === "RETIRED_HURT"
+                  ? "Batter Status"
+                  : "Wicket Type"}
               </label>
 
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -1369,7 +1373,9 @@ const handleMultiRunExtra = async (extraRuns: number) => {
             {/* Dismissed Player */}
             <div className="mt-4">
               <label className="mb-2 block text-xs font-medium text-gray-700 dark:text-gray-300">
-                Dismissed Player
+                {selectedWicketType === "RETIRED_HURT"
+                  ? "Batter to Retire"
+                  : "Dismissed Player"}
               </label>
 
               <select
