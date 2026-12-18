@@ -228,9 +228,9 @@ export default function ScoreOperator() {
     }
 
     const lastDelivery =
-      updatedDeliveries.length > 0
-        ? updatedDeliveries[updatedDeliveries.length - 1]
-        : null;
+      [...updatedDeliveries]
+        .reverse()
+        .find((delivery) => delivery.wicketType !== "RETIRED_HURT") ?? null;
 
     setDeliveries(updatedDeliveries);
     setReviewDeliveries((current) => [
@@ -378,9 +378,9 @@ export default function ScoreOperator() {
             setDeliveries(initialDeliveries);
 
             const lastDelivery =
-              initialDeliveries.length > 0
-                ? initialDeliveries[initialDeliveries.length - 1]
-                : null;
+              [...initialDeliveries]
+                .reverse()
+                .find((delivery) => delivery.wicketType !== "RETIRED_HURT") ?? null;
 
             const overWaitingForBowler =
               state.currentOver > 1 &&
