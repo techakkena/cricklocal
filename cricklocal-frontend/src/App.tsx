@@ -281,13 +281,17 @@ function AppContent() {
         />
                 <Route
           path="/matches/history"
-          element={withViewPermission(
-            "HISTORY",
-            <PlaceholderPage
-              title="Match History"
-              description="Browse completed and historical matches."
-            />,
-          )}
+          element={
+            <AdminWorkspaceRoute>
+              {withViewPermission(
+                "HISTORY",
+                <PlaceholderPage
+                  title="Match History"
+                  description="Browse completed and historical matches."
+                />,
+              )}
+            </AdminWorkspaceRoute>
+          }
         />
 
         {/* Match */}
@@ -304,13 +308,17 @@ function AppContent() {
 
         <Route
           path="/scorecards"
-          element={withViewPermission(
-            "SCORECARDS",
-            <PlaceholderPage
-              title="Scorecards"
-              description="View complete match scorecards and results."
-            />,
-          )}
+          element={
+            <AdminWorkspaceRoute>
+              {withViewPermission(
+                "SCORECARDS",
+                <PlaceholderPage
+                  title="Scorecards"
+                  description="View complete match scorecards and results."
+                />,
+              )}
+            </AdminWorkspaceRoute>
+          }
         />
 
         {/* Statistics */}
@@ -361,13 +369,17 @@ function AppContent() {
         {/* History */}
         <Route
           path="/history/matches"
-          element={withViewPermission(
-            "HISTORY",
-            <PlaceholderPage
-              title="Match History"
-              description="Browse CricketLocal match history."
-            />,
-          )}
+          element={
+            <AdminWorkspaceRoute>
+              {withViewPermission(
+                "HISTORY",
+                <PlaceholderPage
+                  title="Match History"
+                  description="Browse CricketLocal match history."
+                />,
+              )}
+            </AdminWorkspaceRoute>
+          }
         />
 
         <Route
