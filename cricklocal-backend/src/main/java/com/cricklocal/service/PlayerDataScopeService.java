@@ -78,9 +78,16 @@ public class PlayerDataScopeService {
             throw new AccessDeniedException("PLAYER access is required");
         }
 
-        return playerRepository.findByUser(user)
+        Player player = playerRepository.findByUser(user)
                 .orElseThrow(() -> new AccessDeniedException(
                         "Your login is not linked to a player profile. Please contact your team administrator."));
+
+        if (!Boolean.TRUE.equals(player.getActive())) {
+            throw new AccessDeniedException(
+                    "Your player profile is inactive. Please contact your team administrator.");
+        }
+
+        return player;
     }
 
     @Transactional(readOnly = true)
