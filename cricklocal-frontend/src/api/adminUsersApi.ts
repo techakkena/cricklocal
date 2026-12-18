@@ -3,7 +3,7 @@ import { apiGet, apiPost } from "./apiClient";
 export interface AdminPromotionCandidate {
   userId: number;
   displayName: string;
-  email: string;
+  email: string | null;
   role: "PLAYER";
 }
 
