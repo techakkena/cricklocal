@@ -157,7 +157,9 @@ export default function OverByOverReview({
     () =>
       selectedInnings
         ? deliveries.filter(
-            (delivery) => delivery.inningsId === selectedInnings.inningsId,
+            (delivery) =>
+              delivery.inningsId === selectedInnings.inningsId &&
+              delivery.wicketType !== "RETIRED_HURT",
           )
         : [],
     [deliveries, selectedInnings],
