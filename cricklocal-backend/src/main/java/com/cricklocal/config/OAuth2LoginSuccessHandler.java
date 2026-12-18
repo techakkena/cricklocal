@@ -43,7 +43,20 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 
         OAuth2User oauth2User = (OAuth2User) authentication.getPrincipal();
 
-        User user = authenticationService.processGoogleLogin(oauth2User);
+        User user;
+        try {
+            user = authenticationService.processGoogleLogin(oauth2User);
+        } catch (IllegalArgumentException registrationException) {
+            // Do not leave a partially authenticated provider session behind
+            // when a non-Gmail address attempts a first-time registration.
+            SecurityContextHolder.clearContext();
+            jakarta.servlet.http.HttpSession session = request.getSession(false);
+            if (session != null) {
+                session.invalidate();
+            }
+            response.sendRedirect(frontendUrl + "/signin?error=GMAIL_ONLY");
+            return;
+        }
 
         if (user.getAccountStatus() == UserAccountStatus.BLOCKED
                 || !Boolean.TRUE.equals(user.getActive())) {
