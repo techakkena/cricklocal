@@ -50,22 +50,24 @@ public class PermissionAuthorizationService {
             return false;
         }
 
-        // Player accounts are read-only and use a deliberately small set of
-        // team-scoped modules. Admin/global management modules remain denied
-        // even if a legacy PLAYER role-default row enabled them.
-        if (user.getRole() == UserRole.PLAYER) {
+        // PLAYER and VIEWER are read-only platform roles. The role policy
+        // overrides stale role defaults and user-specific permission rows.
+        if (user.getRole() == UserRole.PLAYER
+                || user.getRole() == UserRole.VIEWER) {
             if (action != PermissionAction.VIEW) {
                 return false;
             }
 
-            if (!java.util.Set.of(
-                    "DASHBOARD",
-                    "TEAMS",
-                    "SERIES",
-                    "MATCHES",
-                    "SCORECARDS",
-                    "HISTORY"
-            ).contains(moduleKey)) {
+            java.util.Set<String> allowedModules = user.getRole() == UserRole.PLAYER
+                    ? java.util.Set.of(
+                            "DASHBOARD", "TEAMS", "PLAYERS", "SERIES",
+                            "MATCHES", "SCORECARDS", "HISTORY")
+                    : java.util.Set.of(
+                            "DASHBOARD", "PLAYERS", "MATCHES",
+                            "MATCH_PREPARATION", "MATCH_CENTER",
+                            "LIVE_SCORING", "SCORECARDS", "HISTORY");
+
+            if (!allowedModules.contains(moduleKey)) {
                 return false;
             }
         }

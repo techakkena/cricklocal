@@ -67,7 +67,7 @@ public class SeriesController {
     public List<SeriesResponse> getAllSeries(Authentication authentication) {
         List<SeriesResponse> allSeries = seriesService.getAllSeries();
 
-        if (!playerDataScopeService.isPlayer(authentication)) {
+        if (!playerDataScopeService.isReadOnlyScopedUser(authentication)) {
             return allSeries;
         }
 
@@ -96,6 +96,28 @@ public class SeriesController {
         playerDataScopeService.requireSeriesAccess(seriesId, authentication);
 
         SeriesDetailsResponse response = seriesService.getSeriesDetails(seriesId);
+
+        if (playerDataScopeService.isReadOnlyScopedUser(authentication)) {
+            java.util.Set<Long> accessibleMatchIds =
+                    playerDataScopeService.getAccessibleMatchIds(authentication);
+            response.setMatches(
+                    (response.getMatches() == null
+                            ? List.<com.cricklocal.dto.SeriesMatchResponse>of()
+                            : response.getMatches())
+                            .stream()
+                            .filter(match -> accessibleMatchIds.contains(match.getId()))
+                            .toList()
+            );
+            response.setFixtures(
+                    (response.getFixtures() == null
+                            ? List.<SeriesFixtureResponse>of()
+                            : response.getFixtures())
+                            .stream()
+                            .filter(fixture -> fixture.matchId() != null
+                                    && accessibleMatchIds.contains(fixture.matchId()))
+                            .toList()
+            );
+        }
 
         if (playerDataScopeService.isPlayer(authentication)) {
             Long playerId = playerDataScopeService

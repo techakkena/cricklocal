@@ -24,21 +24,6 @@ public class AdminUserAuthorizationService {
     }
 
     public boolean canPromotePlayers(Authentication authentication) {
-        if (superAdminAuthorizationService.isSuperAdmin(authentication)) {
-            return true;
-        }
-
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
-            return false;
-        }
-
-        User actingUser =
-                authenticationService.getUserForGoogleLogin(oauth2User);
-
-        return actingUser != null
-                && actingUser.getRole() == UserRole.ADMIN
-                && adminAccessService.hasActiveAdminAccess(actingUser);
+        return superAdminAuthorizationService.isSuperAdmin(authentication);
     }
 }

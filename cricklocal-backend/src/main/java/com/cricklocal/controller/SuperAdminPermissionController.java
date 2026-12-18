@@ -99,6 +99,7 @@ public class SuperAdminPermissionController {
                 .stream()
                 .filter(user ->
                         user.getRole() == UserRole.ADMIN
+                                || user.getRole() == UserRole.VIEWER
                                 || user.getRole() == UserRole.PLAYER
                 )
                 .map(permissionService::getUserPermissions)

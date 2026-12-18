@@ -3,6 +3,7 @@ package com.cricklocal.controller;
 import com.cricklocal.dto.InningsStateResponse;
 import com.cricklocal.dto.SetInningsStateRequest;
 import com.cricklocal.service.InningsStateService;
+import com.cricklocal.service.PlayerDataScopeService;
 import com.cricklocal.service.ScoreOperatorAuthorizationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -49,7 +50,8 @@ public class InningsStateController {
 
     @GetMapping("/{inningsId}/state")
     @PreAuthorize(
-        "@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)"
+        "(@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)"
+        + " and (!@playerDataScopeService.isReadOnlyScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication)))"
         + " or @publicScoreDisplayAuthorizationService.canAccessInnings(#p0, #p1)"
         )
         public InningsStateResponse getState(

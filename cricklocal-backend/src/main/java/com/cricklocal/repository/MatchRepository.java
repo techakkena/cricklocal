@@ -34,6 +34,8 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
 
     List<Match> findBySeriesOrderByMatchNumberAsc(Series series);
 
+    List<Match> findByCreatedBy_Id(Long userId);
+
     @Query("""
         select m
         from Match m

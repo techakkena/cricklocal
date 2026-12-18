@@ -24,8 +24,20 @@ const ACTIONS: PermissionAction[] = [
 const PLAYER_ALLOWED_DEFAULT_MODULES = [
   "DASHBOARD",
   "TEAMS",
+  "PLAYERS",
   "SERIES",
   "MATCHES",
+  "SCORECARDS",
+  "HISTORY",
+];
+
+const VIEWER_ALLOWED_DEFAULT_MODULES = [
+  "DASHBOARD",
+  "PLAYERS",
+  "MATCHES",
+  "MATCH_PREPARATION",
+  "MATCH_CENTER",
+  "LIVE_SCORING",
   "SCORECARDS",
   "HISTORY",
 ];
@@ -69,7 +81,7 @@ export default function UserPermissions() {
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<
-    "ALL" | "ADMIN" | "PLAYER"
+    "ALL" | "ADMIN" | "VIEWER" | "PLAYER"
   >("ALL");
 
   const [loadingUsers, setLoadingUsers] = useState(true);
@@ -446,6 +458,10 @@ export default function UserPermissions() {
     (user) => user.role === "PLAYER"
   ).length;
 
+  const viewerCount = users.filter(
+    (user) => user.role === "VIEWER"
+  ).length;
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -462,8 +478,7 @@ export default function UserPermissions() {
           </h1>
 
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Manage module access and permissions for ADMIN and PLAYER
-            users.
+            Manage module access and permissions for ADMIN, VIEWER and PLAYER users.
           </p>
         </div>
 
@@ -540,6 +555,12 @@ export default function UserPermissions() {
         />
 
         <SummaryCard
+          label="Viewers"
+          value={viewerCount}
+          description="VIEWER accounts"
+        />
+
+        <SummaryCard
           label="Pending Changes"
           value={Object.keys(pendingChanges).length}
           description="Unsaved permissions"
@@ -611,7 +632,7 @@ export default function UserPermissions() {
 
             {/* Role Filters */}
             <div className="mt-3 flex gap-2">
-              {(["ALL", "ADMIN", "PLAYER"] as const).map(
+              {(["ALL", "ADMIN", "VIEWER", "PLAYER"] as const).map(
                 (role) => (
                   <button
                     key={role}
@@ -742,7 +763,9 @@ export default function UserPermissions() {
                         <span>
                           {permissions.role === "ADMIN"
                             ? "Administrator"
-                            : "Player"}{" "}
+                            : permissions.role === "VIEWER"
+                              ? "Viewer"
+                              : "Player"}{" "}
                           role defaults
                         </span>
                       </div>
@@ -902,10 +925,17 @@ export default function UserPermissions() {
 
                                 const pending =
                                   hasPendingChange(key);
+                                const role = permissions?.role;
+                                const readOnlyAllowedModules =
+                                  role === "PLAYER"
+                                    ? PLAYER_ALLOWED_DEFAULT_MODULES
+                                    : role === "VIEWER"
+                                      ? VIEWER_ALLOWED_DEFAULT_MODULES
+                                      : null;
                                 const restrictedByPlayerPolicy =
-                                  permissions?.role === "PLAYER" &&
+                                  readOnlyAllowedModules !== null &&
                                   (action !== "VIEW" ||
-                                    !PLAYER_ALLOWED_DEFAULT_MODULES.includes(
+                                    !readOnlyAllowedModules.includes(
                                       modulePermission.moduleKey,
                                     ));
 
@@ -917,7 +947,7 @@ export default function UserPermissions() {
                                     {restrictedByPlayerPolicy ? (
                                       <span
                                         className="inline-flex min-w-[88px] justify-center rounded-full bg-gray-100 px-3 py-1.5 text-[11px] font-semibold text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                                        title="PLAYER accounts are read-only and limited to team-scoped cricket modules."
+                                        title="Read-only roles are restricted to the modules approved for their role."
                                       >
                                         Restricted
                                       </span>
@@ -1110,7 +1140,9 @@ function RoleBadge({
       ? "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
       : role === "SUPER_ADMIN"
         ? "bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-400"
-        : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400";
+        : role === "VIEWER"
+          ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+          : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400";
 
   return (
     <span

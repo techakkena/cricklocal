@@ -3,6 +3,8 @@ package com.cricklocal.controller;
 import com.cricklocal.dto.MatchResultResponse;
 import com.cricklocal.service.MatchResultService;
 import com.cricklocal.service.ScoreOperatorAuthorizationService;
+import com.cricklocal.service.PlayerDataScopeService;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -14,13 +16,16 @@ public class MatchResultController {
 
     private final MatchResultService matchResultService;
     private final ScoreOperatorAuthorizationService operatorAuthorizationService;
+    private final PlayerDataScopeService playerDataScopeService;
 
     public MatchResultController(
             MatchResultService matchResultService,
-            ScoreOperatorAuthorizationService operatorAuthorizationService) {
+            ScoreOperatorAuthorizationService operatorAuthorizationService,
+            PlayerDataScopeService playerDataScopeService) {
 
         this.matchResultService = matchResultService;
         this.operatorAuthorizationService = operatorAuthorizationService;
+        this.playerDataScopeService = playerDataScopeService;
     }
 
     @PostMapping("/{matchId}/complete")
@@ -59,8 +64,9 @@ public class MatchResultController {
     @GetMapping("/{matchId}/result")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public MatchResultResponse getResult(
-            @PathVariable Long matchId) {
-
+            @PathVariable Long matchId,
+            Authentication authentication) {
+        playerDataScopeService.requireMatchAccess(matchId, authentication);
         return matchResultService.getResult(matchId);
     }
 }

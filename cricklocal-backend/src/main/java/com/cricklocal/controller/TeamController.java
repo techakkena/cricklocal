@@ -70,7 +70,7 @@ public class TeamController {
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<TeamResponse> getAllTeams(Authentication authentication) {
 
-        if (playerDataScopeService.isPlayer(authentication)) {
+        if (playerDataScopeService.isReadOnlyScopedUser(authentication)) {
             return teamRepository.findAllById(
                             playerDataScopeService.getAccessibleTeamIds(authentication))
                     .stream()

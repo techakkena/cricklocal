@@ -1,12 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   getEligiblePlayersForAdminPromotion,
+  getActiveAdmins,
   promotePlayerToAdmin,
+  withdrawAdminRole,
 } from "../api/adminUsersApi";
-import type { AdminPromotionCandidate } from "../api/adminUsersApi";
+import type {
+  AdminPromotionCandidate,
+  AdminWithdrawalTarget,
+} from "../api/adminUsersApi";
 
 export default function AdminUsers() {
   const [players, setPlayers] = useState<AdminPromotionCandidate[]>([]);
+  const [admins, setAdmins] = useState<AdminPromotionCandidate[]>([]);
+  const [withdrawalTargets, setWithdrawalTargets] = useState<
+    Record<number, AdminWithdrawalTarget>
+  >({});
+  const [withdrawingUserId, setWithdrawingUserId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [promotingUserId, setPromotingUserId] = useState<number | null>(null);
@@ -18,8 +28,19 @@ export default function AdminUsers() {
     setError("");
 
     try {
-      const result = await getEligiblePlayersForAdminPromotion();
-      setPlayers(result);
+      const [eligiblePlayers, activeAdmins] = await Promise.all([
+        getEligiblePlayersForAdminPromotion(),
+        getActiveAdmins(),
+      ]);
+      setPlayers(eligiblePlayers);
+      setAdmins(activeAdmins);
+      setWithdrawalTargets((current) => {
+        const next = { ...current };
+        activeAdmins.forEach((admin) => {
+          if (!next[admin.userId]) next[admin.userId] = "PLAYER";
+        });
+        return next;
+      });
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load eligible players."
@@ -58,6 +79,10 @@ export default function AdminUsers() {
       setPlayers((current) =>
         current.filter((item) => item.userId !== player.userId)
       );
+      setAdmins((current) => [
+        ...current.filter((item) => item.userId !== player.userId),
+        { ...player, role: "ADMIN" },
+      ]);
       setMessage(
         `${player.displayName} is now an ADMIN. They should refresh CricketLocal or sign in again to load the new role.`
       );
@@ -67,6 +92,40 @@ export default function AdminUsers() {
       );
     } finally {
       setPromotingUserId(null);
+    }
+  }
+
+
+  async function handleWithdraw(admin: AdminPromotionCandidate) {
+    const targetRole = withdrawalTargets[admin.userId] ?? "PLAYER";
+    const confirmed = window.confirm(
+      `Withdraw Admin privileges from ${admin.displayName} and change the role to ${targetRole}? Their Admin-created records will remain available in read-only mode.`
+    );
+    if (!confirmed) return;
+
+    setWithdrawingUserId(admin.userId);
+    setError("");
+    setMessage("");
+    try {
+      await withdrawAdminRole(admin.userId, targetRole);
+      setAdmins((current) =>
+        current.filter((item) => item.userId !== admin.userId)
+      );
+      if (targetRole === "PLAYER") {
+        setPlayers((current) => [
+          ...current.filter((item) => item.userId !== admin.userId),
+          { ...admin, role: "PLAYER" },
+        ]);
+      }
+      setMessage(
+        `${admin.displayName} is now a ${targetRole}. Admin permissions were revoked; eligible records created during the Admin period remain read-only.`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to withdraw Admin privileges."
+      );
+    } finally {
+      setWithdrawingUserId(null);
     }
   }
 
@@ -188,6 +247,79 @@ export default function AdminUsers() {
                         {promotingUserId === player.userId
                           ? "Promoting..."
                           : "Make Admin"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="border-b border-gray-200 p-5 dark:border-gray-800">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+            Current Admin Accounts
+          </h2>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            Withdraw an Admin role and return the account to PLAYER or VIEWER. Existing Admin-created records remain read-only.
+          </p>
+        </div>
+        {loading ? (
+          <div className="px-5 py-10 text-center text-sm text-gray-500">
+            Loading Admin accounts...
+          </div>
+        ) : admins.length === 0 ? (
+          <div className="px-5 py-10 text-center text-sm text-gray-500">
+            No active Admin accounts found.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+              <thead className="bg-gray-50 dark:bg-white/[0.02]">
+                <tr>
+                  <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">Admin</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">Current Role</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">New Role</th>
+                  <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                {admins.map((admin) => (
+                  <tr key={admin.userId}>
+                    <td className="px-5 py-4">
+                      <div className="text-sm font-medium text-gray-900 dark:text-white">{admin.displayName}</div>
+                      <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{admin.email || "No email available"}</div>
+                      <div className="mt-1 text-[11px] text-gray-400">User ID: {admin.userId}</div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className="inline-flex rounded-full bg-purple-100 px-2.5 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">ADMIN</span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <select
+                        value={withdrawalTargets[admin.userId] ?? "PLAYER"}
+                        onChange={(event) =>
+                          setWithdrawalTargets((current) => ({
+                            ...current,
+                            [admin.userId]: event.target.value as AdminWithdrawalTarget,
+                          }))
+                        }
+                        disabled={withdrawingUserId !== null}
+                        className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+                      >
+                        <option value="PLAYER">PLAYER</option>
+                        <option value="VIEWER">VIEWER</option>
+                      </select>
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => void handleWithdraw(admin)}
+                        disabled={withdrawingUserId !== null}
+                        className="inline-flex h-9 items-center justify-center rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900/40 dark:bg-red-900/10 dark:text-red-400"
+                      >
+                        {withdrawingUserId === admin.userId ? "Withdrawing..." : "Withdraw Admin"}
                       </button>
                     </td>
                   </tr>

@@ -3,10 +3,13 @@ package com.cricklocal.entity;
 import com.cricklocal.enums.MatchFormat;
 import com.cricklocal.enums.MatchStatus;
 import jakarta.persistence.*;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
 
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 @Table(name = "matches")
 public class Match {
 
@@ -59,6 +62,11 @@ public class Match {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "stage_id")
     private SeriesStage stage;
+
+    @CreatedBy
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_user_id", updatable = false)
+    private User createdBy;
 
     @PrePersist
     protected void onCreate() {
@@ -155,6 +163,10 @@ public class Match {
 
     public void setAbandonedAt(Instant abandonedAt) {
         this.abandonedAt = abandonedAt;
+    }
+
+    public User getCreatedBy() {
+        return createdBy;
     }
 
     public Instant getCreatedAt() {

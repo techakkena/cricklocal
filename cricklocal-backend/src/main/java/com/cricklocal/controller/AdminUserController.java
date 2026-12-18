@@ -2,6 +2,11 @@ package com.cricklocal.controller;
 
 import com.cricklocal.dto.AdminUserCandidateResponse;
 import com.cricklocal.entity.User;
+import com.cricklocal.entity.UserRole;
+import com.cricklocal.dto.WithdrawAdminRequest;
+import com.cricklocal.service.AuthenticationService;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import com.cricklocal.service.AdminUserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -14,9 +19,13 @@ import java.util.List;
 public class AdminUserController {
 
     private final AdminUserService adminUserService;
+    private final AuthenticationService authenticationService;
 
-    public AdminUserController(AdminUserService adminUserService) {
+    public AdminUserController(
+            AdminUserService adminUserService,
+            AuthenticationService authenticationService) {
         this.adminUserService = adminUserService;
+        this.authenticationService = authenticationService;
     }
 
     @GetMapping
@@ -26,11 +35,17 @@ public class AdminUserController {
     }
 
     @GetMapping("/eligible-players")
-    @PreAuthorize("@adminUserAuthorizationService.canPromotePlayers(authentication)")
+    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
     public ResponseEntity<List<AdminUserCandidateResponse>> getEligiblePlayersForAdminPromotion() {
         return ResponseEntity.ok(
                 adminUserService.getEligiblePlayersForAdminPromotion()
         );
+    }
+
+    @GetMapping("/admins")
+    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
+    public ResponseEntity<List<AdminUserCandidateResponse>> getAdministrators() {
+        return ResponseEntity.ok(adminUserService.getAdministrators());
     }
 
     @PostMapping("/{userId}/block")
@@ -54,12 +69,40 @@ public class AdminUserController {
     }
 
     @PostMapping("/{userId}/approve-admin")
-    @PreAuthorize("@adminUserAuthorizationService.canPromotePlayers(authentication)")
+    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
     public ResponseEntity<User> approveAdmin(
-            @PathVariable Long userId) {
+            @PathVariable Long userId,
+            Authentication authentication) {
 
         return ResponseEntity.ok(
-                adminUserService.approveAdmin(userId)
+                adminUserService.approveAdmin(userId, currentUser(authentication))
         );
+    }
+
+    @PostMapping("/{userId}/withdraw-admin")
+    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
+    public ResponseEntity<User> withdrawAdmin(
+            @PathVariable Long userId,
+            @RequestBody WithdrawAdminRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                adminUserService.withdrawAdmin(
+                        userId,
+                        request.targetRole(),
+                        currentUser(authentication)
+                )
+        );
+    }
+
+    private User currentUser(Authentication authentication) {
+        if (authentication == null
+                || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
+            throw new IllegalStateException("Authenticated Super Admin could not be resolved");
+        }
+        User user = authenticationService.getUserForGoogleLogin(oauth2User);
+        if (user == null || user.getRole() != UserRole.SUPER_ADMIN) {
+            throw new IllegalStateException("Only Super Admin can change user roles");
+        }
+        return user;
     }
 }

@@ -70,7 +70,7 @@ public class MatchController {
     public List<MatchResponse> getAllMatches(Authentication authentication) {
         List<MatchResponse> allMatches = matchService.getAllMatches();
 
-        if (!playerDataScopeService.isPlayer(authentication)) {
+        if (!playerDataScopeService.isReadOnlyScopedUser(authentication)) {
             return allMatches;
         }
 
@@ -87,7 +87,7 @@ public class MatchController {
     public List<MatchResponse> getMatchHistory(Authentication authentication) {
         List<MatchResponse> matchHistory = matchService.getMatchHistory();
 
-        if (!playerDataScopeService.isPlayer(authentication)) {
+        if (!playerDataScopeService.isReadOnlyScopedUser(authentication)) {
             return matchHistory;
         }
 

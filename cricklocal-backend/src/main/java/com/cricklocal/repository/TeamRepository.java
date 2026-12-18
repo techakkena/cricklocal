@@ -16,4 +16,6 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 
     boolean existsByShortNameIgnoreCaseAndIdNot(String shortName, Long id);
+
+    java.util.List<Team> findByCreatedBy_Id(Long userId);
 }

@@ -1,9 +1,12 @@
 package com.cricklocal.entity;
 
 import jakarta.persistence.*;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 @Table(name = "teams")
 public class Team {
 
@@ -29,6 +32,11 @@ public class Team {
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
+
+    @CreatedBy
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_user_id", updatable = false)
+    private User createdBy;
 
     @PrePersist
     protected void onCreate() {
@@ -77,6 +85,10 @@ public class Team {
 
     public void setCaptain(TeamPlayer captain) {
         this.captain = captain;
+    }
+
+    public User getCreatedBy() {
+        return createdBy;
     }
 
     public Instant getCreatedAt() {

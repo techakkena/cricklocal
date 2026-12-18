@@ -24,6 +24,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import com.cricklocal.service.PlayerImportService;
 import com.cricklocal.service.PlayerService;
+import com.cricklocal.service.PlayerDataScopeService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -44,6 +45,7 @@ import java.util.List;
 public class PlayerController {
     
     private final PlayerService playerService;
+    private final PlayerDataScopeService playerDataScopeService;
     private final PlayerImportService playerImportService;
     private final AuthenticationService authenticationService;
     private final AdminAccessService adminAccessService;
@@ -68,9 +70,11 @@ public class PlayerController {
             PlayerRegistrationExcelExportService playerRegistrationExcelExportService,
             PlayerRegistrationLinkService playerRegistrationLinkService,
             PlayerRegistrationInvitationBackfillService playerRegistrationInvitationBackfillService,
-            ClientRegistrationRepository clientRegistrationRepository) {
+            ClientRegistrationRepository clientRegistrationRepository,
+            PlayerDataScopeService playerDataScopeService) {
 
         this.playerService = playerService;
+        this.playerDataScopeService = playerDataScopeService;
         this.playerImportService = playerImportService;
         this.authenticationService = authenticationService;
         this.adminAccessService = adminAccessService;
@@ -133,8 +137,16 @@ public class PlayerController {
 
     @GetMapping
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public List<PlayerResponse> getAllPlayers() {
-                return playerService.getAllPlayers();
+    public List<PlayerResponse> getAllPlayers(Authentication authentication) {
+        List<PlayerResponse> players = playerService.getAllPlayers();
+        if (!playerDataScopeService.isReadOnlyScopedUser(authentication)) {
+            return players;
+        }
+        java.util.Set<Long> accessibleIds =
+                playerDataScopeService.getAccessiblePlayerIds(authentication);
+        return players.stream()
+                .filter(player -> accessibleIds.contains(player.getId()))
+                .toList();
     }
 
     @GetMapping("/global")
@@ -152,9 +164,10 @@ public class PlayerController {
     @GetMapping("/{playerId:\\d+}")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public PlayerResponse getPlayerById(
-                @PathVariable Long playerId) {
-
-                return playerService.getPlayerById(playerId);
+                @PathVariable Long playerId,
+                Authentication authentication) {
+        playerDataScopeService.requirePlayerAccess(playerId, authentication);
+        return playerService.getPlayerById(playerId);
     }
 
     @PostMapping("/import/validate")

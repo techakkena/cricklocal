@@ -225,6 +225,7 @@ public class PermissionDefaultsInitializer implements CommandLineRunner {
         // linked profile, teams, team fixtures and series participation.
         playerPermissions.put("DASHBOARD", actions(PermissionAction.VIEW));
         playerPermissions.put("TEAMS", actions(PermissionAction.VIEW));
+        playerPermissions.put("PLAYERS", actions(PermissionAction.VIEW));
         playerPermissions.put("SERIES", actions(PermissionAction.VIEW));
         playerPermissions.put("MATCHES", actions(PermissionAction.VIEW));
         playerPermissions.put("SCORECARDS", actions(PermissionAction.VIEW));
@@ -239,6 +240,16 @@ public class PermissionDefaultsInitializer implements CommandLineRunner {
                 UserRole.PLAYER,
                 playerPermissions
         );
+
+        Map<String, Set<PermissionAction>> viewerPermissions =
+                new LinkedHashMap<>();
+        for (String module : List.of(
+                "DASHBOARD", "PLAYERS", "MATCHES",
+                "MATCH_PREPARATION", "MATCH_CENTER", "LIVE_SCORING",
+                "SCORECARDS", "HISTORY")) {
+            viewerPermissions.put(module, actions(PermissionAction.VIEW));
+        }
+        initializeRole(UserRole.VIEWER, viewerPermissions);
     }
 
     private void initializeRole(

@@ -11,7 +11,7 @@ import {
   updateRoleDefaultPermission,
 } from "../../api/permissionsApi";
 
-type ConfigurableRole = Extract<UserRole, "ADMIN" | "PLAYER">;
+type ConfigurableRole = Extract<UserRole, "ADMIN" | "PLAYER" | "VIEWER">;
 type PendingChanges = Record<string, boolean>;
 
 const ACTIONS: PermissionAction[] = [
@@ -25,8 +25,20 @@ const ACTIONS: PermissionAction[] = [
 const PLAYER_ALLOWED_DEFAULT_MODULES = [
   "DASHBOARD",
   "TEAMS",
+  "PLAYERS",
   "SERIES",
   "MATCHES",
+  "SCORECARDS",
+  "HISTORY",
+];
+
+const VIEWER_ALLOWED_DEFAULT_MODULES = [
+  "DASHBOARD",
+  "PLAYERS",
+  "MATCHES",
+  "MATCH_PREPARATION",
+  "MATCH_CENTER",
+  "LIVE_SCORING",
   "SCORECARDS",
   "HISTORY",
 ];
@@ -35,11 +47,11 @@ function isConfigurableForRole(
   role: ConfigurableRole,
   permission: PermissionItemResponse,
 ): boolean {
-  return (
-    role !== "PLAYER" ||
-    (permission.action === "VIEW" &&
-      PLAYER_ALLOWED_DEFAULT_MODULES.includes(permission.moduleKey))
-  );
+  if (role === "ADMIN") return true;
+  const allowedModules = role === "PLAYER"
+    ? PLAYER_ALLOWED_DEFAULT_MODULES
+    : VIEWER_ALLOWED_DEFAULT_MODULES;
+  return permission.action === "VIEW" && allowedModules.includes(permission.moduleKey);
 }
 
 const MODULE_GROUPS: Record<string, string[]> = {
@@ -270,13 +282,13 @@ export default function RoleDefaultPermissionsPanel({
               Role Default Permissions
             </h2>
             <p className="mt-1 max-w-3xl text-sm text-gray-500 dark:text-gray-400">
-              Configure the standard permissions assigned to ADMIN and PLAYER
-              accounts. Individual user overrides are not changed by these settings.
+              Configure standard permissions for ADMIN, PLAYER and VIEWER accounts.
+              Individual user overrides are not changed by these settings.
             </p>
           </div>
 
           <div className="flex shrink-0 gap-2">
-            {(["ADMIN", "PLAYER"] as const).map((role) => (
+            {(["ADMIN", "PLAYER", "VIEWER"] as const).map((role) => (
               <button
                 key={role}
                 type="button"
@@ -424,7 +436,7 @@ export default function RoleDefaultPermissionsPanel({
                                 {restrictedByPlayerPolicy ? (
                                   <span
                                     className="inline-flex min-w-[88px] justify-center rounded-full bg-gray-100 px-3 py-1.5 text-[11px] font-semibold text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                                    title="PLAYER accounts are read-only and limited to team-scoped modules."
+                                    title="PLAYER and VIEWER are read-only roles with restricted module access."
                                   >
                                     Restricted
                                   </span>

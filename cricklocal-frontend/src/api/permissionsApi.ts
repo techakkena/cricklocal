@@ -22,7 +22,7 @@ export async function getPermissionModules(): Promise<
 }
 
 export async function getRoleDefaultPermissions(
-  role: Extract<UserRole, "ADMIN" | "PLAYER">
+  role: Extract<UserRole, "ADMIN" | "PLAYER" | "VIEWER">
 ): Promise<RoleDefaultPermissionsResponse> {
   return apiGet<RoleDefaultPermissionsResponse>(
     `/api/admin/permissions/roles/${role}`

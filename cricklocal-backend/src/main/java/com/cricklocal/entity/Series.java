@@ -2,11 +2,14 @@ package com.cricklocal.entity;
 
 import com.cricklocal.enums.SeriesStatus;
 import jakarta.persistence.*;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 @Table(name = "series")
 public class Series {
 
@@ -31,6 +34,11 @@ public class Series {
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
+
+    @CreatedBy
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_user_id", updatable = false)
+    private User createdBy;
 
     @PrePersist
     protected void onCreate() {
@@ -79,6 +87,10 @@ public class Series {
 
     public void setEndDate(LocalDate endDate) {
         this.endDate = endDate;
+    }
+
+    public User getCreatedBy() {
+        return createdBy;
     }
 
     public Instant getCreatedAt() {

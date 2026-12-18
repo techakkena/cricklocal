@@ -6,9 +6,12 @@ import com.cricklocal.enums.PlayerRole;
 import com.cricklocal.enums.PlayerRegistrationStatus;
 import com.cricklocal.enums.PlayerScope;
 import jakarta.persistence.*;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 @Table(name = "players")
 public class Player {
 
@@ -58,6 +61,11 @@ public class Player {
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
+
+    @CreatedBy
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_user_id", updatable = false)
+    private User createdBy;
 
     @PrePersist
     protected void onCreate() {
@@ -155,6 +163,10 @@ public class Player {
 
     public void setActive(Boolean active) {
         this.active = active;
+    }
+
+    public User getCreatedBy() {
+        return createdBy;
     }
 
     public Instant getCreatedAt() {

@@ -199,10 +199,20 @@ public class TeamPlayerController {
                 .orElseThrow(() ->
                         new IllegalArgumentException("Team not found"));
 
-        return teamPlayerRepository
+        List<TeamRosterPlayerResponse> roster = teamPlayerRepository
                 .findByTeamAndActiveTrue(team)
                 .stream()
                 .map(this::toTeamRosterPlayerResponse)
+                .toList();
+
+        if (!playerDataScopeService.isReadOnlyScopedUser(authentication)) {
+            return roster;
+        }
+
+        java.util.Set<Long> accessiblePlayerIds =
+                playerDataScopeService.getAccessiblePlayerIds(authentication);
+        return roster.stream()
+                .filter(player -> accessiblePlayerIds.contains(player.getPlayerId()))
                 .toList();
     }
 
@@ -220,9 +230,13 @@ public class TeamPlayerController {
 
         TeamPlayer captain = team.getCaptain();
 
-        // No active captain assigned.
-        if (captain == null || !Boolean.TRUE.equals(captain.getActive())) {
-                return ResponseEntity.noContent().build();
+        // Do not reveal another player's profile through the captain endpoint.
+        if (captain == null
+                || !Boolean.TRUE.equals(captain.getActive())
+                || (playerDataScopeService.isReadOnlyScopedUser(authentication)
+                && !playerDataScopeService.canAccessPlayer(
+                        captain.getPlayer().getId(), authentication))) {
+            return ResponseEntity.noContent().build();
         }
 
         TeamCaptainResponse response = new TeamCaptainResponse();

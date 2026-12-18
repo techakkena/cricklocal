@@ -584,6 +584,7 @@ export type PermissionAction =
 
 export type UserRole =
   | "PLAYER"
+  | "VIEWER"
   | "ADMIN"
   | "SUPER_ADMIN";
 

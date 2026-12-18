@@ -267,16 +267,7 @@ public class PermissionService {
                                                     userOverrides.get(key);
 
                                             boolean playerPolicyAllowed =
-                                                    user.getRole() != UserRole.PLAYER
-                                                            || (action == PermissionAction.VIEW
-                                                            && java.util.Set.of(
-                                                                    "DASHBOARD",
-                                                                    "TEAMS",
-                                                                    "SERIES",
-                                                                    "MATCHES",
-                                                                    "SCORECARDS",
-                                                                    "HISTORY"
-                                                            ).contains(module.getModuleKey()));
+                                                    isRolePolicyAllowed(user.getRole(), module.getModuleKey(), action);
 
                                             Boolean effective =
                                                     playerPolicyAllowed
@@ -381,16 +372,7 @@ public class PermissionService {
                                                         : userOverrides.get(key);
 
                                                 boolean playerPolicyAllowed =
-                                                        user.getRole() != UserRole.PLAYER
-                                                                || (action == PermissionAction.VIEW
-                                                                && java.util.Set.of(
-                                                                        "DASHBOARD",
-                                                                        "TEAMS",
-                                                                        "SERIES",
-                                                                        "MATCHES",
-                                                                        "SCORECARDS",
-                                                                        "HISTORY"
-                                                                ).contains(module.getModuleKey()));
+                                                        isRolePolicyAllowed(user.getRole(), module.getModuleKey(), action);
 
                                                 boolean effective = isSuperAdmin
                                                         || (playerPolicyAllowed
@@ -463,17 +445,9 @@ public class PermissionService {
 
         // Keep PLAYER overrides within the same platform policy as role defaults.
         // A null value is still allowed so old unsupported overrides can be reset.
-        if (user.getRole() == UserRole.PLAYER
+        if ((user.getRole() == UserRole.PLAYER || user.getRole() == UserRole.VIEWER)
                 && allowed != null
-                && (action != PermissionAction.VIEW
-                || !java.util.Set.of(
-                        "DASHBOARD",
-                        "TEAMS",
-                        "SERIES",
-                        "MATCHES",
-                        "SCORECARDS",
-                        "HISTORY"
-                ).contains(moduleKey))) {
+                && !isRolePolicyAllowed(user.getRole(), moduleKey, action)) {
             throw new IllegalArgumentException(
                     "PLAYER overrides are limited to VIEW access for team-scoped cricket modules");
         }
@@ -640,16 +614,8 @@ public class PermissionService {
             throw new IllegalArgumentException("Allowed value is required");
         }
 
-        if (role == UserRole.PLAYER
-                && (action != PermissionAction.VIEW
-                || !java.util.Set.of(
-                        "DASHBOARD",
-                        "TEAMS",
-                        "SERIES",
-                        "MATCHES",
-                        "SCORECARDS",
-                        "HISTORY"
-                ).contains(moduleKey))) {
+        if ((role == UserRole.PLAYER || role == UserRole.VIEWER)
+                && !isRolePolicyAllowed(role, moduleKey, action)) {
             throw new IllegalArgumentException(
                     "PLAYER defaults are limited to VIEW access for team-scoped cricket modules");
         }
@@ -685,11 +651,34 @@ public class PermissionService {
     }
 
     private void validateConfigurableRole(UserRole role) {
-        if (role != UserRole.ADMIN && role != UserRole.PLAYER) {
+        if (role != UserRole.ADMIN && role != UserRole.PLAYER
+                && role != UserRole.VIEWER) {
             throw new IllegalArgumentException(
-                    "Only ADMIN and PLAYER role defaults can be configured"
+                    "Only ADMIN, PLAYER and VIEWER role defaults can be configured"
             );
         }
+    }
+
+    private boolean isRolePolicyAllowed(
+            UserRole role,
+            String moduleKey,
+            PermissionAction action) {
+        if (role != UserRole.PLAYER && role != UserRole.VIEWER) {
+            return true;
+        }
+        if (action != PermissionAction.VIEW) {
+            return false;
+        }
+
+        java.util.Set<String> allowedModules = role == UserRole.PLAYER
+                ? java.util.Set.of(
+                        "DASHBOARD", "TEAMS", "PLAYERS", "SERIES",
+                        "MATCHES", "SCORECARDS", "HISTORY")
+                : java.util.Set.of(
+                        "DASHBOARD", "PLAYERS", "MATCHES",
+                        "MATCH_PREPARATION", "MATCH_CENTER",
+                        "LIVE_SCORING", "SCORECARDS", "HISTORY");
+        return allowedModules.contains(moduleKey);
     }
 
     /**

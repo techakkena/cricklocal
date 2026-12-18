@@ -85,7 +85,7 @@ public class DeliveryController {
     @PreAuthorize(
         "((@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)"
         + " or @permissionAuthorizationService.isAllowed(authentication, 'SCORECARDS', T(com.cricklocal.entity.PermissionAction).VIEW))"
-        + " and (!@playerDataScopeService.isPlayer(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication)))"
+        + " and (!@playerDataScopeService.isReadOnlyScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication)))"
         + " or @publicScoreDisplayAuthorizationService.canAccessInnings(#p0, #p1)"
         )
         public List<DeliveryResponse> getDeliveries(

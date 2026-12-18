@@ -8,6 +8,9 @@ import com.cricklocal.entity.TeamPlayer;
 import com.cricklocal.entity.User;
 import com.cricklocal.entity.UserRole;
 import com.cricklocal.repository.InningsRepository;
+import com.cricklocal.repository.AdminRoleHistoryRepository;
+import com.cricklocal.repository.TeamRepository;
+import com.cricklocal.repository.SeriesRepository;
 import com.cricklocal.repository.MatchLineupRepository;
 import com.cricklocal.repository.MatchRepository;
 import com.cricklocal.repository.PlayerRepository;
@@ -34,6 +37,9 @@ public class PlayerDataScopeService {
     private final SeriesTeamRepository seriesTeamRepository;
     private final SeriesParticipationRepository seriesParticipationRepository;
     private final InningsRepository inningsRepository;
+    private final AdminRoleHistoryRepository adminRoleHistoryRepository;
+    private final TeamRepository teamRepository;
+    private final SeriesRepository seriesRepository;
 
     public PlayerDataScopeService(
             AuthenticationService authenticationService,
@@ -43,7 +49,10 @@ public class PlayerDataScopeService {
             MatchLineupRepository matchLineupRepository,
             SeriesTeamRepository seriesTeamRepository,
             SeriesParticipationRepository seriesParticipationRepository,
-            InningsRepository inningsRepository) {
+            InningsRepository inningsRepository,
+            AdminRoleHistoryRepository adminRoleHistoryRepository,
+            TeamRepository teamRepository,
+            SeriesRepository seriesRepository) {
         this.authenticationService = authenticationService;
         this.playerRepository = playerRepository;
         this.teamPlayerRepository = teamPlayerRepository;
@@ -52,6 +61,9 @@ public class PlayerDataScopeService {
         this.seriesTeamRepository = seriesTeamRepository;
         this.seriesParticipationRepository = seriesParticipationRepository;
         this.inningsRepository = inningsRepository;
+        this.adminRoleHistoryRepository = adminRoleHistoryRepository;
+        this.teamRepository = teamRepository;
+        this.seriesRepository = seriesRepository;
     }
 
     public boolean isPlayer(Authentication authentication) {
@@ -66,6 +78,20 @@ public class PlayerDataScopeService {
                 && user.getRole() == UserRole.PLAYER
                 && user.getAccountStatus()
                         == com.cricklocal.entity.UserAccountStatus.ACTIVE
+                && Boolean.TRUE.equals(user.getActive());
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isReadOnlyScopedUser(Authentication authentication) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
+            return false;
+        }
+        User user = authenticationService.getUserForGoogleLogin(oauth2User);
+        return user != null
+                && (user.getRole() == UserRole.PLAYER || user.getRole() == UserRole.VIEWER)
+                && user.getAccountStatus() == com.cricklocal.entity.UserAccountStatus.ACTIVE
                 && Boolean.TRUE.equals(user.getActive());
     }
 
@@ -91,13 +117,24 @@ public class PlayerDataScopeService {
 
     @Transactional(readOnly = true)
     public Set<Long> getAccessibleTeamIds(Authentication authentication) {
-        Player player = requireCurrentPlayer(authentication);
+        User user = requireAuthenticatedUser(authentication);
         Set<Long> teamIds = new LinkedHashSet<>();
 
-        for (TeamPlayer membership :
-                teamPlayerRepository.findByPlayerAndActiveTrue(player)) {
-            if (Boolean.TRUE.equals(membership.getTeam().getActive())) {
-                teamIds.add(membership.getTeam().getId());
+        if (user.getRole() == UserRole.PLAYER) {
+            Player player = requireCurrentPlayer(authentication);
+            for (TeamPlayer membership :
+                    teamPlayerRepository.findByPlayerAndActiveTrue(player)) {
+                if (Boolean.TRUE.equals(membership.getTeam().getActive())) {
+                    teamIds.add(membership.getTeam().getId());
+                }
+            }
+        }
+
+        // A former Admin/Viewer can see teams created during their Admin tenure.
+        for (com.cricklocal.entity.Team team :
+                teamRepository.findByCreatedBy_Id(user.getId())) {
+            if (wasCreatedDuringAdminPeriod(user, team.getCreatedAt())) {
+                teamIds.add(team.getId());
             }
         }
 
@@ -105,54 +142,77 @@ public class PlayerDataScopeService {
     }
 
     @Transactional(readOnly = true)
-    public void requireTeamAccess(
-            Long teamId,
-            Authentication authentication) {
-        if (isPlayer(authentication)
+    public void requireTeamAccess(Long teamId, Authentication authentication) {
+        if (isReadOnlyScopedUser(authentication)
                 && !getAccessibleTeamIds(authentication).contains(teamId)) {
-            throw new AccessDeniedException(
-                    "This team is not linked to your player profile");
+            throw new AccessDeniedException("This team is not in your permitted read-only records");
         }
     }
 
     @Transactional(readOnly = true)
     public Set<Long> getAccessibleMatchIds(Authentication authentication) {
-        Player player = requireCurrentPlayer(authentication);
+        User user = requireAuthenticatedUser(authentication);
         Set<Long> matchIds = new LinkedHashSet<>();
 
-        // Fixtures for every team the player currently belongs to.
-        for (Match match : matchRepository.findMatchesForActivePlayerTeams(player)) {
-            matchIds.add(match.getId());
+        if (user.getRole() == UserRole.PLAYER) {
+            Player player = requireCurrentPlayer(authentication);
+
+            // Fixtures for every team the player currently belongs to.
+            for (Match match : matchRepository.findMatchesForActivePlayerTeams(player)) {
+                matchIds.add(match.getId());
+            }
+
+            // Preserve access to historical matches in which the player appeared.
+            matchLineupRepository.findPlayerMatchHistory(player)
+                    .forEach(lineup -> matchIds.add(lineup.getMatch().getId()));
         }
 
-        // Preserve access to historical matches in which the player appeared,
-        // even after they have left a team roster.
-        matchLineupRepository.findPlayerMatchHistory(player)
-                .forEach(lineup -> matchIds.add(lineup.getMatch().getId()));
+        // Keep all records created by this user while they held Admin privileges.
+        for (Match match : matchRepository.findByCreatedBy_Id(user.getId())) {
+            if (wasCreatedDuringAdminPeriod(user, match.getCreatedAt())) {
+                matchIds.add(match.getId());
+            }
+        }
 
         return matchIds;
     }
 
     @Transactional(readOnly = true)
     public Set<Long> getAccessibleSeriesIds(Authentication authentication) {
-        Player player = requireCurrentPlayer(authentication);
-        Set<Long> teamIds = getAccessibleTeamIds(authentication);
+        User user = requireAuthenticatedUser(authentication);
         Set<Long> seriesIds = new LinkedHashSet<>();
 
-        if (!teamIds.isEmpty()) {
-            for (SeriesTeam membership :
-                    seriesTeamRepository.findByTeam_IdIn(teamIds)) {
-                seriesIds.add(membership.getSeries().getId());
+        if (user.getRole() == UserRole.PLAYER) {
+            Player player = requireCurrentPlayer(authentication);
+            Set<Long> participantTeamIds = new LinkedHashSet<>();
+            for (TeamPlayer membership :
+                    teamPlayerRepository.findByPlayerAndActiveTrue(player)) {
+                if (Boolean.TRUE.equals(membership.getTeam().getActive())) {
+                    participantTeamIds.add(membership.getTeam().getId());
+                }
+            }
+            if (!participantTeamIds.isEmpty()) {
+                for (SeriesTeam membership :
+                        seriesTeamRepository.findByTeam_IdIn(participantTeamIds)) {
+                    seriesIds.add(membership.getSeries().getId());
+                }
+            }
+            for (SeriesParticipation participation :
+                    seriesParticipationRepository.findByPlayerAndActiveTrue(player)) {
+                seriesIds.add(participation.getSeries().getId());
             }
         }
 
-        for (SeriesParticipation participation :
-                seriesParticipationRepository.findByPlayerAndActiveTrue(player)) {
-            seriesIds.add(participation.getSeries().getId());
+        // Series created by the user during an Admin period remain readable.
+        for (com.cricklocal.entity.Series series :
+                seriesRepository.findByCreatedBy_Id(user.getId())) {
+            if (wasCreatedDuringAdminPeriod(user, series.getCreatedAt())) {
+                seriesIds.add(series.getId());
+            }
         }
 
-        // Preserve access to competitions where the player personally appeared,
-        // even if the player has since left that team's active roster.
+        // A series containing one of the user's historical Admin-created matches
+        // is also needed to navigate and display those matches.
         for (Match match : matchRepository.findAllById(
                 getAccessibleMatchIds(authentication))) {
             if (match.getSeries() != null) {
@@ -167,7 +227,7 @@ public class PlayerDataScopeService {
     public boolean canAccessMatch(
             Long matchId,
             Authentication authentication) {
-        if (!isPlayer(authentication)) {
+        if (!isReadOnlyScopedUser(authentication)) {
             return true;
         }
         return getAccessibleMatchIds(authentication).contains(matchId);
@@ -177,7 +237,7 @@ public class PlayerDataScopeService {
     public boolean canAccessSeries(
             Long seriesId,
             Authentication authentication) {
-        if (!isPlayer(authentication)) {
+        if (!isReadOnlyScopedUser(authentication)) {
             return true;
         }
         return getAccessibleSeriesIds(authentication).contains(seriesId);
@@ -187,32 +247,31 @@ public class PlayerDataScopeService {
     public boolean canAccessInnings(
             Long inningsId,
             Authentication authentication) {
-        if (!isPlayer(authentication)) {
+        if (!isReadOnlyScopedUser(authentication)) {
             return false;
         }
 
         Long matchId = inningsRepository.findMatchIdById(inningsId)
                 .orElse(null);
 
-        return matchId != null && canAccessMatch(matchId, authentication);
+        return matchId != null && getAccessibleMatchIds(authentication).contains(matchId);
     }
 
     @Transactional(readOnly = true)
     public boolean canAccessPlayerHistory(
             Long playerId,
             Authentication authentication) {
-        if (!isPlayer(authentication)) {
+        if (!isReadOnlyScopedUser(authentication)) {
             return true;
         }
-
-        return requireCurrentPlayer(authentication).getId().equals(playerId);
+        return getAccessiblePlayerIds(authentication).contains(playerId);
     }
 
     @Transactional(readOnly = true)
     public void requireMatchAccess(
             Long matchId,
             Authentication authentication) {
-        if (isPlayer(authentication) && !canAccessMatch(matchId, authentication)) {
+        if (isReadOnlyScopedUser(authentication) && !canAccessMatch(matchId, authentication)) {
             throw new AccessDeniedException(
                     "This match is not part of your team or player history");
         }
@@ -222,7 +281,7 @@ public class PlayerDataScopeService {
     public void requireSeriesAccess(
             Long seriesId,
             Authentication authentication) {
-        if (isPlayer(authentication) && !canAccessSeries(seriesId, authentication)) {
+        if (isReadOnlyScopedUser(authentication) && !canAccessSeries(seriesId, authentication)) {
             throw new AccessDeniedException(
                     "This series is not part of your team or player participation");
         }
@@ -232,10 +291,49 @@ public class PlayerDataScopeService {
     public void requirePlayerHistoryAccess(
             Long playerId,
             Authentication authentication) {
-        if (isPlayer(authentication) && !canAccessPlayerHistory(playerId, authentication)) {
+        if (isReadOnlyScopedUser(authentication) && !canAccessPlayerHistory(playerId, authentication)) {
             throw new AccessDeniedException(
                     "Players can only view their own match history");
         }
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> getAccessiblePlayerIds(Authentication authentication) {
+        User user = requireAuthenticatedUser(authentication);
+        Set<Long> playerIds = new LinkedHashSet<>();
+
+        if (user.getRole() == UserRole.PLAYER) {
+            playerRepository.findByUser(user)
+                    .filter(player -> Boolean.TRUE.equals(player.getActive()))
+                    .ifPresent(player -> playerIds.add(player.getId()));
+        }
+
+        for (Player player : playerRepository.findByCreatedBy_Id(user.getId())) {
+            if (wasCreatedDuringAdminPeriod(user, player.getCreatedAt())) {
+                playerIds.add(player.getId());
+            }
+        }
+        return playerIds;
+    }
+
+    @Transactional(readOnly = true)
+    public boolean canAccessPlayer(Long playerId, Authentication authentication) {
+        return !isReadOnlyScopedUser(authentication)
+                || getAccessiblePlayerIds(authentication).contains(playerId);
+    }
+
+    @Transactional(readOnly = true)
+    public void requirePlayerAccess(Long playerId, Authentication authentication) {
+        if (!canAccessPlayer(playerId, authentication)) {
+            throw new AccessDeniedException(
+                    "You can only view your own player profile and players created during your Admin tenure");
+        }
+    }
+
+    private boolean wasCreatedDuringAdminPeriod(User user, java.time.Instant createdAt) {
+        return user != null
+                && createdAt != null
+                && adminRoleHistoryRepository.wasAdminAt(user.getId(), createdAt);
     }
 
     private User requireAuthenticatedUser(Authentication authentication) {

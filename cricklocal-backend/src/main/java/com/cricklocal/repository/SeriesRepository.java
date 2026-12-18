@@ -16,4 +16,6 @@ public interface SeriesRepository extends JpaRepository<Series, Long> {
     Optional<Series> findByIdForUpdate(
             @Param("seriesId") Long seriesId
     );
+
+    java.util.List<Series> findByCreatedBy_Id(Long userId);
 }

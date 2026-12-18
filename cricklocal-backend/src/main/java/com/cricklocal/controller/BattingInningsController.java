@@ -6,6 +6,7 @@ import com.cricklocal.exception.ResourceNotFoundException;
 import com.cricklocal.repository.InningsRepository;
 import com.cricklocal.service.BattingInningsService;
 import org.springframework.security.access.prepost.PreAuthorize;
+import com.cricklocal.service.PlayerDataScopeService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -26,7 +27,7 @@ public class BattingInningsController {
     }
 
     @GetMapping("/{inningsId}/batting")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and (!@playerDataScopeService.isReadOnlyScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication))")
     public List<BattingInningsResponse> getBattingStats(
             @PathVariable Long inningsId) {
 

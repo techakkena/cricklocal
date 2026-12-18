@@ -5,8 +5,10 @@ import com.cricklocal.entity.User;
 import com.cricklocal.entity.UserAccountStatus;
 import com.cricklocal.entity.UserRole;
 import com.cricklocal.repository.UserRepository;
+import com.cricklocal.repository.UserPermissionOverrideRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 import java.time.Instant;
@@ -16,13 +18,19 @@ public class AdminUserService {
 
     private final UserRepository userRepository;
     private final AdminAccessService adminAccessService;
+    private final AdminRoleHistoryService adminRoleHistoryService;
+    private final UserPermissionOverrideRepository userPermissionOverrideRepository;
 
     public AdminUserService(
             UserRepository userRepository,
-            AdminAccessService adminAccessService
+            AdminAccessService adminAccessService,
+            AdminRoleHistoryService adminRoleHistoryService,
+            UserPermissionOverrideRepository userPermissionOverrideRepository
     ) {
         this.userRepository = userRepository;
         this.adminAccessService = adminAccessService;
+        this.adminRoleHistoryService = adminRoleHistoryService;
+        this.userPermissionOverrideRepository = userPermissionOverrideRepository;
     }
 
     public List<User> getUsers() {
@@ -36,6 +44,19 @@ public class AdminUserService {
                         UserAccountStatus.ACTIVE
                 )
                 .stream()
+                .map(user -> new AdminUserCandidateResponse(
+                        user.getId(),
+                        user.getDisplayName(),
+                        user.getEmail(),
+                        user.getRole().name()
+                ))
+                .toList();
+    }
+
+    public List<AdminUserCandidateResponse> getAdministrators() {
+        return userRepository.findAll()
+                .stream()
+                .filter(user -> user.getRole() == UserRole.ADMIN)
                 .map(user -> new AdminUserCandidateResponse(
                         user.getId(),
                         user.getDisplayName(),
@@ -68,8 +89,8 @@ public class AdminUserService {
     }
 
     @Transactional
-    public User approveAdmin(Long userId) {
-
+    public User approveAdmin(Long userId, User changedBy) {
+        requireSuperAdminActor(changedBy);
         User user = getUser(userId);
 
         if (user.getRole() != UserRole.PLAYER) {
@@ -94,8 +115,38 @@ public class AdminUserService {
         );
 
         user.setRole(UserRole.ADMIN);
+        User savedUser = userRepository.save(user);
+        userPermissionOverrideRepository.deleteByUser_Id(user.getId());
+        adminRoleHistoryService.startAdminPeriod(savedUser, changedBy, Instant.now());
+        return savedUser;
+    }
 
+    @Transactional
+    public User withdrawAdmin(Long userId, UserRole targetRole, User changedBy) {
+        requireSuperAdminActor(changedBy);
+        if (targetRole != UserRole.PLAYER && targetRole != UserRole.VIEWER) {
+            throw new IllegalArgumentException(
+                    "Admin privileges can only be withdrawn to PLAYER or VIEWER");
+        }
+
+        User user = getUser(userId);
+        if (user.getRole() != UserRole.ADMIN) {
+            throw new IllegalStateException("Only ADMIN accounts can be withdrawn");
+        }
+
+        adminRoleHistoryService.closeAdminPeriod(user, changedBy, Instant.now());
+        adminAccessService.deactivateAdminAccess(user);
+        userPermissionOverrideRepository.deleteByUser_Id(user.getId());
+        user.setRole(targetRole);
         return userRepository.save(user);
+    }
+
+    private void requireSuperAdminActor(User actor) {
+        if (actor == null || actor.getRole() != UserRole.SUPER_ADMIN
+                || actor.getAccountStatus() != UserAccountStatus.ACTIVE
+                || !Boolean.TRUE.equals(actor.getActive())) {
+            throw new AccessDeniedException("Only an active Super Admin can change user roles");
+        }
     }
 
     private User getUser(Long userId) {
