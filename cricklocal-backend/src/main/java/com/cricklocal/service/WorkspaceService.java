@@ -3,6 +3,7 @@ package com.cricklocal.service;
 import com.cricklocal.entity.*;
 import com.cricklocal.repository.*;
 import org.springframework.stereotype.Service;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -12,12 +13,15 @@ public class WorkspaceService {
 
     private final WorkspaceRepository workspaceRepository;
     private final UserRepository userRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     public WorkspaceService(
             WorkspaceRepository workspaceRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            JdbcTemplate jdbcTemplate) {
         this.workspaceRepository = workspaceRepository;
         this.userRepository = userRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional
@@ -70,6 +74,28 @@ public class WorkspaceService {
         }
         userRepository.saveAll(existingUsers);
         userRepository.flush();
+
+        // Legacy records created before Spring Data auditing was enabled can
+        // have a null created_by_user_id. Attribute those pre-existing rows
+        // to the legacy workspace owner so they remain visible to existing
+        // CMR members, but never to newly-created personal workspaces.
+        User legacyOwner = existingUsers.stream()
+                .filter(user -> user.getRole() == UserRole.SUPER_ADMIN)
+                .findFirst()
+                .orElseGet(() -> existingUsers.stream()
+                        .filter(user -> user.getRole() == UserRole.ADMIN)
+                        .findFirst()
+                        .orElse(existingUsers.isEmpty() ? null : existingUsers.get(0)));
+
+        if (legacyOwner != null) {
+            String[] legacyTables = {"teams", "players", "series", "matches"};
+            for (String table : legacyTables) {
+                jdbcTemplate.update(
+                        "UPDATE " + table + " SET created_by_user_id = ? "
+                                + "WHERE created_by_user_id IS NULL",
+                        legacyOwner.getId());
+            }
+        }
     }
 
     private String buildPersonalWorkspaceName(User user) {
