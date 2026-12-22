@@ -93,12 +93,22 @@ public class AuthController {
                         standardTrialDaysRemaining
                 );
 
+        Instant adminAccessStartsAt =
+                adminAccessService.getAdminAccessStartsAt(user);
+        Instant adminAccessExpiresAt =
+                adminAccessService.getAdminAccessExpiresAt(user);
+        long adminAccessDaysRemaining = hasActiveAdminAccess
+                && adminAccessExpiresAt != null
+                ? Math.max(1L, (Duration.between(now, adminAccessExpiresAt).toSeconds() + 86_399L) / 86_400L)
+                : 0L;
+
         AdminAccessResponse adminAccess =
                 new AdminAccessResponse(
                         hasActiveAdminAccess,
                         isSuperAdmin,
-                        adminAccessService.getAdminAccessStartsAt(user),
-                        adminAccessService.getAdminAccessExpiresAt(user)
+                        adminAccessStartsAt,
+                        adminAccessExpiresAt,
+                        adminAccessDaysRemaining
                 );
 
         return ResponseEntity.ok(
@@ -136,7 +146,8 @@ public class AuthController {
             Boolean active,
             Boolean superAdmin,
             Instant startsAt,
-            Instant expiresAt
+            Instant expiresAt,
+            long daysRemaining
     ) {}
 
     public record StandardTrialResponse(
