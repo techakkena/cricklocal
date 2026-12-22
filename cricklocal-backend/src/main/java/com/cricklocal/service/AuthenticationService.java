@@ -81,7 +81,8 @@ public class AuthenticationService {
 
             User user = authentication.getUser();
             if (workspaceService != null && user.getWorkspace() == null) {
-                workspaceService.createPersonalWorkspace(user);
+                user.setWorkspace(
+                        workspaceService.ensureLegacyWorkspaceForUser(user.getId()));
             }
             Hibernate.initialize(user);
             Hibernate.initialize(user.getWorkspace());
@@ -127,8 +128,12 @@ public class AuthenticationService {
             }
         }
 
+        // A user found by email already existed before this Google identity
+        // was linked; keep such legacy accounts in the shared CMR workspace.
+        // Only the newly-created-user branch above receives a personal workspace.
         if (workspaceService != null && user.getWorkspace() == null) {
-            workspaceService.createPersonalWorkspace(user);
+            user.setWorkspace(
+                    workspaceService.ensureLegacyWorkspaceForUser(user.getId()));
         }
 
         UserAuthentication newAuthentication =
