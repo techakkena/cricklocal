@@ -146,7 +146,7 @@ public class AuthenticationService {
         return user;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public User getUserForGoogleLogin(OAuth2User oauth2User) {
 
         String providerUserId =
@@ -173,6 +173,16 @@ public class AuthenticationService {
         User user = authentication.getUser();
         Hibernate.initialize(user);
         Hibernate.initialize(user.getWorkspace());
+
+        // Accounts created before workspace isolation are mapped to the legacy
+        // CMR workspace on first authenticated use. New Google registrations
+        // already have their independent workspace assigned in processGoogleLogin.
+        if (workspaceService != null && user.getWorkspace() == null) {
+            workspaceService.linkUserToWorkspace(
+                    user,
+                    workspaceService.getOrCreateLegacyWorkspace());
+            Hibernate.initialize(user.getWorkspace());
+        }
 
         return user;
     }
