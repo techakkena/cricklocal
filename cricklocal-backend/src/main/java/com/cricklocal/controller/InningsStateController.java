@@ -51,7 +51,7 @@ public class InningsStateController {
     @GetMapping("/{inningsId}/state")
     @PreAuthorize(
         "(@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)"
-        + " and (!@playerDataScopeService.isReadOnlyScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication)))"
+        + " and (!@playerDataScopeService.isWorkspaceScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication)))"
         + " or @publicScoreDisplayAuthorizationService.canAccessInnings(#p0, #p1)"
         )
         public InningsStateResponse getState(
