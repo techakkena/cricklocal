@@ -440,6 +440,10 @@ public class PlayerDataScopeService {
                     && adminAccessService.hasActiveStandardTrial(user));
     }
 
+    public Long getCurrentWorkspaceId(Authentication authentication) {
+        return workspaceId(requireAuthenticatedUser(authentication));
+    }
+
     private Long workspaceId(User user) {
         return user == null || user.getWorkspace() == null
                 ? null : user.getWorkspace().getId();
