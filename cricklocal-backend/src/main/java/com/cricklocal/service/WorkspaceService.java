@@ -99,10 +99,10 @@ public class WorkspaceService {
                 // This keeps record ownership stable if the creator later
                 // accepts an invitation and changes their current workspace.
                 jdbcTemplate.update(
-                        "UPDATE " + table + " record "
+                        "UPDATE " + table + " AS target "
                                 + "SET workspace_id = users.workspace_id "
                                 + "FROM users "
-                                + "WHERE record.created_by_user_id = users.id "
+                                + "WHERE target.created_by_user_id = users.id "
                                 + "AND record.workspace_id IS NULL");
             }
         }
