@@ -108,7 +108,7 @@ public class PlayerController {
     }
 
     @PutMapping("/{playerId:\\d+}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
     public ResponseEntity<PlayerResponse> updatePlayer(
                 @PathVariable Long playerId,
                 @Valid @RequestBody CreatePlayerRequest request) {
@@ -118,7 +118,7 @@ public class PlayerController {
         }
 
         @DeleteMapping("/{playerId:\\d+}")
-        @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).DELETE)")
+        @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).DELETE) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
         public ResponseEntity<PlayerResponse> deactivatePlayer(
                 @PathVariable Long playerId) {
 
@@ -139,7 +139,7 @@ public class PlayerController {
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<PlayerResponse> getAllPlayers(Authentication authentication) {
         List<PlayerResponse> players = playerService.getAllPlayers();
-        if (!playerDataScopeService.isReadOnlyScopedUser(authentication)) {
+        if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
             return players;
         }
         java.util.Set<Long> accessibleIds =
@@ -151,14 +151,30 @@ public class PlayerController {
 
     @GetMapping("/global")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'GLOBAL_PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public List<PlayerResponse> getGlobalPlayers() {
-                return playerService.getGlobalPlayers();
+    public List<PlayerResponse> getGlobalPlayers(Authentication authentication) {
+        List<PlayerResponse> players = playerService.getGlobalPlayers();
+        if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
+            return players;
+        }
+        java.util.Set<Long> accessibleIds =
+                playerDataScopeService.getAccessiblePlayerIds(authentication);
+        return players.stream()
+                .filter(player -> accessibleIds.contains(player.getId()))
+                .toList();
     }
 
     @GetMapping("/local")
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LOCAL_PLAYERS', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public List<PlayerResponse> getLocalPlayers() {
-                return playerService.getLocalPlayers();
+    public List<PlayerResponse> getLocalPlayers(Authentication authentication) {
+        List<PlayerResponse> players = playerService.getLocalPlayers();
+        if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
+            return players;
+        }
+        java.util.Set<Long> accessibleIds =
+                playerDataScopeService.getAccessiblePlayerIds(authentication);
+        return players.stream()
+                .filter(player -> accessibleIds.contains(player.getId()))
+                .toList();
     }
 
     @GetMapping("/{playerId:\\d+}")
@@ -224,7 +240,10 @@ public class PlayerController {
 
         requireAdminOrSuperAdminAccess(user);
 
-        return playerRegistrationManagementService.getRegistrations();
+        Long workspaceId = playerDataScopeService.isWorkspaceScopedUser(authentication)
+                ? playerDataScopeService.getCurrentWorkspaceId(authentication)
+                : null;
+        return playerRegistrationManagementService.getRegistrations(workspaceId);
     }
 
     @GetMapping("/registrations/summary")
@@ -251,11 +270,14 @@ public class PlayerController {
 
         requireAdminOrSuperAdminAccess(user);
 
-        return playerRegistrationSummaryService.getSummary();
+        Long workspaceId = playerDataScopeService.isWorkspaceScopedUser(authentication)
+                ? playerDataScopeService.getCurrentWorkspaceId(authentication)
+                : null;
+        return playerRegistrationSummaryService.getSummary(workspaceId);
     }
 
     @GetMapping("/registrations/{playerId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYER_REGISTRATIONS', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYER_REGISTRATIONS', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
     public PlayerRegistrationDetailResponse getPlayerRegistrationDetail(
             @PathVariable Long playerId,
             Authentication authentication) {
@@ -284,7 +306,7 @@ public class PlayerController {
     }
 
     @PostMapping("/registrations/{playerId}/regenerate")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYER_REGISTRATIONS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYER_REGISTRATIONS', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
     public PlayerRegistrationRegenerateResponse regeneratePlayerRegistration(
             @PathVariable Long playerId,
             Authentication authentication) {
@@ -314,7 +336,7 @@ public class PlayerController {
     }
 
     @PostMapping("/registrations/{playerId}/invite")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYER_REGISTRATIONS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYER_REGISTRATIONS', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
     public PlayerRegistrationRegenerateResponse invitePlayerRegistration(
                 @PathVariable Long playerId,
                 Authentication authentication) {
@@ -396,7 +418,7 @@ public class PlayerController {
     }
 
     @GetMapping("/registrations/{playerId}/link")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYER_REGISTRATIONS', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYER_REGISTRATIONS', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
     public PlayerRegistrationLinkResponse getPlayerRegistrationLink(
             @PathVariable Long playerId,
             Authentication authentication) {
