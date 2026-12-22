@@ -14,6 +14,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import java.util.Optional;
 
 class WorkspaceServiceTest {
 
@@ -59,6 +60,31 @@ class WorkspaceServiceTest {
         assertSame(existing, result);
         verify(workspaces, never()).save(any(Workspace.class));
         verify(users, never()).save(user);
+    }
+
+    @Test
+    void assignsLegacyWorkspaceToAccountWithoutWorkspace() {
+        WorkspaceRepository workspaces = mock(WorkspaceRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+
+        User user = new User();
+        Workspace legacy = new Workspace();
+        legacy.setName(WorkspaceService.LEGACY_WORKSPACE_NAME);
+        legacy.setPersonal(false);
+
+        when(users.findById(42L)).thenReturn(Optional.of(user));
+        when(workspaces.findFirstByName(WorkspaceService.LEGACY_WORKSPACE_NAME))
+                .thenReturn(Optional.of(legacy));
+
+        WorkspaceService service =
+                new WorkspaceService(workspaces, users, jdbcTemplate);
+
+        Workspace assigned = service.ensureLegacyWorkspaceForUser(42L);
+
+        assertSame(legacy, assigned);
+        assertSame(legacy, user.getWorkspace());
+        verify(users).saveAndFlush(user);
     }
 
     @Test
