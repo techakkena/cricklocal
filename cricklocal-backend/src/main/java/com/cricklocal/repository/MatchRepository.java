@@ -45,6 +45,16 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     List<Match> findByCreatedBy_Id(Long userId);
 
     @Query("""
+        select distinct m
+        from Match m
+        left join MatchTeam mt on mt.match = m
+        where m.createdBy.workspace.id = :workspaceId
+           or m.series.createdBy.workspace.id = :workspaceId
+           or mt.team.createdBy.workspace.id = :workspaceId
+        """)
+    List<Match> findAllInWorkspace(@Param("workspaceId") Long workspaceId);
+
+    @Query("""
         select m
         from Match m
         order by m.scheduledAt desc, m.id desc
