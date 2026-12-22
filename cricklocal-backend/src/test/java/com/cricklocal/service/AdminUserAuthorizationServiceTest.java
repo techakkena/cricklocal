@@ -5,62 +5,48 @@ import com.cricklocal.entity.UserAccountStatus;
 import com.cricklocal.entity.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 class AdminUserAuthorizationServiceTest {
 
     private AuthenticationService authenticationService;
-    private AdminAccessService adminAccessService;
     private AdminUserAuthorizationService authorizationService;
 
     @BeforeEach
     void setUp() {
         authenticationService = mock(AuthenticationService.class);
-        adminAccessService = mock(AdminAccessService.class);
-        authorizationService = new AdminUserAuthorizationService(
-                authenticationService,
-                adminAccessService
-        );
+        authorizationService = new AdminUserAuthorizationService(authenticationService);
     }
 
     @Test
-    void activeSuperAdminCanManageRolesAndPromoteWithoutAdminEntitlement() {
+    void activeSuperAdminCanManageRolesAndPromotePlayers() {
         User superAdmin = activeUser(UserRole.SUPER_ADMIN);
         Authentication authentication = authenticationFor(superAdmin);
 
         assertTrue(authorizationService.canManageRoles(authentication));
         assertTrue(authorizationService.canPromotePlayers(authentication));
         assertSame(superAdmin, authorizationService.requirePromotionActor(authentication));
-
-        verifyNoInteractions(adminAccessService);
     }
 
     @Test
-    void activeAdminCanPromotePlayersOnlyWhenAdminEntitlementIsActive() {
+    void activeAdminCannotPromotePlayersEvenWithActiveAdminEntitlement() {
         User admin = activeUser(UserRole.ADMIN);
         Authentication authentication = authenticationFor(admin);
-        when(adminAccessService.hasActiveAdminAccess(admin)).thenReturn(true);
-
-        assertTrue(authorizationService.canPromotePlayers(authentication));
-        assertFalse(authorizationService.canManageRoles(authentication));
-
-        verify(adminAccessService).hasActiveAdminAccess(admin);
-    }
-
-    @Test
-    void adminWithoutActiveEntitlementCannotPromotePlayers() {
-        User admin = activeUser(UserRole.ADMIN);
-        Authentication authentication = authenticationFor(admin);
-        when(adminAccessService.hasActiveAdminAccess(admin)).thenReturn(false);
 
         assertFalse(authorizationService.canPromotePlayers(authentication));
         assertFalse(authorizationService.canManageRoles(authentication));
+        assertThrows(
+                AccessDeniedException.class,
+                () -> authorizationService.requirePromotionActor(authentication)
+        );
     }
 
     @Test
@@ -71,8 +57,10 @@ class AdminUserAuthorizationServiceTest {
 
         assertFalse(authorizationService.canManageRoles(authentication));
         assertFalse(authorizationService.canPromotePlayers(authentication));
-
-        verifyNoInteractions(adminAccessService);
+        assertThrows(
+                AccessDeniedException.class,
+                () -> authorizationService.requirePromotionActor(authentication)
+        );
     }
 
     private Authentication authenticationFor(User user) {

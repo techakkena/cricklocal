@@ -11982,8 +11982,10 @@ class CricklocalBackendApplicationTests {
      }
 
      @Test
-     void activeAdminCanPromoteAnActivePlayerToAdmin() throws Exception {
+     void activeAdminCannotPromoteAnActivePlayerToAdmin() throws Exception {
 
+        // Even an ADMIN with an active Admin entitlement must not be able
+        // to list eligible players or promote a PLAYER to ADMIN.
         Authentication adminAuthentication =
                 createAdminAuthentication();
 
@@ -12000,8 +12002,7 @@ class CricklocalBackendApplicationTests {
                                         .authentication(adminAuthentication)
                         )
         )
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$").isArray());
+        .andExpect(status().isForbidden());
 
         mockMvc.perform(
                 post("/api/admin/users/{userId}/approve-admin", player.getId())
@@ -12010,15 +12011,13 @@ class CricklocalBackendApplicationTests {
                                         .authentication(adminAuthentication)
                         )
         )
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(player.getId()))
-        .andExpect(jsonPath("$.role").value("ADMIN"));
+        .andExpect(status().isForbidden());
 
-        User promotedUser =
+        User unchangedUser =
                 userRepository.findById(player.getId()).orElseThrow();
 
-        assertEquals(UserRole.ADMIN, promotedUser.getRole());
-        assertTrue(adminAccessService.hasActiveAdminAccess(promotedUser));
+        assertEquals(UserRole.PLAYER, unchangedUser.getRole());
+        assertFalse(adminAccessService.hasActiveAdminAccess(unchangedUser));
     }
 
      @Test

@@ -3,6 +3,7 @@ package com.cricklocal.service;
 import com.cricklocal.entity.User;
 import com.cricklocal.entity.UserAccountStatus;
 import com.cricklocal.entity.UserRole;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
@@ -11,30 +12,17 @@ import org.springframework.stereotype.Service;
 public class AdminUserAuthorizationService {
 
     private final AuthenticationService authenticationService;
-    private final AdminAccessService adminAccessService;
 
-    public AdminUserAuthorizationService(
-            AuthenticationService authenticationService,
-            AdminAccessService adminAccessService
-    ) {
+    public AdminUserAuthorizationService(AuthenticationService authenticationService) {
         this.authenticationService = authenticationService;
-        this.adminAccessService = adminAccessService;
     }
 
+    /**
+     * Only an active SUPER_ADMIN may view eligible players for promotion or
+     * invoke the PLAYER-to-ADMIN promotion endpoint.
+     */
     public boolean canPromotePlayers(Authentication authentication) {
-        User actor = authenticatedUser(authentication);
-        if (!isActive(actor)) {
-            return false;
-        }
-
-        // SUPER_ADMIN is authorized by the active database role. It must not
-        // depend on a separate Admin entitlement or an email allow-list.
-        if (actor.getRole() == UserRole.SUPER_ADMIN) {
-            return true;
-        }
-
-        return actor.getRole() == UserRole.ADMIN
-                && adminAccessService.hasActiveAdminAccess(actor);
+        return canManageRoles(authentication);
     }
 
     public boolean canManageRoles(Authentication authentication) {
@@ -44,24 +32,11 @@ public class AdminUserAuthorizationService {
 
     public User requirePromotionActor(Authentication authentication) {
         User actor = authenticatedUser(authentication);
-        if (!canPromote(actor)) {
-            throw new org.springframework.security.access.AccessDeniedException(
-                    "Only an active Admin or Super Admin can promote players to Admin");
+        if (!isActive(actor) || actor.getRole() != UserRole.SUPER_ADMIN) {
+            throw new AccessDeniedException(
+                    "Only an active Super Admin can promote players to Admin");
         }
         return actor;
-    }
-
-    private boolean canPromote(User actor) {
-        if (!isActive(actor)) {
-            return false;
-        }
-
-        if (actor.getRole() == UserRole.SUPER_ADMIN) {
-            return true;
-        }
-
-        return actor.getRole() == UserRole.ADMIN
-                && adminAccessService.hasActiveAdminAccess(actor);
     }
 
     private boolean isActive(User user) {

@@ -59,7 +59,7 @@ class AdminUserServiceTest {
     }
 
     @Test
-    void adminWithoutActiveEntitlementCannotPromotePlayer() {
+    void adminCannotPromotePlayerEvenWithActiveAdminEntitlement() {
         UserRepository userRepository = mock(UserRepository.class);
         AdminAccessService adminAccessService = mock(AdminAccessService.class);
         AdminRoleHistoryService adminRoleHistoryService = mock(AdminRoleHistoryService.class);
@@ -67,7 +67,7 @@ class AdminUserServiceTest {
                 mock(UserPermissionOverrideRepository.class);
         User admin = activeUser(UserRole.ADMIN);
 
-        when(adminAccessService.hasActiveAdminAccess(admin)).thenReturn(false);
+        when(adminAccessService.hasActiveAdminAccess(admin)).thenReturn(true);
 
         AdminUserService service = new AdminUserService(
                 userRepository,
@@ -82,6 +82,7 @@ class AdminUserServiceTest {
         );
 
         verifyNoInteractions(userRepository);
+        verifyNoInteractions(adminAccessService);
         verifyNoInteractions(adminRoleHistoryService);
         verifyNoInteractions(overrideRepository);
     }
