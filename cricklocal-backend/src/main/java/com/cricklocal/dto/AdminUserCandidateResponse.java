@@ -4,5 +4,6 @@ public record AdminUserCandidateResponse(
         Long userId,
         String displayName,
         String email,
-        String role
+        String role,
+        java.time.Instant adminAccessExpiresAt
 ) {}
