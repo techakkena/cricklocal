@@ -85,6 +85,11 @@ public class PlayerDataScopeService {
                 && Boolean.TRUE.equals(user.getActive());
     }
 
+    /**
+     * Backward-compatible guard used by older controllers. Every authenticated
+     * non-Super-Admin account is workspace-scoped, including permanent Admins
+     * and active standard-trial PLAYERS.
+     */
     @Transactional(readOnly = true)
     public boolean isReadOnlyScopedUser(Authentication authentication) {
         if (authentication == null
@@ -93,17 +98,10 @@ public class PlayerDataScopeService {
             return false;
         }
         User user = authenticationService.getUserForGoogleLogin(oauth2User);
-        if (user == null
-                || (user.getRole() != UserRole.PLAYER && user.getRole() != UserRole.VIEWER)
-                || user.getAccountStatus() != com.cricklocal.entity.UserAccountStatus.ACTIVE
-                || !Boolean.TRUE.equals(user.getActive())) {
-            return false;
-        }
-
-        // Trial users retain the PLAYER identity and read-only status for
-        // the legacy player-scope helpers. Workspace scoping is enforced
-        // independently for every non-Super-Admin account.
-        return true;
+        return user != null
+                && user.getRole() != UserRole.SUPER_ADMIN
+                && user.getAccountStatus() == com.cricklocal.entity.UserAccountStatus.ACTIVE
+                && Boolean.TRUE.equals(user.getActive());
     }
 
     @Transactional(readOnly = true)
