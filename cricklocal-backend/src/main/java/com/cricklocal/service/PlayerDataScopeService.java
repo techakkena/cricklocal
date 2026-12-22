@@ -21,6 +21,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
+import com.cricklocal.service.AdminAccessService;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashSet;
@@ -30,6 +31,7 @@ import java.util.Set;
 public class PlayerDataScopeService {
 
     private final AuthenticationService authenticationService;
+    private final AdminAccessService adminAccessService;
     private final PlayerRepository playerRepository;
     private final TeamPlayerRepository teamPlayerRepository;
     private final MatchRepository matchRepository;
@@ -43,6 +45,7 @@ public class PlayerDataScopeService {
 
     public PlayerDataScopeService(
             AuthenticationService authenticationService,
+            AdminAccessService adminAccessService,
             PlayerRepository playerRepository,
             TeamPlayerRepository teamPlayerRepository,
             MatchRepository matchRepository,
@@ -54,6 +57,7 @@ public class PlayerDataScopeService {
             TeamRepository teamRepository,
             SeriesRepository seriesRepository) {
         this.authenticationService = authenticationService;
+        this.adminAccessService = adminAccessService;
         this.playerRepository = playerRepository;
         this.teamPlayerRepository = teamPlayerRepository;
         this.matchRepository = matchRepository;
@@ -89,10 +93,17 @@ public class PlayerDataScopeService {
             return false;
         }
         User user = authenticationService.getUserForGoogleLogin(oauth2User);
-        return user != null
-                && (user.getRole() == UserRole.PLAYER || user.getRole() == UserRole.VIEWER)
-                && user.getAccountStatus() == com.cricklocal.entity.UserAccountStatus.ACTIVE
-                && Boolean.TRUE.equals(user.getActive());
+        if (user == null
+                || (user.getRole() != UserRole.PLAYER && user.getRole() != UserRole.VIEWER)
+                || user.getAccountStatus() != com.cricklocal.entity.UserAccountStatus.ACTIVE
+                || !Boolean.TRUE.equals(user.getActive())) {
+            return false;
+        }
+
+        // Active standard-trial PLAYERs receive Admin-level data visibility.
+        // After the 30-day trial, normal player/viewer scoping is restored.
+        return !(user.getRole() == UserRole.PLAYER
+                && adminAccessService.hasActiveStandardTrial(user));
     }
 
     @Transactional(readOnly = true)
