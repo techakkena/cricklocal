@@ -54,7 +54,7 @@ public class MatchController {
     }
 
     @PostMapping("/{matchId}/abandon")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     public MatchResponse abandonMatch(
             @PathVariable Long matchId,
             @Valid @RequestBody AbandonMatchRequest request) {
@@ -87,7 +87,7 @@ public class MatchController {
     public List<MatchResponse> getMatchHistory(Authentication authentication) {
         List<MatchResponse> matchHistory = matchService.getMatchHistory();
 
-        if (!playerDataScopeService.isReadOnlyScopedUser(authentication)) {
+        if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
             return matchHistory;
         }
 
