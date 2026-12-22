@@ -81,7 +81,7 @@ public class AuthenticationService {
 
             User user = authentication.getUser();
             Hibernate.initialize(user);
-        Hibernate.initialize(user.getWorkspace());
+            Hibernate.initialize(user.getWorkspace());
 
             authentication.setLastLoginAt(Instant.now());
             userAuthenticationRepository.save(authentication);
@@ -122,6 +122,10 @@ public class AuthenticationService {
             if (workspaceService != null) {
                 workspaceService.createPersonalWorkspace(user);
             }
+        }
+
+        if (workspaceService != null && user.getWorkspace() == null) {
+            workspaceService.createPersonalWorkspace(user);
         }
 
         UserAuthentication newAuthentication =
@@ -165,6 +169,7 @@ public class AuthenticationService {
 
         User user = authentication.getUser();
         Hibernate.initialize(user);
+        Hibernate.initialize(user.getWorkspace());
 
         return user;
     }
