@@ -50,13 +50,25 @@ export default function TrialStatusBanner() {
   }
 
   if (user.standardTrial.active) {
+    const includesAdminFeatures = user.role === "PLAYER";
+
     return (
       <div className="mb-5 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-900/50 dark:bg-blue-900/20 dark:text-blue-200">
-        <strong>30-day standard trial.</strong>{" "}
+        <strong>
+          {includesAdminFeatures
+            ? "30-day trial with Admin features."
+            : "30-day standard trial."}
+        </strong>{" "}
         {user.standardTrial.daysRemaining} day
         {user.standardTrial.daysRemaining === 1 ? "" : "s"} remaining.
         Trial ends on{" "}
         <strong>{formatTrialDate(user.standardTrial.expiresAt)}</strong>.
+        {includesAdminFeatures && (
+          <>
+            {" "}Admin-level cricket management features are enabled during this
+            period. Super Admin and user-role management remain restricted.
+          </>
+        )}
       </div>
     );
   }
@@ -64,8 +76,8 @@ export default function TrialStatusBanner() {
   return (
     <div className="mb-5 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-300">
       <strong>Standard trial ended.</strong>{" "}
-      Your account can continue viewing available CricketLocal records.
-      Admin features require a separate 90-day grant from a Super Admin.
+      Your account has returned to standard PLAYER view permissions.
+      A Super Admin can separately promote your account to a 90-day Admin trial.
     </div>
   );
 }
