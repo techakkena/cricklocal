@@ -32,7 +32,7 @@ public class FieldingEventController {
     }
 
     @GetMapping("/innings/{inningsId}/fielding")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessInnings(#inningsId, authentication) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
     public List<FieldingEventResponse> getFieldingEvents(
             @PathVariable Long inningsId) {
 
@@ -46,7 +46,7 @@ public class FieldingEventController {
     }
 
     @GetMapping("/players/{playerId}/fielding")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
     public FieldingStatsResponse getPlayerFieldingStats(
             @PathVariable Long playerId) {
 
