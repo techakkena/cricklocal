@@ -83,6 +83,10 @@ public class PermissionService {
             return true;
         }
 
+        if (!RolePermissionPolicy.isAllowed(user.getRole(), moduleKey, action)) {
+            return false;
+        }
+
         PermissionModule module =
                 permissionModuleRepository
                         .findByModuleKey(moduleKey)
@@ -663,22 +667,7 @@ public class PermissionService {
             UserRole role,
             String moduleKey,
             PermissionAction action) {
-        if (role != UserRole.PLAYER && role != UserRole.VIEWER) {
-            return true;
-        }
-        if (action != PermissionAction.VIEW) {
-            return false;
-        }
-
-        java.util.Set<String> allowedModules = role == UserRole.PLAYER
-                ? java.util.Set.of(
-                        "DASHBOARD", "TEAMS", "PLAYERS", "SERIES",
-                        "MATCHES", "SCORECARDS", "HISTORY")
-                : java.util.Set.of(
-                        "DASHBOARD", "PLAYERS", "MATCHES",
-                        "MATCH_PREPARATION", "MATCH_CENTER",
-                        "LIVE_SCORING", "SCORECARDS", "HISTORY");
-        return allowedModules.contains(moduleKey);
+        return RolePermissionPolicy.isAllowed(role, moduleKey, action);
     }
 
     /**
