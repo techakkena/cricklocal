@@ -84,6 +84,13 @@ public class AdminAccessService {
             return false;
         }
 
+        // A standard trial is a one-time new-account benefit. Once the
+        // account has ever received an Admin entitlement, withdrawing or
+        // expiring that separate grant must not reactivate the standard trial.
+        if (adminEntitlementRepository.findByUser(user).isPresent()) {
+            return false;
+        }
+
         Instant expiresAt = getStandardTrialExpiresAt(user);
         return expiresAt != null && expiresAt.isAfter(Instant.now());
     }
