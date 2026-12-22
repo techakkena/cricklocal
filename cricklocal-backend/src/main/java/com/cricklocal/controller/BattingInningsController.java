@@ -27,7 +27,7 @@ public class BattingInningsController {
     }
 
     @GetMapping("/{inningsId}/batting")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and (!@playerDataScopeService.isWorkspaceScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication)) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public List<BattingInningsResponse> getBattingStats(
             @PathVariable Long inningsId) {
 
