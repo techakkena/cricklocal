@@ -12035,6 +12035,15 @@ class CricklocalBackendApplicationTests {
 
                 admin = userRepository.saveAndFlush(admin);
 
+                // This integration test exercises permission overrides for an
+                // Admin who is within the 90-day operational access period.
+                Instant adminAccessStartsAt = Instant.now();
+                adminAccessService.activateAdminAccess(
+                        admin,
+                        adminAccessStartsAt,
+                        adminAccessStartsAt.plus(90, ChronoUnit.DAYS)
+                );
+
                 String googleSubject =
                         "google-admin-team-create-permission-"
                                 + uniqueTestId();
