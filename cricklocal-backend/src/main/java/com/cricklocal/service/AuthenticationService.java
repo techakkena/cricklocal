@@ -81,8 +81,7 @@ public class AuthenticationService {
 
             User user = authentication.getUser();
             if (workspaceService != null && user.getWorkspace() == null) {
-                user.setWorkspace(
-                        workspaceService.ensureLegacyWorkspaceForUser(user.getId()));
+                workspaceService.ensureLegacyWorkspaceForUser(user);
             }
             Hibernate.initialize(user);
             Hibernate.initialize(user.getWorkspace());
@@ -132,8 +131,7 @@ public class AuthenticationService {
         // was linked; keep such legacy accounts in the shared CMR workspace.
         // Only the newly-created-user branch above receives a personal workspace.
         if (workspaceService != null && user.getWorkspace() == null) {
-            user.setWorkspace(
-                    workspaceService.ensureLegacyWorkspaceForUser(user.getId()));
+            workspaceService.ensureLegacyWorkspaceForUser(user);
         }
 
         UserAuthentication newAuthentication =
@@ -183,8 +181,7 @@ public class AuthenticationService {
         // CMR workspace on first authenticated use. New Google registrations
         // already have their independent workspace assigned in processGoogleLogin.
         if (workspaceService != null && user.getWorkspace() == null) {
-            user.setWorkspace(
-                    workspaceService.ensureLegacyWorkspaceForUser(user.getId()));
+            workspaceService.ensureLegacyWorkspaceForUser(user);
             Hibernate.initialize(user.getWorkspace());
         }
 
