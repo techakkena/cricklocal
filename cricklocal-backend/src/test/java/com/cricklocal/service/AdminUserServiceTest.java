@@ -24,7 +24,7 @@ import static org.mockito.Mockito.*;
 class AdminUserServiceTest {
 
     @Test
-    void superAdminCanPromotePlayerWithoutSeparateAdminEntitlement() {
+    void superAdminCanPromotePlayerAndGrantNinetyDayAdminTrial() {
         UserRepository userRepository = mock(UserRepository.class);
         AdminAccessService adminAccessService = mock(AdminAccessService.class);
         AdminRoleHistoryService adminRoleHistoryService = mock(AdminRoleHistoryService.class);
