@@ -2,6 +2,7 @@ package com.cricklocal.entity;
 
 import com.cricklocal.entity.UserRole;
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.time.Instant;
 
@@ -127,6 +128,7 @@ public class User {
         return updatedAt;
     }
 
+    @JsonIgnore
     public Workspace getWorkspace() {
         return workspace;
     }
