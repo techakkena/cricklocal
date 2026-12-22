@@ -103,7 +103,7 @@ public class WorkspaceService {
                                 + "SET workspace_id = users.workspace_id "
                                 + "FROM users "
                                 + "WHERE target.created_by_user_id = users.id "
-                                + "AND record.workspace_id IS NULL");
+                                + "AND target.workspace_id IS NULL");
             }
         }
     }
