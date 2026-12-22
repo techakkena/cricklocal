@@ -303,7 +303,7 @@ export default function AdminUsers() {
           </div>
         ) : admins.length === 0 ? (
           <div className="px-5 py-10 text-center text-sm text-gray-500">
-            No active Admin accounts found.
+            No Admin accounts found.
           </div>
         ) : (
           <div className="overflow-x-auto">
