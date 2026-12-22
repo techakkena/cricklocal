@@ -28,7 +28,7 @@ public class InningsStateController {
 
     @PostMapping("/{inningsId}/state")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public InningsStateResponse setState(
             @PathVariable Long inningsId,
             @RequestHeader(
