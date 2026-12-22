@@ -28,8 +28,15 @@ public class PlayerRegistrationSummaryService {
 
     @Transactional(readOnly = true)
     public PlayerRegistrationSummaryResponse getSummary() {
+        return getSummary(null);
+    }
 
-        List<Player> players = playerRepository.findAll();
+    @Transactional(readOnly = true)
+    public PlayerRegistrationSummaryResponse getSummary(Long workspaceId) {
+
+        List<Player> players = workspaceId == null
+                ? playerRepository.findAll()
+                : playerRepository.findByCreatedBy_Workspace_Id(workspaceId);
 
         long totalPlayers = players.size();
 
