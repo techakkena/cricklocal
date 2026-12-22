@@ -47,32 +47,6 @@ import SuperAdminRoute from "./components/auth/SuperAdminRoute";
 import UserPermissions from "./pages/SuperAdmin/UserPermissions";
 import AdminUsers from "./pages/AdminUsers";
 
-function AdminPromotionRoute({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-gray-500">Checking admin access...</p>
-      </div>
-    );
-  }
-
-  const allowed =
-    user?.role === "SUPER_ADMIN" ||
-    (user?.role === "ADMIN" && user.adminAccess?.active === true);
-
-  if (!allowed) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <>{children}</>;
-}
-
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
 
@@ -413,9 +387,9 @@ function AppContent() {
         <Route
           path="/admin/users"
           element={
-            <AdminPromotionRoute>
+            <SuperAdminRoute>
               <AdminUsers />
-            </AdminPromotionRoute>
+            </SuperAdminRoute>
           }
         />
 
