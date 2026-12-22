@@ -33,8 +33,7 @@ export default function AdminUsers() {
     setMessage("");
 
     try {
-      // Player promotion is available to active Admins and Super Admins.
-      // Load this independently from the Super Admin-only Admin directory.
+      // This page is Super Admin-only. Regular Admins cannot promote players.
       const eligiblePlayers = await getEligiblePlayersForAdminPromotion();
       setPlayers(eligiblePlayers);
     } catch (err) {
@@ -64,8 +63,7 @@ export default function AdminUsers() {
         );
       }
     } else {
-      // Non-Super-Admins are not authorized to list or withdraw Admin users.
-      // Do not call the protected endpoint or treat its 403 as a page failure.
+      // Defensive fallback: this page and its APIs are restricted to Super Admins.
       setAdmins([]);
       setWithdrawalTargets({});
     }
@@ -162,13 +160,12 @@ export default function AdminUsers() {
             Administration / User Management
           </p>
           <h1 className="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
-            Promote Players to Admin
+            Admin User Management
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-gray-500 dark:text-gray-400">
-            Select an active PLAYER account and promote it to ADMIN. The
-            promoted account receives an active Admin entitlement. Active
-            Admins and Super Admins can promote players; only Super Admins
-            can view or withdraw existing Admin accounts.
+            Only active Super Admins can promote active PLAYER accounts to
+            ADMIN or withdraw existing Admin roles. Regular ADMIN accounts
+            cannot promote players or assign administrative roles.
           </p>
         </div>
 
