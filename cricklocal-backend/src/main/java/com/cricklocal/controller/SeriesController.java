@@ -120,18 +120,16 @@ public class SeriesController {
             );
         }
 
-        if (playerDataScopeService.isPlayer(authentication)
-                && playerDataScopeService.isPlayerDataRestricted(authentication)) {
-            Long playerId = playerDataScopeService
-                    .requireCurrentPlayer(authentication)
-                    .getId();
+        if (playerDataScopeService.isWorkspaceScopedUser(authentication)) {
+            java.util.Set<Long> accessiblePlayerIds =
+                    playerDataScopeService.getAccessiblePlayerIds(authentication);
 
             response.setTopBatsmen(
                     (response.getTopBatsmen() == null
                             ? List.<com.cricklocal.dto.SeriesBattingLeaderResponse>of()
                             : response.getTopBatsmen())
                             .stream()
-                            .filter(item -> playerId.equals(item.playerId()))
+                            .filter(item -> accessiblePlayerIds.contains(item.playerId()))
                             .toList()
             );
             response.setTopBowlers(
@@ -139,7 +137,7 @@ public class SeriesController {
                             ? List.<com.cricklocal.dto.SeriesBowlingLeaderResponse>of()
                             : response.getTopBowlers())
                             .stream()
-                            .filter(item -> playerId.equals(item.playerId()))
+                            .filter(item -> accessiblePlayerIds.contains(item.playerId()))
                             .toList()
             );
             response.setTopFielders(
@@ -147,7 +145,7 @@ public class SeriesController {
                             ? List.<com.cricklocal.dto.SeriesFieldingLeaderResponse>of()
                             : response.getTopFielders())
                             .stream()
-                            .filter(item -> playerId.equals(item.playerId()))
+                            .filter(item -> accessiblePlayerIds.contains(item.playerId()))
                             .toList()
             );
         }
@@ -231,17 +229,14 @@ public class SeriesController {
         List<SeriesParticipationResponse> participants =
                 seriesParticipationService.getSeriesParticipants(seriesId);
 
-        if (!playerDataScopeService.isPlayer(authentication)
-                || !playerDataScopeService.isPlayerDataRestricted(authentication)) {
+        if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
             return participants;
         }
 
-        Long playerId = playerDataScopeService
-                .requireCurrentPlayer(authentication)
-                .getId();
-
+        java.util.Set<Long> accessiblePlayerIds =
+                playerDataScopeService.getAccessiblePlayerIds(authentication);
         return participants.stream()
-                .filter(item -> playerId.equals(item.getPlayerId()))
+                .filter(item -> accessiblePlayerIds.contains(item.getPlayerId()))
                 .toList();
     }
 
