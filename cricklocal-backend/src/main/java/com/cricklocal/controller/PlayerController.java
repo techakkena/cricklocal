@@ -400,9 +400,12 @@ public class PlayerController {
 
         requireAdminOrSuperAdminAccess(user);
 
+        Long workspaceId = playerDataScopeService.isWorkspaceScopedUser(authentication)
+                ? playerDataScopeService.getCurrentWorkspaceId(authentication)
+                : null;
         byte[] excel =
                 playerRegistrationExcelExportService
-                        .exportRegistrations();
+                        .exportRegistrations(workspaceId);
 
         return ResponseEntity.ok()
                 .header(
