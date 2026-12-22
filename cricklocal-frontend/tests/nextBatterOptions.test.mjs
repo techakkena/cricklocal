@@ -89,3 +89,35 @@ test("allows an active retired-hurt batter to return without opening another bat
     [2],
   );
 });
+
+test("makes a zero-stat incoming batter available after undoing the wicket", () => {
+  const lineup = Array.from({ length: 6 }, (_, index) => ({
+    playerId: index + 1,
+    teamId: 100,
+    playing: true,
+  }));
+
+  // The wicket delivery has been removed. The incoming batter (player 4)
+  // still has an empty scorecard row, so the UI passes that ID in the
+  // legacy knownParticipantIds argument. It must not block player 4.
+  const survivingDeliveries = [
+    { batterId: 1, nonStrikerId: 2, dismissedPlayerId: null },
+    { batterId: 3, nonStrikerId: 1, dismissedPlayerId: null },
+  ];
+
+  const options = getNextBatterOptions(
+    lineup,
+    100,
+    survivingDeliveries,
+    3,
+    1,
+    6,
+    [],
+    [1, 2, 3, 4],
+  );
+
+  assert.deepEqual(
+    options.map((player) => player.playerId),
+    [4, 5, 6],
+  );
+});

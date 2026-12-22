@@ -26,7 +26,7 @@ export function getNextBatterOptions<
   nonStrikerId: number | null | undefined,
   battingParticipantLimit?: number,
   retiredHurtPlayerIdsFromScorecard: number[] = [],
-  knownParticipantIds: number[] = [],
+  _knownParticipantIds: number[] = [],
 ): T[] {
   const appearedPlayerIds = new Set<number>();
   const retiredHurtPlayerIds = new Set<number>();
@@ -58,11 +58,17 @@ export function getNextBatterOptions<
 
   retiredHurtPlayerIdsFromScorecard.forEach((playerId) => {
     retiredHurtPlayerIds.add(playerId);
-  });
-
-  knownParticipantIds.forEach((playerId) => {
+    // Retired-hurt players are genuine batting participants even when
+    // their retirement happened before they faced a delivery.
     appearedPlayerIds.add(playerId);
   });
+
+  // Do not add every scorecard row to appearedPlayerIds. Recording a wicket
+  // creates a zero-stat row for the selected incoming batter. If that wicket
+  // is undone, the row remains in the scorecard but the player must become
+  // available again. Delivery history, current batters and retired-hurt rows
+  // already preserve the actual participant history.
+  void _knownParticipantIds;
 
   const currentlyAppearedPlayerIds = new Set(appearedPlayerIds);
 

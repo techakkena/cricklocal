@@ -210,7 +210,9 @@ public class DeliveryService {
 
         for (BattingInnings battingInnings :
                 battingInningsService.getByInnings(innings)) {
-            appearedPlayerIds.add(battingInnings.getPlayer().getId());
+            if (hasBattingParticipation(battingInnings)) {
+                appearedPlayerIds.add(battingInnings.getPlayer().getId());
+            }
         }
 
         if (state.getStriker() != null) {
@@ -1173,6 +1175,28 @@ public class DeliveryService {
         }
     }
 
+    /**
+     * A batting row can be created for an incoming batter before they face
+     * a ball. When that wicket is undone, the empty row may remain in the
+     * scorecard. Do not treat such a row as a participant for lineup limits.
+     * Retired-hurt rows are included even when all batting figures are zero.
+     */
+    private boolean hasBattingParticipation(BattingInnings battingInnings) {
+        return (battingInnings.getRuns() != null && battingInnings.getRuns() > 0)
+                || (battingInnings.getBallsFaced() != null
+                        && battingInnings.getBallsFaced() > 0)
+                || (battingInnings.getFours() != null
+                        && battingInnings.getFours() > 0)
+                || (battingInnings.getSixes() != null
+                        && battingInnings.getSixes() > 0)
+                || (battingInnings.getDots() != null
+                        && battingInnings.getDots() > 0)
+                || (battingInnings.getExtrasFaced() != null
+                        && battingInnings.getExtrasFaced() > 0)
+                || Boolean.TRUE.equals(battingInnings.getDismissed())
+                || battingInnings.getDismissalType() != null;
+    }
+
     private void validateWicket(
                 RecordDeliveryRequest request,
                 Innings innings) {
@@ -1465,6 +1489,13 @@ public class DeliveryService {
 
         for (BattingInnings battingInnings :
                 battingInningsService.getByInnings(innings)) {
+            // An empty, non-dismissed row can be left behind when a wicket
+            // is undone. It is not a participant until the batter has
+            // recorded batting activity or a retirement/dismissal status.
+            if (!hasBattingParticipation(battingInnings)) {
+                continue;
+            }
+
             Long playerId = battingInnings.getPlayer().getId();
             battingParticipantIds.add(playerId);
 
