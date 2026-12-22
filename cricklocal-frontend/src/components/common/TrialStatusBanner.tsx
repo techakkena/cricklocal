@@ -22,6 +22,8 @@ export default function TrialStatusBanner() {
       return (
         <div className="mb-5 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-900/50 dark:bg-blue-900/20 dark:text-blue-200">
           <strong>Admin trial active.</strong>{" "}
+          {user.adminAccess.daysRemaining} day
+          {user.adminAccess.daysRemaining === 1 ? "" : "s"} remaining.
           Admin features are available until{" "}
           <strong>{formatTrialDate(user.adminAccess.expiresAt)}</strong>.
           User management and Super Admin controls remain restricted.
