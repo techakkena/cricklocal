@@ -70,7 +70,7 @@ public class TeamController {
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public List<TeamResponse> getAllTeams(Authentication authentication) {
 
-        if (playerDataScopeService.isReadOnlyScopedUser(authentication)) {
+        if (playerDataScopeService.isWorkspaceScopedUser(authentication)) {
             return teamRepository.findAllById(
                             playerDataScopeService.getAccessibleTeamIds(authentication))
                     .stream()
@@ -86,7 +86,7 @@ public class TeamController {
 
     // UPDATE TEAM
     @PutMapping("/{teamId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessTeam(#teamId, authentication)")
     public TeamResponse updateTeam(
             @PathVariable Long teamId,
             @Valid @RequestBody CreateTeamRequest request) {
@@ -107,7 +107,7 @@ public class TeamController {
 
     // SOFT DELETE / DEACTIVATE TEAM
     @DeleteMapping("/{teamId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).DELETE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).DELETE) and @playerDataScopeService.canAccessTeam(#teamId, authentication)")
     @Transactional
     public TeamResponse deactivateTeam(@PathVariable Long teamId) {
 
@@ -162,7 +162,7 @@ public class TeamController {
     
     // ACTIVATE TEAM
     @PutMapping("/{teamId}/activate")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessTeam(#teamId, authentication)")
     public TeamResponse activateTeam(@PathVariable Long teamId) {
 
         Team team = findTeam(teamId);
