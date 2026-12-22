@@ -50,26 +50,8 @@ public class PermissionAuthorizationService {
             return false;
         }
 
-        // PLAYER and VIEWER are read-only platform roles. The role policy
-        // overrides stale role defaults and user-specific permission rows.
-        if (user.getRole() == UserRole.PLAYER
-                || user.getRole() == UserRole.VIEWER) {
-            if (action != PermissionAction.VIEW) {
-                return false;
-            }
-
-            java.util.Set<String> allowedModules = user.getRole() == UserRole.PLAYER
-                    ? java.util.Set.of(
-                            "DASHBOARD", "TEAMS", "PLAYERS", "SERIES",
-                            "MATCHES", "SCORECARDS", "HISTORY")
-                    : java.util.Set.of(
-                            "DASHBOARD", "PLAYERS", "MATCHES",
-                            "MATCH_PREPARATION", "MATCH_CENTER",
-                            "LIVE_SCORING", "SCORECARDS", "HISTORY");
-
-            if (!allowedModules.contains(moduleKey)) {
-                return false;
-            }
+        if (!RolePermissionPolicy.isAllowed(user.getRole(), moduleKey, action)) {
+            return false;
         }
 
         return permissionService.hasPermission(

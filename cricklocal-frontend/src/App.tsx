@@ -47,20 +47,6 @@ import SuperAdminRoute from "./components/auth/SuperAdminRoute";
 import UserPermissions from "./pages/SuperAdmin/UserPermissions";
 import AdminUsers from "./pages/AdminUsers";
 
-function AdminWorkspaceRoute({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const { user } = useAuth();
-
-  if (user?.role === "PLAYER") {
-    return <Navigate to="/" replace />;
-  }
-
-  return <>{children}</>;
-}
-
 function AdminPromotionRoute({
   children,
 }: {
@@ -207,11 +193,11 @@ function AppContent() {
         <Route
           path="/teams"
           element={
-            <AdminWorkspaceRoute>
+            
               <PermissionRoute requirements={[{ moduleKey: "TEAMS" }]}>
                 <Teams />
               </PermissionRoute>
-            </AdminWorkspaceRoute>
+            
           }
         />
         <Route
@@ -244,11 +230,7 @@ function AppContent() {
         />
         <Route
           path="/series"
-          element={
-            <AdminWorkspaceRoute>
-              {withViewPermission("SERIES", <Series />)}
-            </AdminWorkspaceRoute>
-          }
+          element={withViewPermission("SERIES", <Series />)}
         />
         <Route
           path="/series/:seriesId"
@@ -260,11 +242,7 @@ function AppContent() {
         />
         <Route
           path="/matches"
-          element={
-            <AdminWorkspaceRoute>
-              {withViewPermission("MATCHES", <Matches />)}
-            </AdminWorkspaceRoute>
-          }
+          element={withViewPermission("MATCHES", <Matches />)}
         />
         <Route
           path="/matches/:matchId"
@@ -308,17 +286,13 @@ function AppContent() {
         />
                 <Route
           path="/matches/history"
-          element={
-            <AdminWorkspaceRoute>
-              {withViewPermission(
+          element={withViewPermission(
                 "HISTORY",
                 <PlaceholderPage
                   title="Match History"
                   description="Browse completed and historical matches."
                 />,
               )}
-            </AdminWorkspaceRoute>
-          }
         />
 
         {/* Match */}
@@ -335,17 +309,13 @@ function AppContent() {
 
         <Route
           path="/scorecards"
-          element={
-            <AdminWorkspaceRoute>
-              {withViewPermission(
+          element={withViewPermission(
                 "SCORECARDS",
                 <PlaceholderPage
                   title="Scorecards"
                   description="View complete match scorecards and results."
                 />,
               )}
-            </AdminWorkspaceRoute>
-          }
         />
 
         {/* Statistics */}
@@ -396,47 +366,35 @@ function AppContent() {
         {/* History */}
         <Route
           path="/history/matches"
-          element={
-            <AdminWorkspaceRoute>
-              {withViewPermission(
+          element={withViewPermission(
                 "HISTORY",
                 <PlaceholderPage
                   title="Match History"
                   description="Browse CricketLocal match history."
                 />,
               )}
-            </AdminWorkspaceRoute>
-          }
         />
 
         <Route
           path="/history/players"
-          element={
-            <AdminWorkspaceRoute>
-              {withViewPermission(
+          element={withViewPermission(
             "HISTORY",
             <PlaceholderPage
               title="Player History"
               description="Browse player match history and career activity."
             />,
               )}
-            </AdminWorkspaceRoute>
-          }
         />
 
         <Route
           path="/history/teams"
-          element={
-            <AdminWorkspaceRoute>
-              {withViewPermission(
+          element={withViewPermission(
             "HISTORY",
             <PlaceholderPage
               title="Team History"
               description="Browse team history and past performances."
             />,
               )}
-            </AdminWorkspaceRoute>
-          }
         />
 
         {/* Settings */}

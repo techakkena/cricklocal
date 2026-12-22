@@ -228,7 +228,12 @@ public class PermissionDefaultsInitializer implements CommandLineRunner {
         playerPermissions.put("PLAYERS", actions(PermissionAction.VIEW));
         playerPermissions.put("SERIES", actions(PermissionAction.VIEW));
         playerPermissions.put("MATCHES", actions(PermissionAction.VIEW));
+        playerPermissions.put("MATCH_PREPARATION", actions(PermissionAction.VIEW));
+        playerPermissions.put("MATCH_CENTER", actions(PermissionAction.VIEW));
+        playerPermissions.put("LIVE_SCORING", actions(PermissionAction.VIEW));
         playerPermissions.put("SCORECARDS", actions(PermissionAction.VIEW));
+        playerPermissions.put("STATISTICS", actions(PermissionAction.VIEW));
+        playerPermissions.put("LEADERBOARDS", actions(PermissionAction.VIEW));
         playerPermissions.put("HISTORY", actions(PermissionAction.VIEW));
 
         initializeRole(
