@@ -44,31 +44,12 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
 
     List<Match> findByCreatedBy_Id(Long userId);
 
-    @Query("""
-        select distinct m
-        from Match m
-        left join MatchTeam mt on mt.match = m
-        where m.createdBy.workspace.id = :workspaceId
-           or m.series.createdBy.workspace.id = :workspaceId
-           or mt.team.createdBy.workspace.id = :workspaceId
-        """)
-    List<Match> findAllInWorkspace(@Param("workspaceId") Long workspaceId);
+    List<Match> findAllByWorkspace_Id(Long workspaceId);
 
-    @Query("""
-        select count(m)
-        from Match m
-        left join MatchTeam mt on mt.match = m
-        where m.id = :matchId
-          and (m.createdBy.workspace.id = :workspaceId
-               or m.series.createdBy.workspace.id = :workspaceId
-               or mt.team.createdBy.workspace.id = :workspaceId)
-        """)
-    long countInWorkspace(
-            @Param("matchId") Long matchId,
-            @Param("workspaceId") Long workspaceId);
+    boolean existsByIdAndWorkspace_Id(Long id, Long workspaceId);
 
     default boolean existsInWorkspace(Long matchId, Long workspaceId) {
-        return countInWorkspace(matchId, workspaceId) > 0;
+        return existsByIdAndWorkspace_Id(matchId, workspaceId);
     }
 
     @Query("""
