@@ -142,12 +142,18 @@ public class AdminUserService {
     }
 
     private void requirePromotionActor(User actor) {
-        if (actor == null
-                || (actor.getRole() != UserRole.ADMIN
-                    && actor.getRole() != UserRole.SUPER_ADMIN)
-                || actor.getAccountStatus() != UserAccountStatus.ACTIVE
-                || !Boolean.TRUE.equals(actor.getActive())
-                || !adminAccessService.hasActiveAdminAccess(actor)) {
+        boolean activeActor = actor != null
+                && actor.getAccountStatus() == UserAccountStatus.ACTIVE
+                && Boolean.TRUE.equals(actor.getActive());
+
+        boolean activeSuperAdmin = activeActor
+                && actor.getRole() == UserRole.SUPER_ADMIN;
+
+        boolean activeAdmin = activeActor
+                && actor.getRole() == UserRole.ADMIN
+                && adminAccessService.hasActiveAdminAccess(actor);
+
+        if (!activeSuperAdmin && !activeAdmin) {
             throw new AccessDeniedException(
                     "Only an active Admin or Super Admin can promote players to Admin");
         }
