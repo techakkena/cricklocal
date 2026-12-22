@@ -230,11 +230,7 @@ function AppContent() {
         />
         <Route
           path="/series"
-          element={
-            
-              {withViewPermission("SERIES", <Series />)}
-            
-          }
+          element={withViewPermission("SERIES", <Series />)}
         />
         <Route
           path="/series/:seriesId"
@@ -246,11 +242,7 @@ function AppContent() {
         />
         <Route
           path="/matches"
-          element={
-            
-              {withViewPermission("MATCHES", <Matches />)}
-            
-          }
+          element={withViewPermission("MATCHES", <Matches />)}
         />
         <Route
           path="/matches/:matchId"
@@ -294,17 +286,13 @@ function AppContent() {
         />
                 <Route
           path="/matches/history"
-          element={
-            
-              {withViewPermission(
+          element={withViewPermission(
                 "HISTORY",
                 <PlaceholderPage
                   title="Match History"
                   description="Browse completed and historical matches."
                 />,
               )}
-            
-          }
         />
 
         {/* Match */}
@@ -321,17 +309,13 @@ function AppContent() {
 
         <Route
           path="/scorecards"
-          element={
-            
-              {withViewPermission(
+          element={withViewPermission(
                 "SCORECARDS",
                 <PlaceholderPage
                   title="Scorecards"
                   description="View complete match scorecards and results."
                 />,
               )}
-            
-          }
         />
 
         {/* Statistics */}
@@ -382,47 +366,35 @@ function AppContent() {
         {/* History */}
         <Route
           path="/history/matches"
-          element={
-            
-              {withViewPermission(
+          element={withViewPermission(
                 "HISTORY",
                 <PlaceholderPage
                   title="Match History"
                   description="Browse CricketLocal match history."
                 />,
               )}
-            
-          }
         />
 
         <Route
           path="/history/players"
-          element={
-            
-              {withViewPermission(
+          element={withViewPermission(
             "HISTORY",
             <PlaceholderPage
               title="Player History"
               description="Browse player match history and career activity."
             />,
               )}
-            
-          }
         />
 
         <Route
           path="/history/teams"
-          element={
-            
-              {withViewPermission(
+          element={withViewPermission(
             "HISTORY",
             <PlaceholderPage
               title="Team History"
               description="Browse team history and past performances."
             />,
               )}
-            
-          }
         />
 
         {/* Settings */}
