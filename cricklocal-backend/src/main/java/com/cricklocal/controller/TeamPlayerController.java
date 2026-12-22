@@ -54,7 +54,7 @@ public class TeamPlayerController {
     }
 
     @PostMapping("/{teamId}/players/{playerId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessTeam(#teamId, authentication) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
     @ResponseStatus(HttpStatus.CREATED)
     public TeamRosterPlayerResponse addPlayerToTeam(
             @PathVariable Long teamId,
@@ -136,7 +136,7 @@ public class TeamPlayerController {
     }
 
     @PutMapping("/{teamId}/players/{playerId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessTeam(#teamId, authentication) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
     public TeamRosterPlayerResponse updateTeamPlayer(
                 @PathVariable Long teamId,
                 @PathVariable Long playerId,
@@ -188,7 +188,7 @@ public class TeamPlayerController {
     }
 
     @GetMapping("/{teamId}/players")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessTeam(#teamId, authentication)")
     public List<TeamRosterPlayerResponse> getTeamPlayers(
             @PathVariable Long teamId,
             Authentication authentication) {
@@ -217,7 +217,7 @@ public class TeamPlayerController {
     }
 
     @GetMapping("/{teamId}/captain")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessTeam(#teamId, authentication)")
     public ResponseEntity<TeamCaptainResponse> getCaptain(
                 @PathVariable Long teamId,
                 Authentication authentication) {
@@ -254,7 +254,7 @@ public class TeamPlayerController {
     }
 
     @DeleteMapping("/{teamId}/players/{playerId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).DELETE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).DELETE) and @playerDataScopeService.canAccessTeam(#teamId, authentication) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removePlayerFromTeam(
             @PathVariable Long teamId,
@@ -307,7 +307,7 @@ public class TeamPlayerController {
     }
 
     @PutMapping("/{teamId}/captain/{playerId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessTeam(#teamId, authentication) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
     public TeamCaptainResponse setCaptain(
             @PathVariable Long teamId,
             @PathVariable Long playerId) {
