@@ -163,16 +163,27 @@ class PermissionServiceAdminTrialTest {
         player.setAccountStatus(UserAccountStatus.ACTIVE);
         player.setActive(true);
 
-        PermissionModule module = new PermissionModule("TEAMS", "Teams");
-        RolePermission adminCreate = new RolePermission();
-        adminCreate.setRole(UserRole.ADMIN);
-        adminCreate.setModule(module);
-        adminCreate.setAction(PermissionAction.CREATE);
-        adminCreate.setAllowed(true);
+        List<PermissionModule> modules = List.of(
+                new PermissionModule("TEAMS", "Teams"),
+                new PermissionModule("PLAYERS", "Players"),
+                new PermissionModule("MATCHES", "Matches")
+        );
+
+        List<RolePermission> adminCreatePermissions = modules.stream()
+                .map(module -> {
+                    RolePermission permission = new RolePermission();
+                    permission.setRole(UserRole.ADMIN);
+                    permission.setModule(module);
+                    permission.setAction(PermissionAction.CREATE);
+                    permission.setAllowed(true);
+                    return permission;
+                })
+                .toList();
 
         when(adminAccessService.hasActiveStandardTrial(player)).thenReturn(true);
-        when(moduleRepository.findByActiveTrueOrderByIdAsc()).thenReturn(List.of(module));
-        when(rolePermissionRepository.findByRole(UserRole.ADMIN)).thenReturn(List.of(adminCreate));
+        when(moduleRepository.findByActiveTrueOrderByIdAsc()).thenReturn(modules);
+        when(rolePermissionRepository.findByRole(UserRole.ADMIN))
+                .thenReturn(adminCreatePermissions);
         when(overrideRepository.findByUser_Id(null)).thenReturn(List.of());
 
         PermissionService permissionService = new PermissionService(
@@ -186,12 +197,15 @@ class PermissionServiceAdminTrialTest {
                 permissionService.getEffectivePermissions(player);
 
         assertEquals(UserRole.PLAYER, response.role());
-        assertTrue(response.permissions().stream().anyMatch(permission ->
-                permission.moduleKey().equals("TEAMS")
-                        && permission.action() == PermissionAction.CREATE
-                        && Boolean.TRUE.equals(permission.effective())
-        ));
+        for (String moduleKey : List.of("TEAMS", "PLAYERS", "MATCHES")) {
+            assertTrue(response.permissions().stream().anyMatch(permission ->
+                    permission.moduleKey().equals(moduleKey)
+                            && permission.action() == PermissionAction.CREATE
+                            && Boolean.TRUE.equals(permission.effective())
+            ), "Active standard trial should enable " + moduleKey + ".CREATE");
+        }
     }
+
 
     @Test
     void expiredPlayerStandardTrialReturnsToReadOnlyPermissions() {
