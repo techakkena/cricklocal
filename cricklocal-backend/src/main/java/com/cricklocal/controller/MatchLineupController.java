@@ -39,7 +39,8 @@ public class MatchLineupController {
 
     @GetMapping("/{matchId}/lineup")
     @PreAuthorize(
-        "@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).VIEW)"
+        "(@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).VIEW)"
+        + " and @playerDataScopeService.canAccessMatch(#matchId, authentication))"
         + " or @publicScoreDisplayAuthorizationService.canAccessMatch(#p0, #p1)"
         )
         public List<MatchLineupResponse> getMatchLineup(
