@@ -48,7 +48,8 @@ public class AdminUserService {
                         user.getId(),
                         user.getDisplayName(),
                         user.getEmail(),
-                        user.getRole().name()
+                        user.getRole().name(),
+                        null
                 ))
                 .toList();
     }
@@ -61,7 +62,8 @@ public class AdminUserService {
                         user.getId(),
                         user.getDisplayName(),
                         user.getEmail(),
-                        user.getRole().name()
+                        user.getRole().name(),
+                        adminAccessService.getAdminAccessExpiresAt(user)
                 ))
                 .toList();
     }
@@ -106,18 +108,20 @@ public class AdminUserService {
             );
         }
 
-        // Grant an active admin entitlement as part of the promotion.
-        // A null expiry means the entitlement does not expire automatically.
+        // Start the Admin trial when Super Admin promotes the PLAYER.
+        Instant adminAccessStartsAt = Instant.now();
+        Instant adminAccessExpiresAt =
+                adminAccessStartsAt.plus(AdminAccessService.ADMIN_TRIAL_DAYS, java.time.temporal.ChronoUnit.DAYS);
         adminAccessService.activateAdminAccess(
                 user,
-                Instant.now(),
-                null
+                adminAccessStartsAt,
+                adminAccessExpiresAt
         );
 
         user.setRole(UserRole.ADMIN);
         User savedUser = userRepository.save(user);
         userPermissionOverrideRepository.deleteByUser_Id(user.getId());
-        adminRoleHistoryService.startAdminPeriod(savedUser, changedBy, Instant.now());
+        adminRoleHistoryService.startAdminPeriod(savedUser, changedBy, adminAccessStartsAt);
         return savedUser;
     }
 
