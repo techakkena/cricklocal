@@ -9,6 +9,7 @@ import com.cricklocal.repository.UserAuthenticationRepository;
 import com.cricklocal.repository.UserRepository;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.hibernate.Hibernate;
 
@@ -19,13 +20,27 @@ public class AuthenticationService {
 
     private final UserRepository userRepository;
     private final UserAuthenticationRepository userAuthenticationRepository;
+    private final WorkspaceService workspaceService;
 
+    @Autowired
+    public AuthenticationService(
+            UserRepository userRepository,
+            UserAuthenticationRepository userAuthenticationRepository,
+            WorkspaceService workspaceService
+    ) {
+        this.userRepository = userRepository;
+        this.userAuthenticationRepository = userAuthenticationRepository;
+        this.workspaceService = workspaceService;
+    }
+
+    // Kept for existing focused unit tests that do not exercise workspace creation.
     public AuthenticationService(
             UserRepository userRepository,
             UserAuthenticationRepository userAuthenticationRepository
     ) {
         this.userRepository = userRepository;
         this.userAuthenticationRepository = userAuthenticationRepository;
+        this.workspaceService = null;
     }
 
     @Transactional
@@ -66,6 +81,7 @@ public class AuthenticationService {
 
             User user = authentication.getUser();
             Hibernate.initialize(user);
+        Hibernate.initialize(user.getWorkspace());
 
             authentication.setLastLoginAt(Instant.now());
             userAuthenticationRepository.save(authentication);
@@ -103,6 +119,9 @@ public class AuthenticationService {
             user.setActive(true);
 
             user = userRepository.save(user);
+            if (workspaceService != null) {
+                workspaceService.createPersonalWorkspace(user);
+            }
         }
 
         UserAuthentication newAuthentication =
