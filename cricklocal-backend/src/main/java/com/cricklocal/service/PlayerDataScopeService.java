@@ -100,10 +100,10 @@ public class PlayerDataScopeService {
             return false;
         }
 
-        // Active standard-trial PLAYERs receive Admin-level data visibility.
-        // After the 30-day trial, normal player/viewer scoping is restored.
-        return !(user.getRole() == UserRole.PLAYER
-                && adminAccessService.hasActiveStandardTrial(user));
+        // Trial users retain the PLAYER identity and read-only status for
+        // the legacy player-scope helpers. Workspace scoping is enforced
+        // independently for every non-Super-Admin account.
+        return true;
     }
 
     @Transactional(readOnly = true)
@@ -131,6 +131,16 @@ public class PlayerDataScopeService {
         User user = requireAuthenticatedUser(authentication);
         Set<Long> teamIds = new LinkedHashSet<>();
 
+        if (hasWorkspaceWideVisibility(user)) {
+            Long workspaceId = workspaceId(user);
+            if (workspaceId == null) {
+                return teamIds;
+            }
+            teamRepository.findByCreatedBy_Workspace_Id(workspaceId)
+                    .forEach(team -> teamIds.add(team.getId()));
+            return teamIds;
+        }
+
         if (user.getRole() == UserRole.PLAYER) {
             Player player = requireCurrentPlayer(authentication);
             for (TeamPlayer membership :
@@ -154,9 +164,8 @@ public class PlayerDataScopeService {
 
     @Transactional(readOnly = true)
     public void requireTeamAccess(Long teamId, Authentication authentication) {
-        if (isReadOnlyScopedUser(authentication)
-                && !getAccessibleTeamIds(authentication).contains(teamId)) {
-            throw new AccessDeniedException("This team is not in your permitted read-only records");
+        if (!canAccessTeam(teamId, authentication)) {
+            throw new AccessDeniedException("This team is outside your workspace or permitted player records");
         }
     }
 
@@ -164,6 +173,16 @@ public class PlayerDataScopeService {
     public Set<Long> getAccessibleMatchIds(Authentication authentication) {
         User user = requireAuthenticatedUser(authentication);
         Set<Long> matchIds = new LinkedHashSet<>();
+
+        if (hasWorkspaceWideVisibility(user)) {
+            Long workspaceId = workspaceId(user);
+            if (workspaceId == null) {
+                return matchIds;
+            }
+            matchRepository.findAllInWorkspace(workspaceId)
+                    .forEach(match -> matchIds.add(match.getId()));
+            return matchIds;
+        }
 
         if (user.getRole() == UserRole.PLAYER) {
             Player player = requireCurrentPlayer(authentication);
@@ -192,6 +211,16 @@ public class PlayerDataScopeService {
     public Set<Long> getAccessibleSeriesIds(Authentication authentication) {
         User user = requireAuthenticatedUser(authentication);
         Set<Long> seriesIds = new LinkedHashSet<>();
+
+        if (hasWorkspaceWideVisibility(user)) {
+            Long workspaceId = workspaceId(user);
+            if (workspaceId == null) {
+                return seriesIds;
+            }
+            seriesRepository.findByCreatedBy_Workspace_Id(workspaceId)
+                    .forEach(series -> seriesIds.add(series.getId()));
+            return seriesIds;
+        }
 
         if (user.getRole() == UserRole.PLAYER) {
             Player player = requireCurrentPlayer(authentication);
@@ -238,51 +267,69 @@ public class PlayerDataScopeService {
     public boolean canAccessMatch(
             Long matchId,
             Authentication authentication) {
-        if (!isReadOnlyScopedUser(authentication)) {
+        User user = requireAuthenticatedUser(authentication);
+        if (user.getRole() == UserRole.SUPER_ADMIN) {
             return true;
         }
-        return getAccessibleMatchIds(authentication).contains(matchId);
+        if (!existsInWorkspaceForMatch(matchId, workspaceId(user))) {
+            return false;
+        }
+        return hasWorkspaceWideVisibility(user)
+                || getAccessibleMatchIds(authentication).contains(matchId);
     }
 
     @Transactional(readOnly = true)
     public boolean canAccessSeries(
             Long seriesId,
             Authentication authentication) {
-        if (!isReadOnlyScopedUser(authentication)) {
+        User user = requireAuthenticatedUser(authentication);
+        if (user.getRole() == UserRole.SUPER_ADMIN) {
             return true;
         }
-        return getAccessibleSeriesIds(authentication).contains(seriesId);
+        if (workspaceId(user) == null
+                || !seriesRepository.existsByIdAndCreatedBy_Workspace_Id(
+                        seriesId, workspaceId(user))) {
+            return false;
+        }
+        return hasWorkspaceWideVisibility(user)
+                || getAccessibleSeriesIds(authentication).contains(seriesId);
     }
 
     @Transactional(readOnly = true)
     public boolean canAccessInnings(
             Long inningsId,
             Authentication authentication) {
-        if (!isReadOnlyScopedUser(authentication)) {
-            return false;
-        }
-
         Long matchId = inningsRepository.findMatchIdById(inningsId)
                 .orElse(null);
 
-        return matchId != null && getAccessibleMatchIds(authentication).contains(matchId);
+        return matchId != null && canAccessMatch(matchId, authentication);
     }
 
     @Transactional(readOnly = true)
     public boolean canAccessPlayerHistory(
             Long playerId,
             Authentication authentication) {
-        if (!isReadOnlyScopedUser(authentication)) {
+        User user = requireAuthenticatedUser(authentication);
+        if (user.getRole() == UserRole.SUPER_ADMIN) {
             return true;
         }
-        return getAccessiblePlayerIds(authentication).contains(playerId);
+        Long workspaceId = workspaceId(user);
+        if (workspaceId == null
+                || !(playerRepository.existsByIdAndCreatedBy_Workspace_Id(
+                        playerId, workspaceId)
+                    || playerRepository.existsByIdAndUser_Workspace_Id(
+                        playerId, workspaceId))) {
+            return false;
+        }
+        return hasWorkspaceWideVisibility(user)
+                || getAccessiblePlayerIds(authentication).contains(playerId);
     }
 
     @Transactional(readOnly = true)
     public void requireMatchAccess(
             Long matchId,
             Authentication authentication) {
-        if (isReadOnlyScopedUser(authentication) && !canAccessMatch(matchId, authentication)) {
+        if (!canAccessMatch(matchId, authentication)) {
             throw new AccessDeniedException(
                     "This match is not part of your team or player history");
         }
@@ -292,7 +339,7 @@ public class PlayerDataScopeService {
     public void requireSeriesAccess(
             Long seriesId,
             Authentication authentication) {
-        if (isReadOnlyScopedUser(authentication) && !canAccessSeries(seriesId, authentication)) {
+        if (!canAccessSeries(seriesId, authentication)) {
             throw new AccessDeniedException(
                     "This series is not part of your team or player participation");
         }
@@ -302,7 +349,7 @@ public class PlayerDataScopeService {
     public void requirePlayerHistoryAccess(
             Long playerId,
             Authentication authentication) {
-        if (isReadOnlyScopedUser(authentication) && !canAccessPlayerHistory(playerId, authentication)) {
+        if (!canAccessPlayerHistory(playerId, authentication)) {
             throw new AccessDeniedException(
                     "Players can only view their own match history");
         }
@@ -312,6 +359,21 @@ public class PlayerDataScopeService {
     public Set<Long> getAccessiblePlayerIds(Authentication authentication) {
         User user = requireAuthenticatedUser(authentication);
         Set<Long> playerIds = new LinkedHashSet<>();
+
+        if (hasWorkspaceWideVisibility(user)) {
+            Long workspaceId = workspaceId(user);
+            if (workspaceId == null) {
+                return playerIds;
+            }
+            playerRepository.findByCreatedBy_Workspace_Id(workspaceId)
+                    .forEach(player -> playerIds.add(player.getId()));
+            playerRepository.findAll().stream()
+                    .filter(player -> player.getUser() != null
+                            && player.getUser().getWorkspace() != null
+                            && workspaceId.equals(player.getUser().getWorkspace().getId()))
+                    .forEach(player -> playerIds.add(player.getId()));
+            return playerIds;
+        }
 
         if (user.getRole() == UserRole.PLAYER) {
             playerRepository.findByUser(user)
@@ -329,8 +391,7 @@ public class PlayerDataScopeService {
 
     @Transactional(readOnly = true)
     public boolean canAccessPlayer(Long playerId, Authentication authentication) {
-        return !isReadOnlyScopedUser(authentication)
-                || getAccessiblePlayerIds(authentication).contains(playerId);
+        return canAccessPlayerHistory(playerId, authentication);
     }
 
     @Transactional(readOnly = true)
@@ -339,6 +400,54 @@ public class PlayerDataScopeService {
             throw new AccessDeniedException(
                     "You can only view your own player profile and players created during your Admin tenure");
         }
+    }
+
+    /**
+     * All signed-in accounts except Super Admin are restricted to their
+     * current workspace. Active Admins and active 30-day trial PLAYERS can
+     * see all records inside that workspace, never records in another one.
+     */
+    public boolean isWorkspaceScopedUser(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
+            return false;
+        }
+        User user = authenticationService.getUserForGoogleLogin(oauth2User);
+        return user != null && user.getRole() != UserRole.SUPER_ADMIN;
+    }
+
+    public boolean canAccessTeam(Long teamId, Authentication authentication) {
+        User user = requireAuthenticatedUser(authentication);
+        if (user.getRole() == UserRole.SUPER_ADMIN) {
+            return true;
+        }
+        Long workspaceId = workspaceId(user);
+        if (workspaceId == null
+                || !teamRepository.existsByIdAndCreatedBy_Workspace_Id(teamId, workspaceId)) {
+            return false;
+        }
+        return hasWorkspaceWideVisibility(user)
+                || getAccessibleTeamIds(authentication).contains(teamId);
+    }
+
+    private boolean hasWorkspaceWideVisibility(User user) {
+        if (user == null) {
+            return false;
+        }
+        return user.getRole() == UserRole.ADMIN
+                || user.getRole() == UserRole.SUPER_ADMIN
+                || (user.getRole() == UserRole.PLAYER
+                    && adminAccessService.hasActiveStandardTrial(user));
+    }
+
+    private Long workspaceId(User user) {
+        return user == null || user.getWorkspace() == null
+                ? null : user.getWorkspace().getId();
+    }
+
+    private boolean existsInWorkspaceForMatch(Long matchId, Long workspaceId) {
+        return workspaceId != null
+                && matchRepository.existsInWorkspace(matchId, workspaceId);
     }
 
     private boolean wasCreatedDuringAdminPeriod(User user, java.time.Instant createdAt) {
