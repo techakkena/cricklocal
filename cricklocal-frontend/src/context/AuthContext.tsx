@@ -18,6 +18,7 @@ export interface AdminAccess {
   superAdmin: boolean;
   startsAt: string | null;
   expiresAt: string | null;
+  daysRemaining: number;
 }
 
 export interface StandardTrial {
