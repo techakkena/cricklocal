@@ -56,8 +56,11 @@ public class PlayerRegistrationService {
         if (workspaceService == null) {
             return;
         }
-        com.cricklocal.entity.Workspace targetWorkspace = null;
-        if (invitation.getInvitedBy() != null) {
+        // The player record's persisted workspace is authoritative. Do not
+        // infer it from a creator who may have joined a different workspace
+        // since the player record was created.
+        com.cricklocal.entity.Workspace targetWorkspace = player.getWorkspace();
+        if (targetWorkspace == null && invitation.getInvitedBy() != null) {
             targetWorkspace = invitation.getInvitedBy().getWorkspace();
         }
         if (targetWorkspace == null && player.getCreatedBy() != null) {
