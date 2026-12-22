@@ -36,7 +36,7 @@ public class PlayerRegistrationSummaryService {
 
         List<Player> players = workspaceId == null
                 ? playerRepository.findAll()
-                : playerRepository.findByCreatedBy_Workspace_Id(workspaceId);
+                : playerRepository.findByWorkspace_Id(workspaceId);
 
         long totalPlayers = players.size();
 
