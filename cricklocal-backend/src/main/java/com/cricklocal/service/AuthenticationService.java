@@ -80,6 +80,9 @@ public class AuthenticationService {
         if (authentication != null) {
 
             User user = authentication.getUser();
+            if (workspaceService != null && user.getWorkspace() == null) {
+                workspaceService.createPersonalWorkspace(user);
+            }
             Hibernate.initialize(user);
             Hibernate.initialize(user.getWorkspace());
 
