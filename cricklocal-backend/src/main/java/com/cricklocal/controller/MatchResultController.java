@@ -29,7 +29,7 @@ public class MatchResultController {
     }
 
     @PostMapping("/{matchId}/complete")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     public MatchResultResponse completeMatch(
             @PathVariable Long matchId,
             @RequestHeader(
@@ -51,7 +51,7 @@ public class MatchResultController {
      * which validates the score operator session.
      */
     @PostMapping("/{matchId}/result")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     public MatchResultResponse recordResult(
             @PathVariable Long matchId) {
 
@@ -62,7 +62,7 @@ public class MatchResultController {
     }
 
     @GetMapping("/{matchId}/result")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     public MatchResultResponse getResult(
             @PathVariable Long matchId,
             Authentication authentication) {
