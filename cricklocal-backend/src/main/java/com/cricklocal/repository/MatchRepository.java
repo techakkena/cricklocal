@@ -46,7 +46,11 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
 
     List<Match> findAllByWorkspace_Id(Long workspaceId);
 
+    List<Match> findAllByWorkspace_IdOrWorkspaceIsNull(Long workspaceId);
+
     boolean existsByIdAndWorkspace_Id(Long id, Long workspaceId);
+
+    boolean existsByIdAndWorkspaceIsNull(Long id);
 
     default boolean existsInWorkspace(Long matchId, Long workspaceId) {
         return existsByIdAndWorkspace_Id(matchId, workspaceId);
