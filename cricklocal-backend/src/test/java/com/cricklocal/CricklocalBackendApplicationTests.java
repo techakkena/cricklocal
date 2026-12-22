@@ -11858,7 +11858,7 @@ class CricklocalBackendApplicationTests {
                 );
 
         // ---------------------------------------------------------
-        // 2. PLAYER has no TEAMS CREATE permission by default
+        // 2. The active 30-day standard trial provides Admin TEAMS.CREATE by default
         // ---------------------------------------------------------
         mockMvc.perform(
                 post("/api/teams")
@@ -11885,35 +11885,31 @@ class CricklocalBackendApplicationTests {
                                         )
                                 ))
         )
-        .andExpect(status().isForbidden());
+        .andExpect(status().isCreated());
 
         // ---------------------------------------------------------
-        // 3. Super Admin cannot grant PLAYER -> TEAMS -> CREATE.
-        //    PLAYER accounts are intentionally read-only.
-        // ---------------------------------------------------------
-        User playerForPermissionCheck = player;
-        Assertions.assertThrows(
-                IllegalArgumentException.class,
-                () -> permissionService.updateUserPermission(
-                        playerForPermissionCheck,
-                        "TEAMS",
-                        PermissionAction.CREATE,
-                        true
-                )
+        // 3. Super Admin explicitly denies TEAMS.CREATE for this user.
+        //    The deny must override the active standard-trial Admin default.
+        permissionService.updateUserPermission(
+                player,
+                "TEAMS",
+                PermissionAction.CREATE,
+                false
         );
 
-        Assertions.assertTrue(
+        Assertions.assertEquals(
+                Boolean.FALSE,
                 userPermissionOverrideRepository
                         .findByUser_IdAndModule_ModuleKeyAndAction(
                                 player.getId(),
                                 "TEAMS",
                                 PermissionAction.CREATE
                         )
-                        .isEmpty()
+                        .orElseThrow()
+                        .getAllowed()
         );
 
-        // ---------------------------------------------------------
-        // 4. PLAYER remains unable to create a team
+        // 4. Explicit deny blocks team creation during the active trial
         // ---------------------------------------------------------
         mockMvc.perform(
                 post("/api/teams")
@@ -11943,7 +11939,7 @@ class CricklocalBackendApplicationTests {
         .andExpect(status().isForbidden());
 
         // ---------------------------------------------------------
-        // 5. Reset any legacy PLAYER -> TEAMS -> CREATE override
+        // 5. Reset the explicit deny and restore the Admin role default
         // ---------------------------------------------------------
         permissionService.updateUserPermission(
                 player,
@@ -11966,7 +11962,7 @@ class CricklocalBackendApplicationTests {
         );
 
         // ---------------------------------------------------------
-        // 6. PLAYER is denied again after reset
+        // 6. Reset restores team creation while the standard trial is active
         // ---------------------------------------------------------
         mockMvc.perform(
                 post("/api/teams")
@@ -12174,7 +12170,7 @@ class CricklocalBackendApplicationTests {
                                                 )
                                         ))
                 )
-                .andExpect(status().isForbidden());
+                .andExpect(status().isCreated());
 
                 // 5. Explicitly re-enable ADMIN TEAMS.CREATE
                 permissionService.updateUserPermission(
