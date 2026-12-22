@@ -18,4 +18,6 @@ public interface SeriesRepository extends JpaRepository<Series, Long> {
     );
 
     java.util.List<Series> findByCreatedBy_Id(Long userId);
+
+    java.util.List<Series> findByCreatedBy_Workspace_Id(Long workspaceId);
 }
