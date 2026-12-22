@@ -21,7 +21,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
-import com.cricklocal.service.AdminAccessService;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashSet;
@@ -142,7 +141,7 @@ public class PlayerDataScopeService {
             }
         }
 
-        // A former Admin/Viewer can see teams created during their Admin tenure.
+        // Users can keep reading records they created during an Admin-feature period.
         for (com.cricklocal.entity.Team team :
                 teamRepository.findByCreatedBy_Id(user.getId())) {
             if (wasCreatedDuringAdminPeriod(user, team.getCreatedAt())) {
@@ -179,7 +178,7 @@ public class PlayerDataScopeService {
                     .forEach(lineup -> matchIds.add(lineup.getMatch().getId()));
         }
 
-        // Keep all records created by this user while they held Admin privileges.
+        // Keep records created by this user during an Admin-feature period readable.
         for (Match match : matchRepository.findByCreatedBy_Id(user.getId())) {
             if (wasCreatedDuringAdminPeriod(user, match.getCreatedAt())) {
                 matchIds.add(match.getId());
@@ -215,7 +214,7 @@ public class PlayerDataScopeService {
             }
         }
 
-        // Series created by the user during an Admin period remain readable.
+        // Series created by the user during an Admin-feature period remain readable.
         for (com.cricklocal.entity.Series series :
                 seriesRepository.findByCreatedBy_Id(user.getId())) {
             if (wasCreatedDuringAdminPeriod(user, series.getCreatedAt())) {
