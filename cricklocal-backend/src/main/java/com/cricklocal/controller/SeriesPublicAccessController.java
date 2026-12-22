@@ -42,14 +42,14 @@ public class SeriesPublicAccessController {
     }
 
     @GetMapping("/{seriesId}/public-access")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessSeries(#seriesId, authentication)")
     public SeriesPublicAccessResponse getActiveAccess(
             @PathVariable Long seriesId) {
         return accessService.getActiveAccess(seriesId);
     }
 
     @PostMapping("/{seriesId}/public-access")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessSeries(#seriesId, authentication)")
     @ResponseStatus(HttpStatus.CREATED)
     public SeriesPublicAccessResponse generateAccess(
             @PathVariable Long seriesId) {
@@ -57,7 +57,7 @@ public class SeriesPublicAccessController {
     }
 
     @DeleteMapping("/{seriesId}/public-access")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessSeries(#seriesId, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeAccess(@PathVariable Long seriesId) {
         accessService.revokeAccess(seriesId);
