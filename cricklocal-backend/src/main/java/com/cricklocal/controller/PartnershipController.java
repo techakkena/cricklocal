@@ -27,7 +27,7 @@ public class PartnershipController {
     }
 
     @GetMapping("/{inningsId}/partnerships")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and (!@playerDataScopeService.isWorkspaceScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication))")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and (!@playerDataScopeService.isWorkspaceScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication)) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public List<PartnershipResponse> getPartnerships(
             @PathVariable Long inningsId) {
 
