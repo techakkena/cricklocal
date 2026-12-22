@@ -44,7 +44,7 @@ public class PlayerRegistrationExcelExportService {
 
         List<Player> players = workspaceId == null
                 ? playerRepository.findAll()
-                : playerRepository.findByCreatedBy_Workspace_Id(workspaceId);
+                : playerRepository.findByWorkspace_Id(workspaceId);
 
         try (Workbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
