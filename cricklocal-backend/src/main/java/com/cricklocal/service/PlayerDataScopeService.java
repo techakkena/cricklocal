@@ -136,7 +136,7 @@ public class PlayerDataScopeService {
             if (workspaceId == null) {
                 return teamIds;
             }
-            teamRepository.findByCreatedBy_Workspace_Id(workspaceId)
+            teamRepository.findByWorkspace_Id(workspaceId)
                     .forEach(team -> teamIds.add(team.getId()));
             return teamIds;
         }
@@ -179,7 +179,7 @@ public class PlayerDataScopeService {
             if (workspaceId == null) {
                 return matchIds;
             }
-            matchRepository.findAllInWorkspace(workspaceId)
+            matchRepository.findAllByWorkspace_Id(workspaceId)
                     .forEach(match -> matchIds.add(match.getId()));
             return matchIds;
         }
@@ -217,7 +217,7 @@ public class PlayerDataScopeService {
             if (workspaceId == null) {
                 return seriesIds;
             }
-            seriesRepository.findByCreatedBy_Workspace_Id(workspaceId)
+            seriesRepository.findByWorkspace_Id(workspaceId)
                     .forEach(series -> seriesIds.add(series.getId()));
             return seriesIds;
         }
@@ -287,7 +287,7 @@ public class PlayerDataScopeService {
             return true;
         }
         if (workspaceId(user) == null
-                || !seriesRepository.existsByIdAndCreatedBy_Workspace_Id(
+                || !seriesRepository.existsByIdAndWorkspace_Id(
                         seriesId, workspaceId(user))) {
             return false;
         }
@@ -315,10 +315,8 @@ public class PlayerDataScopeService {
         }
         Long workspaceId = workspaceId(user);
         if (workspaceId == null
-                || !(playerRepository.existsByIdAndCreatedBy_Workspace_Id(
-                        playerId, workspaceId)
-                    || playerRepository.existsByIdAndUser_Workspace_Id(
-                        playerId, workspaceId))) {
+                || !playerRepository.existsByIdAndWorkspace_Id(
+                        playerId, workspaceId)) {
             return false;
         }
         return hasWorkspaceWideVisibility(user)
@@ -365,12 +363,7 @@ public class PlayerDataScopeService {
             if (workspaceId == null) {
                 return playerIds;
             }
-            playerRepository.findByCreatedBy_Workspace_Id(workspaceId)
-                    .forEach(player -> playerIds.add(player.getId()));
-            playerRepository.findAll().stream()
-                    .filter(player -> player.getUser() != null
-                            && player.getUser().getWorkspace() != null
-                            && workspaceId.equals(player.getUser().getWorkspace().getId()))
+            playerRepository.findByWorkspace_Id(workspaceId)
                     .forEach(player -> playerIds.add(player.getId()));
             return playerIds;
         }
@@ -434,7 +427,7 @@ public class PlayerDataScopeService {
         }
         Long workspaceId = workspaceId(user);
         if (workspaceId == null
-                || !teamRepository.existsByIdAndCreatedBy_Workspace_Id(teamId, workspaceId)) {
+                || !teamRepository.existsByIdAndWorkspace_Id(teamId, workspaceId)) {
             return false;
         }
         return hasWorkspaceWideVisibility(user)
