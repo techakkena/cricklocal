@@ -5,6 +5,7 @@ import com.cricklocal.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 @Service
 public class WorkspaceService {
@@ -41,6 +42,25 @@ public class WorkspaceService {
         user.setWorkspace(saved);
         userRepository.save(user);
         return saved;
+    }
+
+    /**
+     * Backward-compatibility assignment for accounts that predate workspace
+     * isolation. Uses an independent write transaction because this can be
+     * reached from a read-only authorization check.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Workspace ensureLegacyWorkspaceForUser(Long userId) {
+        User managedUser = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (managedUser.getWorkspace() != null) {
+            return managedUser.getWorkspace();
+        }
+
+        Workspace legacyWorkspace = getOrCreateLegacyWorkspace();
+        managedUser.setWorkspace(legacyWorkspace);
+        userRepository.saveAndFlush(managedUser);
+        return legacyWorkspace;
     }
 
     @Transactional
