@@ -207,8 +207,14 @@ const AppSidebar: React.FC = () => {
   const location = useLocation();
   const { user } = useAuth();
   const { hasPermission, loading: permissionsLoading } = usePermissions();
-  const isAdmin = user?.adminAccess?.active === true;
+  const isStandardTrialAdmin =
+    user?.role === "PLAYER" && user.standardTrial?.active === true;
+  const isAdmin =
+    (user?.role === "ADMIN" && user.adminAccess?.active === true)
+    || isStandardTrialAdmin;
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
+  const useAdminNavigation =
+    user?.role !== "PLAYER" || isStandardTrialAdmin;
 
   const canSeePath = (path: string): boolean => {
     if (permissionsLoading) {
@@ -535,11 +541,11 @@ const AppSidebar: React.FC = () => {
                 )}
               </h2>
               {renderMenuItems(
-                user?.role === "PLAYER" ? playerNavItems : navItems,
+                useAdminNavigation ? navItems : playerNavItems,
                 "main",
               )}
             </div>
-            {user?.role !== "PLAYER" && <div className="">
+            {useAdminNavigation && <div className="">
               <h2
                 className={`mb-4 text-xs uppercase flex leading-[20px] text-gray-400 ${
                   !isExpanded && !isHovered
@@ -576,7 +582,7 @@ const AppSidebar: React.FC = () => {
           )}
           </div>
         </nav>
-        {user?.role !== "PLAYER" && (isExpanded || isHovered || isMobileOpen ? <SidebarWidget /> : null)}
+        {useAdminNavigation && (isExpanded || isHovered || isMobileOpen ? <SidebarWidget /> : null)}
       </div>
     </aside>
   );

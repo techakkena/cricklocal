@@ -11,7 +11,7 @@ import PageMeta from "../../components/common/PageMeta";
 export default function Home() {
   const { user } = useAuth();
 
-  if (user?.role === "PLAYER") {
+  if (user?.role === "PLAYER" && user.standardTrial?.active !== true) {
     return <PlayerDashboard />;
   }
 

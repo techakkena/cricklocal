@@ -25,11 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.time.temporal.ChronoUnit;
 
 @Service("playerDataScopeService")
 public class PlayerDataScopeService {
 
     private final AuthenticationService authenticationService;
+    private final AdminAccessService adminAccessService;
     private final PlayerRepository playerRepository;
     private final TeamPlayerRepository teamPlayerRepository;
     private final MatchRepository matchRepository;
@@ -43,6 +45,7 @@ public class PlayerDataScopeService {
 
     public PlayerDataScopeService(
             AuthenticationService authenticationService,
+            AdminAccessService adminAccessService,
             PlayerRepository playerRepository,
             TeamPlayerRepository teamPlayerRepository,
             MatchRepository matchRepository,
@@ -54,6 +57,7 @@ public class PlayerDataScopeService {
             TeamRepository teamRepository,
             SeriesRepository seriesRepository) {
         this.authenticationService = authenticationService;
+        this.adminAccessService = adminAccessService;
         this.playerRepository = playerRepository;
         this.teamPlayerRepository = teamPlayerRepository;
         this.matchRepository = matchRepository;
@@ -89,10 +93,17 @@ public class PlayerDataScopeService {
             return false;
         }
         User user = authenticationService.getUserForGoogleLogin(oauth2User);
-        return user != null
-                && (user.getRole() == UserRole.PLAYER || user.getRole() == UserRole.VIEWER)
-                && user.getAccountStatus() == com.cricklocal.entity.UserAccountStatus.ACTIVE
-                && Boolean.TRUE.equals(user.getActive());
+        if (user == null
+                || (user.getRole() != UserRole.PLAYER && user.getRole() != UserRole.VIEWER)
+                || user.getAccountStatus() != com.cricklocal.entity.UserAccountStatus.ACTIVE
+                || !Boolean.TRUE.equals(user.getActive())) {
+            return false;
+        }
+
+        // Active standard-trial PLAYERs receive Admin-level data visibility.
+        // After the 30-day trial, normal player/viewer scoping is restored.
+        return !(user.getRole() == UserRole.PLAYER
+                && adminAccessService.hasActiveStandardTrial(user));
     }
 
     @Transactional(readOnly = true)
@@ -130,7 +141,7 @@ public class PlayerDataScopeService {
             }
         }
 
-        // A former Admin/Viewer can see teams created during their Admin tenure.
+        // Users can keep reading records they created during an Admin-feature period.
         for (com.cricklocal.entity.Team team :
                 teamRepository.findByCreatedBy_Id(user.getId())) {
             if (wasCreatedDuringAdminPeriod(user, team.getCreatedAt())) {
@@ -167,7 +178,7 @@ public class PlayerDataScopeService {
                     .forEach(lineup -> matchIds.add(lineup.getMatch().getId()));
         }
 
-        // Keep all records created by this user while they held Admin privileges.
+        // Keep records created by this user during an Admin-feature period readable.
         for (Match match : matchRepository.findByCreatedBy_Id(user.getId())) {
             if (wasCreatedDuringAdminPeriod(user, match.getCreatedAt())) {
                 matchIds.add(match.getId());
@@ -203,7 +214,7 @@ public class PlayerDataScopeService {
             }
         }
 
-        // Series created by the user during an Admin period remain readable.
+        // Series created by the user during an Admin-feature period remain readable.
         for (com.cricklocal.entity.Series series :
                 seriesRepository.findByCreatedBy_Id(user.getId())) {
             if (wasCreatedDuringAdminPeriod(user, series.getCreatedAt())) {
@@ -331,9 +342,28 @@ public class PlayerDataScopeService {
     }
 
     private boolean wasCreatedDuringAdminPeriod(User user, java.time.Instant createdAt) {
-        return user != null
-                && createdAt != null
-                && adminRoleHistoryRepository.wasAdminAt(user.getId(), createdAt);
+        if (user == null || createdAt == null) {
+            return false;
+        }
+
+        if (adminRoleHistoryRepository.wasAdminAt(user.getId(), createdAt)) {
+            return true;
+        }
+
+        // Records created while the initial 30-day Admin-feature trial was
+        // active remain readable after the account returns to PLAYER view scope.
+        if (user.getRole() == UserRole.PLAYER && user.getCreatedAt() != null) {
+            java.time.Instant trialStartsAt = user.getCreatedAt();
+            java.time.Instant trialExpiresAt = trialStartsAt.plus(
+                    AdminAccessService.STANDARD_TRIAL_DAYS,
+                    ChronoUnit.DAYS
+            );
+
+            return !createdAt.isBefore(trialStartsAt)
+                    && createdAt.isBefore(trialExpiresAt);
+        }
+
+        return false;
     }
 
     private User requireAuthenticatedUser(Authentication authentication) {

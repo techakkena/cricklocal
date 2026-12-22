@@ -50,10 +50,8 @@ public class PermissionAuthorizationService {
             return false;
         }
 
-        if (!RolePermissionPolicy.isAllowed(user.getRole(), moduleKey, action)) {
-            return false;
-        }
-
+        // PermissionService resolves temporary PLAYER trial access,
+        // Admin entitlement expiry, role policy, and per-user overrides.
         return permissionService.hasPermission(
                 user,
                 moduleKey,

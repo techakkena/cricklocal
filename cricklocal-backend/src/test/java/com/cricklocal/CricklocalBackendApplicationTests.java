@@ -105,6 +105,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.MediaType;
@@ -8503,10 +8504,11 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotViewPlayerRegistrationDetail()
+    void expiredPlayerWithoutAdminAccessShouldNotViewPlayerRegistrationDetail()
                 throws Exception {
 
         User player = createPlayerRegistrationTestUser();
+        expireStandardTrial(player);
 
         String googleSubject =
                 "google-detail-player-test-" + uniqueTestId();
@@ -9285,10 +9287,11 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotViewPlayerRegistrations()
+    void expiredPlayerWithoutAdminAccessShouldNotViewPlayerRegistrations()
                 throws Exception {
 
         User player = createPlayerRegistrationTestUser();
+        expireStandardTrial(player);
 
         String googleSubject =
                 "google-registration-player-" + uniqueTestId();
@@ -9340,10 +9343,11 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotViewPlayerRegistrationSummary()
+    void expiredPlayerWithoutAdminAccessShouldNotViewPlayerRegistrationSummary()
                 throws Exception {
 
         User player = createPlayerRegistrationTestUser();
+        expireStandardTrial(player);
 
         String googleSubject =
                 "google-summary-player-test-" + uniqueTestId();
@@ -9976,10 +9980,11 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotRegeneratePlayerRegistrationInvitation()
+    void expiredPlayerWithoutAdminAccessShouldNotRegeneratePlayerRegistrationInvitation()
                 throws Exception {
 
         User player = createPlayerRegistrationTestUser();
+        expireStandardTrial(player);
 
         String googleSubject =
                 "google-regenerate-player-test-" + uniqueTestId();
@@ -10269,11 +10274,12 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotDownloadPlayerRegistrationExcel()
+    void expiredPlayerWithoutAdminAccessShouldNotDownloadPlayerRegistrationExcel()
                 throws Exception {
 
         User player =
                 createPlayerRegistrationTestUser();
+        expireStandardTrial(player);
 
         String googleSubject =
                 "google-player-export-test-" + uniqueTestId();
@@ -10587,11 +10593,12 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotGetPlayerRegistrationLink()
+    void expiredPlayerWithoutAdminAccessShouldNotGetPlayerRegistrationLink()
                 throws Exception {
 
         User playerUser =
                 createPlayerRegistrationTestUser();
+        expireStandardTrial(playerUser);
 
         String googleSubject =
                 "google-player-link-test-" + uniqueTestId();
@@ -10941,6 +10948,14 @@ class CricklocalBackendApplicationTests {
         user.setActive(active);
 
         return userRepository.save(user);
+    }
+
+    private void expireStandardTrial(User user) {
+        ReflectionTestUtils.setField(
+                user,
+                "createdAt",
+                Instant.now().minus(31, ChronoUnit.DAYS)
+        );
     }
 
     private User createPlayerRegistrationTestUser() {
@@ -11843,7 +11858,7 @@ class CricklocalBackendApplicationTests {
                 );
 
         // ---------------------------------------------------------
-        // 2. PLAYER has no TEAMS CREATE permission by default
+        // 2. The active 30-day standard trial provides Admin TEAMS.CREATE by default
         // ---------------------------------------------------------
         mockMvc.perform(
                 post("/api/teams")
@@ -11870,35 +11885,31 @@ class CricklocalBackendApplicationTests {
                                         )
                                 ))
         )
-        .andExpect(status().isForbidden());
+        .andExpect(status().isCreated());
 
         // ---------------------------------------------------------
-        // 3. Super Admin cannot grant PLAYER -> TEAMS -> CREATE.
-        //    PLAYER accounts are intentionally read-only.
-        // ---------------------------------------------------------
-        User playerForPermissionCheck = player;
-        Assertions.assertThrows(
-                IllegalArgumentException.class,
-                () -> permissionService.updateUserPermission(
-                        playerForPermissionCheck,
-                        "TEAMS",
-                        PermissionAction.CREATE,
-                        true
-                )
+        // 3. Super Admin explicitly denies TEAMS.CREATE for this user.
+        //    The deny must override the active standard-trial Admin default.
+        permissionService.updateUserPermission(
+                player,
+                "TEAMS",
+                PermissionAction.CREATE,
+                false
         );
 
-        Assertions.assertTrue(
+        Assertions.assertEquals(
+                Boolean.FALSE,
                 userPermissionOverrideRepository
                         .findByUser_IdAndModule_ModuleKeyAndAction(
                                 player.getId(),
                                 "TEAMS",
                                 PermissionAction.CREATE
                         )
-                        .isEmpty()
+                        .orElseThrow()
+                        .getAllowed()
         );
 
-        // ---------------------------------------------------------
-        // 4. PLAYER remains unable to create a team
+        // 4. Explicit deny blocks team creation during the active trial
         // ---------------------------------------------------------
         mockMvc.perform(
                 post("/api/teams")
@@ -11928,7 +11939,7 @@ class CricklocalBackendApplicationTests {
         .andExpect(status().isForbidden());
 
         // ---------------------------------------------------------
-        // 5. Reset any legacy PLAYER -> TEAMS -> CREATE override
+        // 5. Reset the explicit deny and restore the Admin role default
         // ---------------------------------------------------------
         permissionService.updateUserPermission(
                 player,
@@ -11951,7 +11962,7 @@ class CricklocalBackendApplicationTests {
         );
 
         // ---------------------------------------------------------
-        // 6. PLAYER is denied again after reset
+        // 6. Reset restores team creation while the standard trial is active
         // ---------------------------------------------------------
         mockMvc.perform(
                 post("/api/teams")
@@ -11978,7 +11989,7 @@ class CricklocalBackendApplicationTests {
                                         )
                                 ))
         )
-        .andExpect(status().isForbidden());
+        .andExpect(status().isCreated());
      }
 
      @Test

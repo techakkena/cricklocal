@@ -23,6 +23,7 @@ import java.time.temporal.ChronoUnit;
 public class AdminAccessService {
 
     public static final long ADMIN_TRIAL_DAYS = 90L;
+    public static final long STANDARD_TRIAL_DAYS = 30L;
 
     private final AdminEntitlementRepository adminEntitlementRepository;
     private final String superAdminEmail;
@@ -67,6 +68,67 @@ public class AdminAccessService {
 
         Instant effectiveExpiry = resolveExpiry(entitlement);
         return effectiveExpiry != null && effectiveExpiry.isAfter(now);
+    }
+
+    /**
+     * A new PLAYER account receives Admin-level cricket management features
+     * for the first 30 days after account creation. The account's actual role
+     * remains PLAYER and this does not grant Super Admin/user-management rights.
+     */
+    @Transactional(readOnly = true)
+    public boolean hasActiveStandardTrial(User user) {
+        if (user == null
+                || user.getRole() != com.cricklocal.entity.UserRole.PLAYER
+                || user.getAccountStatus() != com.cricklocal.entity.UserAccountStatus.ACTIVE
+                || !Boolean.TRUE.equals(user.getActive())) {
+            return false;
+        }
+
+        // A standard trial is a one-time new-account benefit. Once the
+        // account has ever received an Admin entitlement, withdrawing or
+        // expiring that separate grant must not reactivate the standard trial.
+        if (adminEntitlementRepository.findByUser(user).isPresent()) {
+            return false;
+        }
+
+        Instant expiresAt = getStandardTrialExpiresAt(user);
+        return expiresAt != null && expiresAt.isAfter(Instant.now());
+    }
+
+    /**
+     * Returns the standard trial expiry derived from users.created_at.
+     */
+    public Instant getStandardTrialExpiresAt(User user) {
+        if (user == null || user.getCreatedAt() == null) {
+            return null;
+        }
+
+        return user.getCreatedAt().plus(STANDARD_TRIAL_DAYS, ChronoUnit.DAYS);
+    }
+
+    /**
+     * Shared check for controller endpoints that require operational Admin
+     * features. Standard trials apply only to PLAYER accounts; an expired
+     * ADMIN entitlement cannot fall back to the standard trial.
+     */
+    @Transactional(readOnly = true)
+    public boolean hasActiveAdminFeatureAccess(User user) {
+        if (user == null
+                || user.getAccountStatus() != com.cricklocal.entity.UserAccountStatus.ACTIVE
+                || !Boolean.TRUE.equals(user.getActive())) {
+            return false;
+        }
+
+        if (user.getRole() == com.cricklocal.entity.UserRole.SUPER_ADMIN) {
+            return true;
+        }
+
+        if (user.getRole() == com.cricklocal.entity.UserRole.ADMIN) {
+            return hasActiveAdminAccess(user);
+        }
+
+        return user.getRole() == com.cricklocal.entity.UserRole.PLAYER
+                && hasActiveStandardTrial(user);
     }
 
     /**

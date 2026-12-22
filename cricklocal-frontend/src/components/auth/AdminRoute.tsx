@@ -19,9 +19,13 @@ export default function AdminRoute({
     return <Navigate to="/signin" replace />;
   }
 
+  const hasAdminFeatureAccess =
+    (user.role === "ADMIN" && user.adminAccess?.active === true) ||
+    (user.role === "PLAYER" && user.standardTrial?.active === true);
+
   if (
     user.role !== "SUPER_ADMIN" &&
-    user.adminAccess?.active !== true
+    !hasAdminFeatureAccess
   ) {
     return <Navigate to="/" replace />;
   }

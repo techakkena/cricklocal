@@ -96,7 +96,7 @@ public class ScoreDisplayAccessController {
                 permissionAuthorizationService.isSuperAdmin(authentication);
 
         if (!isSuperAdmin
-                && !adminAccessService.hasActiveAdminAccess(user)) {
+                && !adminAccessService.hasActiveAdminFeatureAccess(user)) {
                 throw new AccessDeniedException("Admin access required");
         }
     }

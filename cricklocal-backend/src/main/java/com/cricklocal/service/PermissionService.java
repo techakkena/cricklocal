@@ -86,14 +86,19 @@ public class PermissionService {
             return true;
         }
 
-        // An expired Admin trial is read-only. VIEW permissions remain available.
+        // During a PLAYER's active standard trial, evaluate permissions
+        // against ADMIN defaults without changing the persisted user role.
+        UserRole permissionRole = resolvePermissionRole(user);
+
+        // An expired Admin trial is read-only. It cannot fall back to the
+        // standard trial even when the original account is less than 30 days old.
         if (user.getRole() == UserRole.ADMIN
                 && action != PermissionAction.VIEW
                 && !adminAccessService.hasActiveAdminAccess(user)) {
             return false;
         }
 
-        if (!RolePermissionPolicy.isAllowed(user.getRole(), moduleKey, action)) {
+        if (!RolePermissionPolicy.isAllowed(permissionRole, moduleKey, action)) {
             return false;
         }
 
@@ -134,7 +139,7 @@ public class PermissionService {
         RolePermission rolePermission =
                 rolePermissionRepository
                         .findByRoleAndModule_ModuleKeyAndAction(
-                                user.getRole(),
+                                permissionRole,
                                 moduleKey,
                                 action
                         )
@@ -197,9 +202,10 @@ public class PermissionService {
          * This avoids querying the database for every
          * module/action combination.
          */
+        UserRole permissionRole = resolvePermissionRole(user);
         List<RolePermission> rolePermissions =
                 rolePermissionRepository
-                        .findByRole(user.getRole());
+                        .findByRole(permissionRole);
 
         Map<String, Boolean> roleDefaults =
                 new HashMap<>();
@@ -285,7 +291,7 @@ public class PermissionService {
                                                     userOverrides.get(key);
 
                                             boolean playerPolicyAllowed =
-                                                    isRolePolicyAllowed(user.getRole(), module.getModuleKey(), action);
+                                                    isRolePolicyAllowed(permissionRole, module.getModuleKey(), action);
 
                                             Boolean effective =
                                                     playerPolicyAllowed
@@ -332,6 +338,9 @@ public class PermissionService {
         }
 
         boolean isSuperAdmin = user.getRole() == UserRole.SUPER_ADMIN;
+        UserRole permissionRole = isSuperAdmin
+                ? UserRole.SUPER_ADMIN
+                : resolvePermissionRole(user);
         boolean adminWriteAccessActive = isSuperAdmin
                 || user.getRole() != UserRole.ADMIN
                 || adminAccessService.hasActiveAdminAccess(user);
@@ -345,7 +354,7 @@ public class PermissionService {
         if (!isSuperAdmin) {
 
                 List<RolePermission> rolePermissions =
-                        rolePermissionRepository.findByRole(user.getRole());
+                        rolePermissionRepository.findByRole(permissionRole);
 
                 for (RolePermission permission : rolePermissions) {
                 String key = buildPermissionKey(
@@ -394,7 +403,7 @@ public class PermissionService {
                                                         : userOverrides.get(key);
 
                                                 boolean playerPolicyAllowed =
-                                                        isRolePolicyAllowed(user.getRole(), module.getModuleKey(), action);
+                                                        isRolePolicyAllowed(permissionRole, module.getModuleKey(), action);
 
                                                 boolean effective = isSuperAdmin
                                                         || (playerPolicyAllowed
@@ -466,11 +475,13 @@ public class PermissionService {
             );
         }
 
-        // Keep PLAYER overrides within the same platform policy as role defaults.
-        // A null value is still allowed so old unsupported overrides can be reset.
+        // Active standard-trial PLAYER accounts use the ADMIN policy.
+        // Once the trial expires, the PLAYER policy denies all write actions,
+        // including any old override that may still exist.
+        UserRole permissionRole = resolvePermissionRole(user);
         if ((user.getRole() == UserRole.PLAYER || user.getRole() == UserRole.VIEWER)
                 && allowed != null
-                && !isRolePolicyAllowed(user.getRole(), moduleKey, action)) {
+                && !isRolePolicyAllowed(permissionRole, moduleKey, action)) {
             throw new IllegalArgumentException(
                     "PLAYER overrides are limited to VIEW access for team-scoped cricket modules");
         }
@@ -680,6 +691,14 @@ public class PermissionService {
                     "Only ADMIN, PLAYER and VIEWER role defaults can be configured"
             );
         }
+    }
+
+    private UserRole resolvePermissionRole(User user) {
+        if (user.getRole() == UserRole.PLAYER
+                && adminAccessService.hasActiveStandardTrial(user)) {
+            return UserRole.ADMIN;
+        }
+        return user.getRole();
     }
 
     private boolean isRolePolicyAllowed(

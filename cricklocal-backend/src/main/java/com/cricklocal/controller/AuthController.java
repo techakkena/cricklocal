@@ -76,11 +76,10 @@ public class AuthController {
 
         Instant now = Instant.now();
         Instant standardTrialStartsAt = user.getCreatedAt();
-        Instant standardTrialExpiresAt = standardTrialStartsAt == null
-                ? null
-                : standardTrialStartsAt.plus(30, ChronoUnit.DAYS);
-        boolean standardTrialActive = standardTrialExpiresAt != null
-                && standardTrialExpiresAt.isAfter(now);
+        Instant standardTrialExpiresAt =
+                adminAccessService.getStandardTrialExpiresAt(user);
+        boolean standardTrialActive =
+                adminAccessService.hasActiveStandardTrial(user);
         long standardTrialDaysRemaining = standardTrialActive
                 ? Math.max(1L, (Duration.between(now, standardTrialExpiresAt).toSeconds() + 86_399L) / 86_400L)
                 : 0L;
