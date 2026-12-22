@@ -136,6 +136,14 @@ public class PlayerDataScopeService {
             }
             teamRepository.findByWorkspace_Id(workspaceId)
                     .forEach(team -> teamIds.add(team.getId()));
+            // Preserve records the user created during their initial Admin trial
+            // before joining another workspace.
+            for (com.cricklocal.entity.Team team :
+                    teamRepository.findByCreatedBy_Id(user.getId())) {
+                if (wasCreatedDuringAdminPeriod(user, team.getCreatedAt())) {
+                    teamIds.add(team.getId());
+                }
+            }
             return teamIds;
         }
 
@@ -179,6 +187,11 @@ public class PlayerDataScopeService {
             }
             matchRepository.findAllByWorkspace_Id(workspaceId)
                     .forEach(match -> matchIds.add(match.getId()));
+            for (Match match : matchRepository.findByCreatedBy_Id(user.getId())) {
+                if (wasCreatedDuringAdminPeriod(user, match.getCreatedAt())) {
+                    matchIds.add(match.getId());
+                }
+            }
             return matchIds;
         }
 
@@ -217,6 +230,12 @@ public class PlayerDataScopeService {
             }
             seriesRepository.findByWorkspace_Id(workspaceId)
                     .forEach(series -> seriesIds.add(series.getId()));
+            for (com.cricklocal.entity.Series series :
+                    seriesRepository.findByCreatedBy_Id(user.getId())) {
+                if (wasCreatedDuringAdminPeriod(user, series.getCreatedAt())) {
+                    seriesIds.add(series.getId());
+                }
+            }
             return seriesIds;
         }
 
@@ -363,6 +382,11 @@ public class PlayerDataScopeService {
             }
             playerRepository.findByWorkspace_Id(workspaceId)
                     .forEach(player -> playerIds.add(player.getId()));
+            for (Player player : playerRepository.findByCreatedBy_Id(user.getId())) {
+                if (wasCreatedDuringAdminPeriod(user, player.getCreatedAt())) {
+                    playerIds.add(player.getId());
+                }
+            }
             return playerIds;
         }
 
