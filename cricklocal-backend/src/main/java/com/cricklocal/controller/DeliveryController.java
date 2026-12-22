@@ -59,7 +59,7 @@ public class DeliveryController {
 
     @PostMapping("/{inningsId}/retired-hurt")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).CREATE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).CREATE) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public void retireHurt(
             @PathVariable Long inningsId,
             @RequestHeader(
