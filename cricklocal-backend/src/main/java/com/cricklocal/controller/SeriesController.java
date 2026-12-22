@@ -22,6 +22,7 @@ import com.cricklocal.service.SeriesService;
 import com.cricklocal.service.SeriesStageService;
 import com.cricklocal.service.PlayerDataScopeService;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.AccessDeniedException;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -193,7 +194,16 @@ public class SeriesController {
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessSeries(#seriesId, authentication)")
     public SeriesResponse updateSeriesDraw(
             @PathVariable Long seriesId,
-            @Valid @RequestBody UpdateSeriesDrawRequest request) {
+            @Valid @RequestBody UpdateSeriesDrawRequest request,
+            Authentication authentication) {
+
+        for (UpdateSeriesDrawRequest.Assignment assignment : request.assignments()) {
+            if (!playerDataScopeService.canAccessTeam(
+                    assignment.teamId(), authentication)) {
+                throw new AccessDeniedException(
+                        "A draw team is outside your workspace");
+            }
+        }
 
         return seriesService.updateSeriesDraw(seriesId, request);
     }
