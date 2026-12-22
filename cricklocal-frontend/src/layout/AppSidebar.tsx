@@ -100,6 +100,69 @@ const playerNavItems: NavItem[] = [
     name: "My Cricket",
     path: "/",
   },
+  {
+    icon: <GroupIcon />,
+    name: "My Profile",
+    path: "/profile",
+  },
+  {
+    icon: <GroupIcon />,
+    name: "My Teams",
+    path: "/teams",
+  },
+  {
+    icon: <GroupIcon />,
+    name: "Players",
+    path: "/players",
+  },
+  {
+    icon: <CalenderIcon />,
+    name: "Series",
+    path: "/series",
+  },
+  {
+    icon: <CalenderIcon />,
+    name: "Matches",
+    path: "/matches",
+  },
+  {
+    icon: <CalenderIcon />,
+    name: "Match Center",
+    subItems: [
+      { name: "Upcoming", path: "/matches/upcoming" },
+      { name: "Live", path: "/matches/live" },
+      { name: "History", path: "/matches/history" },
+    ],
+  },
+  {
+    icon: <BoltIcon />,
+    name: "Live Match Details",
+    path: "/live-scoring",
+  },
+  {
+    icon: <FileIcon />,
+    name: "Scorecards",
+    path: "/scorecards",
+  },
+  {
+    icon: <PieChartIcon />,
+    name: "Statistics",
+    subItems: [
+      { name: "Batting", path: "/statistics/batting" },
+      { name: "Bowling", path: "/statistics/bowling" },
+      { name: "Fielding", path: "/statistics/fielding" },
+      { name: "Leaderboards", path: "/statistics/leaderboards" },
+    ],
+  },
+  {
+    icon: <TimeIcon />,
+    name: "History",
+    subItems: [
+      { name: "Matches", path: "/history/matches" },
+      { name: "Players", path: "/history/players" },
+      { name: "Teams", path: "/history/teams" },
+    ],
+  },
 ];
 
 const superAdminItems: NavItem[] = [
@@ -154,6 +217,10 @@ const AppSidebar: React.FC = () => {
 
     if (path === "/admin/user-permissions") {
       return isSuperAdmin;
+    }
+
+    if (path === "/profile") {
+      return true;
     }
 
     if (path === "/admin/users") {
