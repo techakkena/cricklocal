@@ -18,9 +18,7 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
 
     List<Player> findByCreatedBy_Id(Long userId);
 
-    List<Player> findByCreatedBy_Workspace_Id(Long workspaceId);
+    List<Player> findByWorkspace_Id(Long workspaceId);
 
-    boolean existsByIdAndCreatedBy_Workspace_Id(Long id, Long workspaceId);
-
-    boolean existsByIdAndUser_Workspace_Id(Long id, Long workspaceId);
+    boolean existsByIdAndWorkspace_Id(Long id, Long workspaceId);
 }
