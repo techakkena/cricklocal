@@ -407,6 +407,17 @@ public class PlayerDataScopeService {
      * current workspace. Active Admins and active 30-day trial PLAYERS can
      * see all records inside that workspace, never records in another one.
      */
+    /**
+     * True only for ordinary PLAYER/VIEWER accounts whose record visibility
+     * must remain restricted to their player/team scope. Active standard-trial
+     * PLAYERS have workspace-wide visibility while retaining role PLAYER.
+     */
+    public boolean isPlayerDataRestricted(Authentication authentication) {
+        User user = requireAuthenticatedUser(authentication);
+        return (user.getRole() == UserRole.PLAYER || user.getRole() == UserRole.VIEWER)
+                && !hasWorkspaceWideVisibility(user);
+    }
+
     public boolean isWorkspaceScopedUser(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()
                 || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
