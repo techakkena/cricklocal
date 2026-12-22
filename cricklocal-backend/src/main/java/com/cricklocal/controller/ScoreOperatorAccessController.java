@@ -121,7 +121,7 @@ public class ScoreOperatorAccessController {
         }
 
         if (!isSuperAdmin
-                && !adminAccessService.hasActiveAdminAccess(user)) {
+                && !adminAccessService.hasActiveAdminFeatureAccess(user)) {
                 throw new ForbiddenException("Active admin access is required");
         }
 
