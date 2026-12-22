@@ -47,20 +47,6 @@ import SuperAdminRoute from "./components/auth/SuperAdminRoute";
 import UserPermissions from "./pages/SuperAdmin/UserPermissions";
 import AdminUsers from "./pages/AdminUsers";
 
-function AdminWorkspaceRoute({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const { user } = useAuth();
-
-  if (user?.role === "PLAYER") {
-    return <Navigate to="/" replace />;
-  }
-
-  return <>{children}</>;
-}
-
 function AdminPromotionRoute({
   children,
 }: {
@@ -207,11 +193,11 @@ function AppContent() {
         <Route
           path="/teams"
           element={
-            <AdminWorkspaceRoute>
+            
               <PermissionRoute requirements={[{ moduleKey: "TEAMS" }]}>
                 <Teams />
               </PermissionRoute>
-            </AdminWorkspaceRoute>
+            
           }
         />
         <Route
@@ -245,9 +231,9 @@ function AppContent() {
         <Route
           path="/series"
           element={
-            <AdminWorkspaceRoute>
+            
               {withViewPermission("SERIES", <Series />)}
-            </AdminWorkspaceRoute>
+            
           }
         />
         <Route
@@ -261,9 +247,9 @@ function AppContent() {
         <Route
           path="/matches"
           element={
-            <AdminWorkspaceRoute>
+            
               {withViewPermission("MATCHES", <Matches />)}
-            </AdminWorkspaceRoute>
+            
           }
         />
         <Route
@@ -309,7 +295,7 @@ function AppContent() {
                 <Route
           path="/matches/history"
           element={
-            <AdminWorkspaceRoute>
+            
               {withViewPermission(
                 "HISTORY",
                 <PlaceholderPage
@@ -317,7 +303,7 @@ function AppContent() {
                   description="Browse completed and historical matches."
                 />,
               )}
-            </AdminWorkspaceRoute>
+            
           }
         />
 
@@ -336,7 +322,7 @@ function AppContent() {
         <Route
           path="/scorecards"
           element={
-            <AdminWorkspaceRoute>
+            
               {withViewPermission(
                 "SCORECARDS",
                 <PlaceholderPage
@@ -344,7 +330,7 @@ function AppContent() {
                   description="View complete match scorecards and results."
                 />,
               )}
-            </AdminWorkspaceRoute>
+            
           }
         />
 
@@ -397,7 +383,7 @@ function AppContent() {
         <Route
           path="/history/matches"
           element={
-            <AdminWorkspaceRoute>
+            
               {withViewPermission(
                 "HISTORY",
                 <PlaceholderPage
@@ -405,14 +391,14 @@ function AppContent() {
                   description="Browse CricketLocal match history."
                 />,
               )}
-            </AdminWorkspaceRoute>
+            
           }
         />
 
         <Route
           path="/history/players"
           element={
-            <AdminWorkspaceRoute>
+            
               {withViewPermission(
             "HISTORY",
             <PlaceholderPage
@@ -420,14 +406,14 @@ function AppContent() {
               description="Browse player match history and career activity."
             />,
               )}
-            </AdminWorkspaceRoute>
+            
           }
         />
 
         <Route
           path="/history/teams"
           element={
-            <AdminWorkspaceRoute>
+            
               {withViewPermission(
             "HISTORY",
             <PlaceholderPage
@@ -435,7 +421,7 @@ function AppContent() {
               description="Browse team history and past performances."
             />,
               )}
-            </AdminWorkspaceRoute>
+            
           }
         />
 
