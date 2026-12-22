@@ -38,9 +38,19 @@ public class Team {
     @JoinColumn(name = "created_by_user_id", updatable = false)
     private User createdBy;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "workspace_id")
+    private Workspace workspace;
+
     @PrePersist
     protected void onCreate() {
         createdAt = Instant.now();
+        // Snapshot the creator's workspace on the record. Later invitation
+        // linking may change the user's current workspace but must not move
+        // already-created records into the invited club.
+        if (workspace == null && createdBy != null) {
+            workspace = createdBy.getWorkspace();
+        }
     }
 
     public Long getId() {
@@ -89,6 +99,14 @@ public class Team {
 
     public User getCreatedBy() {
         return createdBy;
+    }
+
+    public Workspace getWorkspace() {
+        return workspace;
+    }
+
+    public void setWorkspace(Workspace workspace) {
+        this.workspace = workspace;
     }
 
     public Instant getCreatedAt() {

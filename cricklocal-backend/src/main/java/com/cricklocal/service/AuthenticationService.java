@@ -9,6 +9,7 @@ import com.cricklocal.repository.UserAuthenticationRepository;
 import com.cricklocal.repository.UserRepository;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.hibernate.Hibernate;
 
@@ -19,13 +20,27 @@ public class AuthenticationService {
 
     private final UserRepository userRepository;
     private final UserAuthenticationRepository userAuthenticationRepository;
+    private final WorkspaceService workspaceService;
 
+    @Autowired
+    public AuthenticationService(
+            UserRepository userRepository,
+            UserAuthenticationRepository userAuthenticationRepository,
+            WorkspaceService workspaceService
+    ) {
+        this.userRepository = userRepository;
+        this.userAuthenticationRepository = userAuthenticationRepository;
+        this.workspaceService = workspaceService;
+    }
+
+    // Kept for existing focused unit tests that do not exercise workspace creation.
     public AuthenticationService(
             UserRepository userRepository,
             UserAuthenticationRepository userAuthenticationRepository
     ) {
         this.userRepository = userRepository;
         this.userAuthenticationRepository = userAuthenticationRepository;
+        this.workspaceService = null;
     }
 
     @Transactional
@@ -65,7 +80,11 @@ public class AuthenticationService {
         if (authentication != null) {
 
             User user = authentication.getUser();
+            if (workspaceService != null && user.getWorkspace() == null) {
+                workspaceService.ensureLegacyWorkspaceForUser(user);
+            }
             Hibernate.initialize(user);
+            Hibernate.initialize(user.getWorkspace());
 
             authentication.setLastLoginAt(Instant.now());
             userAuthenticationRepository.save(authentication);
@@ -103,6 +122,16 @@ public class AuthenticationService {
             user.setActive(true);
 
             user = userRepository.save(user);
+            if (workspaceService != null) {
+                workspaceService.createPersonalWorkspace(user);
+            }
+        }
+
+        // A user found by email already existed before this Google identity
+        // was linked; keep such legacy accounts in the shared CMR workspace.
+        // Only the newly-created-user branch above receives a personal workspace.
+        if (workspaceService != null && user.getWorkspace() == null) {
+            workspaceService.ensureLegacyWorkspaceForUser(user);
         }
 
         UserAuthentication newAuthentication =
@@ -120,7 +149,7 @@ public class AuthenticationService {
         return user;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public User getUserForGoogleLogin(OAuth2User oauth2User) {
 
         String providerUserId =
@@ -146,6 +175,15 @@ public class AuthenticationService {
 
         User user = authentication.getUser();
         Hibernate.initialize(user);
+        Hibernate.initialize(user.getWorkspace());
+
+        // Accounts created before workspace isolation are mapped to the legacy
+        // CMR workspace on first authenticated use. New Google registrations
+        // already have their independent workspace assigned in processGoogleLogin.
+        if (workspaceService != null && user.getWorkspace() == null) {
+            workspaceService.ensureLegacyWorkspaceForUser(user);
+            Hibernate.initialize(user.getWorkspace());
+        }
 
         return user;
     }

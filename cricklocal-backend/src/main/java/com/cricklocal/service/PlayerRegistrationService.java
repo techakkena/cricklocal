@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,13 +26,50 @@ public class PlayerRegistrationService {
 
     private final PlayerRepository playerRepository;
     private final PlayerRegistrationInvitationService invitationService;
+    private final WorkspaceService workspaceService;
 
+    @Autowired
+    public PlayerRegistrationService(
+            PlayerRepository playerRepository,
+            PlayerRegistrationInvitationService invitationService,
+            WorkspaceService workspaceService
+    ) {
+        this.playerRepository = playerRepository;
+        this.invitationService = invitationService;
+        this.workspaceService = workspaceService;
+    }
+
+    // Retained for unit tests focused on token-to-player linking.
     public PlayerRegistrationService(
             PlayerRepository playerRepository,
             PlayerRegistrationInvitationService invitationService
     ) {
         this.playerRepository = playerRepository;
         this.invitationService = invitationService;
+        this.workspaceService = null;
+    }
+
+    private void linkInvitedUserToClubWorkspace(
+            User user,
+            Player player,
+            PlayerRegistrationInvitation invitation) {
+        if (workspaceService == null) {
+            return;
+        }
+        // The player record's persisted workspace is authoritative. Do not
+        // infer it from a creator who may have joined a different workspace
+        // since the player record was created.
+        com.cricklocal.entity.Workspace targetWorkspace = player.getWorkspace();
+        if (targetWorkspace == null && invitation.getInvitedBy() != null) {
+            targetWorkspace = invitation.getInvitedBy().getWorkspace();
+        }
+        if (targetWorkspace == null && player.getCreatedBy() != null) {
+            targetWorkspace = player.getCreatedBy().getWorkspace();
+        }
+        if (targetWorkspace == null) {
+            targetWorkspace = workspaceService.getOrCreateLegacyWorkspace();
+        }
+        workspaceService.linkUserToWorkspace(user, targetWorkspace);
     }
 
     @Transactional
@@ -86,6 +124,7 @@ public class PlayerRegistrationService {
             );
         }
 
+        linkInvitedUserToClubWorkspace(user, player, invitation);
         player.setUser(user);
         player.setRegistrationStatus(
                 PlayerRegistrationStatus.REGISTERED
@@ -166,6 +205,7 @@ public class PlayerRegistrationService {
         player.setBowlingStyle(request.getBowlingStyle());
         player.setRole(request.getRole());
 
+        linkInvitedUserToClubWorkspace(user, player, invitation);
         player.setUser(user);
         player.setRegistrationStatus(
                 PlayerRegistrationStatus.REGISTERED

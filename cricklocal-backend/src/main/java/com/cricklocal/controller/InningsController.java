@@ -22,7 +22,7 @@ public class InningsController {
 
     @PostMapping("/{matchId}/innings")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).CREATE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).CREATE) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     public InningsResponse startInnings(
             @PathVariable Long matchId,
             @Valid @RequestBody StartInningsRequest request) {
@@ -34,7 +34,7 @@ public class InningsController {
     }
 
     @GetMapping("/{matchId}/innings")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and (!@playerDataScopeService.isReadOnlyScopedUser(authentication) or @playerDataScopeService.canAccessMatch(#p0, authentication))")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     public List<InningsResponse> getMatchInnings(
             @PathVariable Long matchId) {
 
@@ -42,7 +42,7 @@ public class InningsController {
     }
 
     @GetMapping("/innings/{inningsId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and (!@playerDataScopeService.isReadOnlyScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication))")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public InningsResponse getInningsById(
             @PathVariable Long inningsId) {
 
@@ -50,7 +50,7 @@ public class InningsController {
     }
 
     @PostMapping("/innings/{inningsId}/declare")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public InningsResponse declareInnings(
             @PathVariable Long inningsId) {
 
@@ -58,7 +58,7 @@ public class InningsController {
     }
 
     @PostMapping("/innings/{inningsId}/abandon")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public InningsResponse abandonInnings(
             @PathVariable Long inningsId) {
 

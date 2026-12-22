@@ -28,8 +28,15 @@ public class PlayerRegistrationSummaryService {
 
     @Transactional(readOnly = true)
     public PlayerRegistrationSummaryResponse getSummary() {
+        return getSummary(null);
+    }
 
-        List<Player> players = playerRepository.findAll();
+    @Transactional(readOnly = true)
+    public PlayerRegistrationSummaryResponse getSummary(Long workspaceId) {
+
+        List<Player> players = workspaceId == null
+                ? playerRepository.findAll()
+                : playerRepository.findByWorkspace_Id(workspaceId);
 
         long totalPlayers = players.size();
 
@@ -46,7 +53,7 @@ public class PlayerRegistrationSummaryService {
                 .count();
 
         List<PlayerRegistrationInvitation> invitations =
-                invitationRepository.findAll();
+                invitationRepository.findByPlayerIn(players);
 
         long expiredInvitations = invitations.stream()
                 .filter(invitation ->

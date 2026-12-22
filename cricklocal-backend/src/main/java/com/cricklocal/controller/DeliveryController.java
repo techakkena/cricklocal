@@ -30,7 +30,7 @@ public class DeliveryController {
 
     @PostMapping("/{inningsId}/deliveries")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).CREATE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).CREATE) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public DeliveryResponse recordDelivery(
             @PathVariable Long inningsId,
             @RequestHeader(
@@ -59,7 +59,7 @@ public class DeliveryController {
 
     @PostMapping("/{inningsId}/retired-hurt")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).CREATE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).CREATE) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public void retireHurt(
             @PathVariable Long inningsId,
             @RequestHeader(
@@ -85,7 +85,7 @@ public class DeliveryController {
     @PreAuthorize(
         "((@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)"
         + " or @permissionAuthorizationService.isAllowed(authentication, 'SCORECARDS', T(com.cricklocal.entity.PermissionAction).VIEW))"
-        + " and (!@playerDataScopeService.isReadOnlyScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication)))"
+        + " and (!@playerDataScopeService.isWorkspaceScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication)))"
         + " or @publicScoreDisplayAuthorizationService.canAccessInnings(#p0, #p1)"
         )
         public List<DeliveryResponse> getDeliveries(
@@ -99,7 +99,7 @@ public class DeliveryController {
     }
 
     @PostMapping("/{inningsId}/deliveries/undo")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).DELETE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).DELETE) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public void undoLastDelivery(
             @PathVariable Long inningsId,
             @RequestHeader(

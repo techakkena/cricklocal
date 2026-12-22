@@ -36,8 +36,15 @@ public class PlayerRegistrationExcelExportService {
 
     @Transactional(readOnly = true)
     public byte[] exportRegistrations() {
+        return exportRegistrations(null);
+    }
 
-        List<Player> players = playerRepository.findAll();
+    @Transactional(readOnly = true)
+    public byte[] exportRegistrations(Long workspaceId) {
+
+        List<Player> players = workspaceId == null
+                ? playerRepository.findAll()
+                : playerRepository.findByWorkspace_Id(workspaceId);
 
         try (Workbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {

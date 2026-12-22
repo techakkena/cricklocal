@@ -35,7 +35,7 @@ public class MatchController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).CREATE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).CREATE) and @playerDataScopeService.canAccessTeam(#request.teamAId, authentication) and @playerDataScopeService.canAccessTeam(#request.teamBId, authentication) and (#request.seriesId == null or @playerDataScopeService.canAccessSeries(#request.seriesId, authentication))")
     public MatchResponse createMatch(
             @Valid @RequestBody CreateMatchRequest request) {
 
@@ -45,7 +45,7 @@ public class MatchController {
     }
 
    @PutMapping("/{matchId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication) and @playerDataScopeService.canAccessTeam(#request.teamAId, authentication) and @playerDataScopeService.canAccessTeam(#request.teamBId, authentication) and (#request.seriesId == null or @playerDataScopeService.canAccessSeries(#request.seriesId, authentication))")
     public MatchResponse updateMatch(
             @PathVariable Long matchId,
             @Valid @RequestBody CreateMatchRequest request) {
@@ -54,7 +54,7 @@ public class MatchController {
     }
 
     @PostMapping("/{matchId}/abandon")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     public MatchResponse abandonMatch(
             @PathVariable Long matchId,
             @Valid @RequestBody AbandonMatchRequest request) {
@@ -70,7 +70,7 @@ public class MatchController {
     public List<MatchResponse> getAllMatches(Authentication authentication) {
         List<MatchResponse> allMatches = matchService.getAllMatches();
 
-        if (!playerDataScopeService.isReadOnlyScopedUser(authentication)) {
+        if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
             return allMatches;
         }
 
@@ -87,7 +87,7 @@ public class MatchController {
     public List<MatchResponse> getMatchHistory(Authentication authentication) {
         List<MatchResponse> matchHistory = matchService.getMatchHistory();
 
-        if (!playerDataScopeService.isReadOnlyScopedUser(authentication)) {
+        if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
             return matchHistory;
         }
 
@@ -127,7 +127,7 @@ public class MatchController {
 
     @DeleteMapping("/{matchId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).DELETE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).DELETE) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     public void deleteMatch(@PathVariable Long matchId) {
 
         matchService.deleteMatch(matchId);

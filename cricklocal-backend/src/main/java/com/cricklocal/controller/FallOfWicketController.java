@@ -27,7 +27,7 @@ public class FallOfWicketController {
     }
 
     @GetMapping("/{inningsId}/fall-of-wickets")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and (!@playerDataScopeService.isReadOnlyScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication))")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public List<FallOfWicketResponse> getFallOfWickets(
             @PathVariable Long inningsId) {
 

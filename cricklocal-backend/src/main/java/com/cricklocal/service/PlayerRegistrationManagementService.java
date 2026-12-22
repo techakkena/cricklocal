@@ -28,8 +28,15 @@ public class PlayerRegistrationManagementService {
 
     @Transactional(readOnly = true)
     public List<PlayerRegistrationManagementResponse> getRegistrations() {
+        return getRegistrations(null);
+    }
 
-        List<Player> players = playerRepository.findAll();
+    @Transactional(readOnly = true)
+    public List<PlayerRegistrationManagementResponse> getRegistrations(Long workspaceId) {
+
+        List<Player> players = workspaceId == null
+                ? playerRepository.findAll()
+                : playerRepository.findByWorkspace_Id(workspaceId);
 
         if (players.isEmpty()) {
             return List.of();

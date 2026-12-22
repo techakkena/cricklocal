@@ -42,7 +42,7 @@ public class ScoreOperatorAccessController {
     }
 
     @PostMapping("/{matchId}/score-operator/access")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_CENTER', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_CENTER', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     @ResponseStatus(HttpStatus.CREATED)
     public GenerateScoreOperatorAccessResponse generateAccess(
             @PathVariable Long matchId,
@@ -86,7 +86,7 @@ public class ScoreOperatorAccessController {
     }
 
     @DeleteMapping("/{matchId}/score-operator/access")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_CENTER', T(com.cricklocal.entity.PermissionAction).DELETE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_CENTER', T(com.cricklocal.entity.PermissionAction).DELETE) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeAccess(
             @PathVariable Long matchId,

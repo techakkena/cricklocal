@@ -30,13 +30,22 @@ public class PlayerRegistrationInvitationBackfillService {
     @Transactional
     public PlayerRegistrationInvitationBackfillResponse backfill(
             User invitedBy) {
+        return backfill(invitedBy, null);
+    }
+
+    @Transactional
+    public PlayerRegistrationInvitationBackfillResponse backfill(
+            User invitedBy,
+            Long workspaceId) {
 
         if (invitedBy == null) {
             throw new IllegalArgumentException(
                     "Inviting admin user is required");
         }
 
-        List<Player> players = playerRepository.findAll();
+        List<Player> players = workspaceId == null
+                ? playerRepository.findAll()
+                : playerRepository.findByWorkspace_Id(workspaceId);
 
         int created = 0;
         int skipped = 0;

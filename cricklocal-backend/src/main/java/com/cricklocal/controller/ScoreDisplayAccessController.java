@@ -35,7 +35,7 @@ public class ScoreDisplayAccessController {
     }
 
     @PostMapping("/{matchId}/score-display/access")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SCORECARDS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SCORECARDS', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     @ResponseStatus(HttpStatus.CREATED)
     public GenerateScoreDisplayAccessResponse generateAccess(
             @PathVariable Long matchId,
@@ -67,7 +67,7 @@ public class ScoreDisplayAccessController {
     }
 
     @DeleteMapping("/{matchId}/score-display/access")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SCORECARDS', T(com.cricklocal.entity.PermissionAction).DELETE)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SCORECARDS', T(com.cricklocal.entity.PermissionAction).DELETE) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeAccess(
             @PathVariable Long matchId,
