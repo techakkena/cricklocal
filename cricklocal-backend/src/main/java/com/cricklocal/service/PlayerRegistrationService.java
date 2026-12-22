@@ -205,6 +205,7 @@ public class PlayerRegistrationService {
         player.setBowlingStyle(request.getBowlingStyle());
         player.setRole(request.getRole());
 
+        linkInvitedUserToClubWorkspace(user, player, invitation);
         player.setUser(user);
         player.setRegistrationStatus(
                 PlayerRegistrationStatus.REGISTERED
