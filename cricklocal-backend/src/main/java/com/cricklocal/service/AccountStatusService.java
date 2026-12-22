@@ -8,6 +8,8 @@ import com.cricklocal.repository.UserAuthenticationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 public class AccountStatusService {
 
@@ -19,8 +21,12 @@ public class AccountStatusService {
                 userAuthenticationRepository;
     }
 
+    /**
+     * Reads the local user ID and access state together before request
+     * processing starts. The caller stores only the ID for JPA auditing.
+     */
     @Transactional(readOnly = true)
-    public boolean isBlocked(String providerUserId) {
+    public Optional<AccountStatusSnapshot> getStatus(String providerUserId) {
 
         UserAuthentication authentication =
                 userAuthenticationRepository
@@ -30,12 +36,17 @@ public class AccountStatusService {
                         .orElse(null);
 
         if (authentication == null) {
-            return false;
+            return Optional.empty();
         }
 
         User user = authentication.getUser();
+        boolean blocked =
+                user.getAccountStatus() == UserAccountStatus.BLOCKED
+                        || !Boolean.TRUE.equals(user.getActive());
 
-        return user.getAccountStatus() == UserAccountStatus.BLOCKED
-                || !Boolean.TRUE.equals(user.getActive());
+        return Optional.of(new AccountStatusSnapshot(user.getId(), blocked));
+    }
+
+    public record AccountStatusSnapshot(Long userId, boolean blocked) {
     }
 }

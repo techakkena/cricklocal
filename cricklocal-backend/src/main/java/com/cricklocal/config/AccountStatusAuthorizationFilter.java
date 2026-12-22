@@ -17,10 +17,13 @@ import java.io.IOException;
 public class AccountStatusAuthorizationFilter extends OncePerRequestFilter {
 
     private final AccountStatusService accountStatusService;
+    private final CurrentAuditorContext currentAuditorContext;
 
     public AccountStatusAuthorizationFilter(
-            AccountStatusService accountStatusService) {
+            AccountStatusService accountStatusService,
+            CurrentAuditorContext currentAuditorContext) {
         this.accountStatusService = accountStatusService;
+        this.currentAuditorContext = currentAuditorContext;
     }
 
     @Override
@@ -30,31 +33,49 @@ public class AccountStatusAuthorizationFilter extends OncePerRequestFilter {
             FilterChain filterChain)
             throws ServletException, IOException {
 
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
+        // Prevent a previous request on this servlet thread from leaking
+        // its auditor identity into the current request.
+        currentAuditorContext.clear();
 
-        if (authentication != null
-                && authentication.isAuthenticated()
-                && authentication.getPrincipal() instanceof OAuth2User oauth2User) {
+        try {
+            Authentication authentication =
+                    SecurityContextHolder.getContext().getAuthentication();
 
-            String providerUserId =
-                    oauth2User.getAttribute("sub");
+            if (authentication != null
+                    && authentication.isAuthenticated()
+                    && authentication.getPrincipal() instanceof OAuth2User oauth2User) {
 
-            if (providerUserId != null
-                    && !providerUserId.isBlank()
-                    && accountStatusService.isBlocked(providerUserId)) {
+                String providerUserId =
+                        oauth2User.getAttribute("sub");
 
-                SecurityContextHolder.clearContext();
+                if (providerUserId != null && !providerUserId.isBlank()) {
+                    AccountStatusService.AccountStatusSnapshot status =
+                            accountStatusService.getStatus(providerUserId)
+                                    .orElse(null);
 
-                response.sendError(
-                        HttpServletResponse.SC_FORBIDDEN,
-                        "CricketLocal user account is blocked"
-                );
+                    if (status != null && status.blocked()) {
+                        SecurityContextHolder.clearContext();
 
-                return;
+                        response.sendError(
+                                HttpServletResponse.SC_FORBIDDEN,
+                                "CricketLocal user account is blocked"
+                        );
+
+                        return;
+                    }
+
+                    if (status != null) {
+                        // Resolve the user in a short read-only transaction
+                        // before controller writes begin. AuditorAware later
+                        // obtains a lazy reference by ID and performs no query.
+                        currentAuditorContext.setCurrentUserId(status.userId());
+                    }
+                }
             }
-        }
 
-        filterChain.doFilter(request, response);
+            filterChain.doFilter(request, response);
+        } finally {
+            currentAuditorContext.clear();
+        }
     }
 }
