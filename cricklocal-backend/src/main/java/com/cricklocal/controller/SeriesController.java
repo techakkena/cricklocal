@@ -119,7 +119,8 @@ public class SeriesController {
             );
         }
 
-        if (playerDataScopeService.isPlayer(authentication)) {
+        if (playerDataScopeService.isPlayer(authentication)
+                && playerDataScopeService.isReadOnlyScopedUser(authentication)) {
             Long playerId = playerDataScopeService
                     .requireCurrentPlayer(authentication)
                     .getId();
@@ -220,7 +221,8 @@ public class SeriesController {
         List<SeriesParticipationResponse> participants =
                 seriesParticipationService.getSeriesParticipants(seriesId);
 
-        if (!playerDataScopeService.isPlayer(authentication)) {
+        if (!playerDataScopeService.isPlayer(authentication)
+                || !playerDataScopeService.isReadOnlyScopedUser(authentication)) {
             return participants;
         }
 
