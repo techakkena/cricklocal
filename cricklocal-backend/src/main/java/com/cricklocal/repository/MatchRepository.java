@@ -19,14 +19,22 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
             Integer matchNumber
     );
 
+    /*
+     * Keep the selected Match entity explicitly aliased. With SELECT DISTINCT,
+     * PostgreSQL requires ORDER BY expressions to refer to selected columns.
+     * Navigating mt.match.id directly can be rendered as match_teams.match_id,
+     * which is not part of the selected Match row.
+     */
     @Query("""
-        select distinct mt.match
-        from MatchTeam mt, TeamPlayer tp
+        select distinct m
+        from MatchTeam mt
+        join mt.match m,
+             TeamPlayer tp
         where tp.player = :player
           and tp.active = true
           and tp.team.active = true
           and mt.team = tp.team
-        order by mt.match.scheduledAt desc, mt.match.id desc
+        order by m.scheduledAt desc, m.id desc
         """)
     List<Match> findMatchesForActivePlayerTeams(
             @Param("player") com.cricklocal.entity.Player player
