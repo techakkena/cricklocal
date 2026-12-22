@@ -105,6 +105,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.MediaType;
@@ -8503,10 +8504,11 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotViewPlayerRegistrationDetail()
+    void expiredPlayerWithoutAdminAccessShouldNotViewPlayerRegistrationDetail()
                 throws Exception {
 
         User player = createPlayerRegistrationTestUser();
+        expireStandardTrial(player);
 
         String googleSubject =
                 "google-detail-player-test-" + uniqueTestId();
@@ -9285,10 +9287,11 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotViewPlayerRegistrations()
+    void expiredPlayerWithoutAdminAccessShouldNotViewPlayerRegistrations()
                 throws Exception {
 
         User player = createPlayerRegistrationTestUser();
+        expireStandardTrial(player);
 
         String googleSubject =
                 "google-registration-player-" + uniqueTestId();
@@ -9340,10 +9343,11 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotViewPlayerRegistrationSummary()
+    void expiredPlayerWithoutAdminAccessShouldNotViewPlayerRegistrationSummary()
                 throws Exception {
 
         User player = createPlayerRegistrationTestUser();
+        expireStandardTrial(player);
 
         String googleSubject =
                 "google-summary-player-test-" + uniqueTestId();
@@ -9976,10 +9980,11 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotRegeneratePlayerRegistrationInvitation()
+    void expiredPlayerWithoutAdminAccessShouldNotRegeneratePlayerRegistrationInvitation()
                 throws Exception {
 
         User player = createPlayerRegistrationTestUser();
+        expireStandardTrial(player);
 
         String googleSubject =
                 "google-regenerate-player-test-" + uniqueTestId();
@@ -10269,11 +10274,12 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotDownloadPlayerRegistrationExcel()
+    void expiredPlayerWithoutAdminAccessShouldNotDownloadPlayerRegistrationExcel()
                 throws Exception {
 
         User player =
                 createPlayerRegistrationTestUser();
+        expireStandardTrial(player);
 
         String googleSubject =
                 "google-player-export-test-" + uniqueTestId();
@@ -10587,11 +10593,12 @@ class CricklocalBackendApplicationTests {
     }
 
     @Test
-    void playerWithoutAdminAccessShouldNotGetPlayerRegistrationLink()
+    void expiredPlayerWithoutAdminAccessShouldNotGetPlayerRegistrationLink()
                 throws Exception {
 
         User playerUser =
                 createPlayerRegistrationTestUser();
+        expireStandardTrial(playerUser);
 
         String googleSubject =
                 "google-player-link-test-" + uniqueTestId();
@@ -10941,6 +10948,14 @@ class CricklocalBackendApplicationTests {
         user.setActive(active);
 
         return userRepository.save(user);
+    }
+
+    private void expireStandardTrial(User user) {
+        ReflectionTestUtils.setField(
+                user,
+                "createdAt",
+                Instant.now().minus(31, ChronoUnit.DAYS)
+        );
     }
 
     private User createPlayerRegistrationTestUser() {
