@@ -5,6 +5,7 @@ export interface AdminPromotionCandidate {
   displayName: string;
   email: string | null;
   role: "PLAYER" | "ADMIN";
+  adminAccessExpiresAt: string | null;
 }
 
 export async function getEligiblePlayersForAdminPromotion(): Promise<
