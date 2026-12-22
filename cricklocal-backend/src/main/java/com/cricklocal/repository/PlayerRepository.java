@@ -17,4 +17,6 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
     List<Player> findByScope(PlayerScope scope);
 
     List<Player> findByCreatedBy_Id(Long userId);
+
+    List<Player> findByCreatedBy_Workspace_Id(Long workspaceId);
 }
