@@ -11,6 +11,16 @@ import type {
   AdminWithdrawalTarget,
 } from "../api/adminUsersApi";
 
+function formatAdminExpiry(value: string | null): string {
+  if (!value) return "No trial expiry";
+
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(value));
+}
+
 export default function AdminUsers() {
   const { user: currentUser, loading: authLoading } = useAuth();
   const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
@@ -89,7 +99,7 @@ export default function AdminUsers() {
 
   async function handlePromote(player: AdminPromotionCandidate) {
     const confirmed = window.confirm(
-      `Promote ${player.displayName} to ADMIN? They will receive an active Admin entitlement and administrative access.`
+      `Promote ${player.displayName} to ADMIN? They will receive 90 days of Admin features, excluding Super Admin and user-management controls.`
     );
     if (!confirmed) return;
 
@@ -102,12 +112,9 @@ export default function AdminUsers() {
       setPlayers((current) =>
         current.filter((item) => item.userId !== player.userId)
       );
-      setAdmins((current) => [
-        ...current.filter((item) => item.userId !== player.userId),
-        { ...player, role: "ADMIN" },
-      ]);
+      setAdmins(await getActiveAdmins());
       setMessage(
-        `${player.displayName} is now an ADMIN. They should refresh CricketLocal or sign in again to load the new role.`
+        `${player.displayName} is now an ADMIN with a 90-day Admin feature trial. They should refresh CricketLocal or sign in again to load the new role.`
       );
     } catch (err) {
       setError(
@@ -222,7 +229,7 @@ export default function AdminUsers() {
               {players.length === 0 ? "No eligible PLAYER accounts found." : "No players match your search."}
             </p>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Only active, registered PLAYER accounts can be promoted.
+              Only active PLAYER accounts can be promoted. Each promotion grants 90 days of Admin features, excluding Super Admin and user-management controls.
             </p>
           </div>
         ) : (
@@ -296,7 +303,7 @@ export default function AdminUsers() {
           </div>
         ) : admins.length === 0 ? (
           <div className="px-5 py-10 text-center text-sm text-gray-500">
-            No active Admin accounts found.
+            No Admin accounts found.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -305,6 +312,7 @@ export default function AdminUsers() {
                 <tr>
                   <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">Admin</th>
                   <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">Current Role</th>
+                  <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">Admin Trial Expires</th>
                   <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">New Role</th>
                   <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">Action</th>
                 </tr>
@@ -319,6 +327,12 @@ export default function AdminUsers() {
                     </td>
                     <td className="px-5 py-4">
                       <span className="inline-flex rounded-full bg-purple-100 px-2.5 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">ADMIN</span>
+                    </td>
+                    <td className="px-5 py-4 text-sm text-gray-600 dark:text-gray-300">
+                      {formatAdminExpiry(admin.adminAccessExpiresAt)}
+                      {admin.adminAccessExpiresAt
+                        && new Date(admin.adminAccessExpiresAt).getTime() <= Date.now()
+                        && <span className="ml-2 text-xs font-semibold text-red-600 dark:text-red-400">Expired</span>}
                     </td>
                     <td className="px-5 py-4">
                       <select

@@ -8,8 +8,21 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+/**
+ * Resolves the time-limited operational Admin trial.
+ *
+ * New Admin grants are explicitly stored with a 90-day expiry. For existing
+ * legacy entitlements that have a null expiresAt, the original startsAt (or
+ * createdAt when startsAt is absent) is used to calculate the same 90-day
+ * expiry. This prevents old null-expiry records from becoming permanent.
+ */
 @Service
 public class AdminAccessService {
+
+    public static final long ADMIN_TRIAL_DAYS = 90L;
 
     private final AdminEntitlementRepository adminEntitlementRepository;
     private final String superAdminEmail;
@@ -40,27 +53,67 @@ public class AdminAccessService {
                         .findByUser(user)
                         .orElse(null);
 
-        if (entitlement == null) {
+        if (entitlement == null
+                || entitlement.getStatus() != AdminSubscriptionStatus.ACTIVE) {
             return false;
         }
 
-        if (entitlement.getStatus() != AdminSubscriptionStatus.ACTIVE) {
-            return false;
-        }
-
-        java.time.Instant now = java.time.Instant.now();
+        Instant now = Instant.now();
 
         if (entitlement.getStartsAt() != null
                 && entitlement.getStartsAt().isAfter(now)) {
             return false;
         }
 
-        if (entitlement.getExpiresAt() != null
-                && entitlement.getExpiresAt().isBefore(now)) {
-            return false;
+        Instant effectiveExpiry = resolveExpiry(entitlement);
+        return effectiveExpiry != null && effectiveExpiry.isAfter(now);
+    }
+
+    /**
+     * Returns the effective Admin trial start time, including legacy records.
+     */
+    @Transactional(readOnly = true)
+    public Instant getAdminAccessStartsAt(User user) {
+        if (user == null) {
+            return null;
         }
 
-        return true;
+        return adminEntitlementRepository.findByUser(user)
+                .map(this::resolveStart)
+                .orElse(null);
+    }
+
+    /**
+     * Returns the effective Admin trial expiry. Legacy records with a null
+     * expiresAt are treated as 90-day grants from startsAt/createdAt.
+     */
+    @Transactional(readOnly = true)
+    public Instant getAdminAccessExpiresAt(User user) {
+        if (user == null) {
+            return null;
+        }
+
+        return adminEntitlementRepository.findByUser(user)
+                .map(this::resolveExpiry)
+                .orElse(null);
+    }
+
+    private Instant resolveStart(AdminEntitlement entitlement) {
+        if (entitlement.getStartsAt() != null) {
+            return entitlement.getStartsAt();
+        }
+        return entitlement.getCreatedAt();
+    }
+
+    private Instant resolveExpiry(AdminEntitlement entitlement) {
+        if (entitlement.getExpiresAt() != null) {
+            return entitlement.getExpiresAt();
+        }
+
+        Instant start = resolveStart(entitlement);
+        return start == null
+                ? null
+                : start.plus(ADMIN_TRIAL_DAYS, ChronoUnit.DAYS);
     }
 
     private boolean isConfiguredSuperAdmin(User user) {
@@ -82,8 +135,8 @@ public class AdminAccessService {
     @Transactional
     public AdminEntitlement activateAdminAccess(
             User user,
-            java.time.Instant startsAt,
-            java.time.Instant expiresAt
+            Instant startsAt,
+            Instant expiresAt
     ) {
         AdminEntitlement entitlement =
                 adminEntitlementRepository

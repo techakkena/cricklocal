@@ -8,21 +8,23 @@ import com.cricklocal.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+
+import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.*;
 
 class AdminUserServiceTest {
 
     @Test
-    void superAdminCanPromotePlayerWithoutSeparateAdminEntitlement() {
+    void superAdminCanPromotePlayerAndGrantNinetyDayAdminTrial() {
         UserRepository userRepository = mock(UserRepository.class);
         AdminAccessService adminAccessService = mock(AdminAccessService.class);
         AdminRoleHistoryService adminRoleHistoryService = mock(AdminRoleHistoryService.class);
@@ -45,11 +47,14 @@ class AdminUserServiceTest {
 
         assertEquals(UserRole.ADMIN, promoted.getRole());
         verify(adminAccessService, never()).hasActiveAdminAccess(superAdmin);
+        ArgumentCaptor<Instant> startsAt = ArgumentCaptor.forClass(Instant.class);
+        ArgumentCaptor<Instant> expiresAt = ArgumentCaptor.forClass(Instant.class);
         verify(adminAccessService).activateAdminAccess(
                 eq(player),
-                any(Instant.class),
-                isNull()
+                startsAt.capture(),
+                expiresAt.capture()
         );
+        assertEquals(90L, Duration.between(startsAt.getValue(), expiresAt.getValue()).toDays());
         verify(overrideRepository).deleteByUser_Id(player.getId());
         verify(adminRoleHistoryService).startAdminPeriod(
                 same(player),

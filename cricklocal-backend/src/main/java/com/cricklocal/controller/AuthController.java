@@ -15,6 +15,10 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
 @RestController
 public class AuthController {
 
@@ -70,10 +74,41 @@ public class AuthController {
                                 : null
                 );
 
+        Instant now = Instant.now();
+        Instant standardTrialStartsAt = user.getCreatedAt();
+        Instant standardTrialExpiresAt = standardTrialStartsAt == null
+                ? null
+                : standardTrialStartsAt.plus(30, ChronoUnit.DAYS);
+        boolean standardTrialActive = standardTrialExpiresAt != null
+                && standardTrialExpiresAt.isAfter(now);
+        long standardTrialDaysRemaining = standardTrialActive
+                ? Math.max(1L, (Duration.between(now, standardTrialExpiresAt).toSeconds() + 86_399L) / 86_400L)
+                : 0L;
+
+        StandardTrialResponse standardTrial =
+                new StandardTrialResponse(
+                        standardTrialStartsAt,
+                        standardTrialExpiresAt,
+                        standardTrialActive,
+                        standardTrialDaysRemaining
+                );
+
+        Instant adminAccessStartsAt =
+                adminAccessService.getAdminAccessStartsAt(user);
+        Instant adminAccessExpiresAt =
+                adminAccessService.getAdminAccessExpiresAt(user);
+        long adminAccessDaysRemaining = hasActiveAdminAccess
+                && adminAccessExpiresAt != null
+                ? Math.max(1L, (Duration.between(now, adminAccessExpiresAt).toSeconds() + 86_399L) / 86_400L)
+                : 0L;
+
         AdminAccessResponse adminAccess =
                 new AdminAccessResponse(
                         hasActiveAdminAccess,
-                        isSuperAdmin
+                        isSuperAdmin,
+                        adminAccessStartsAt,
+                        adminAccessExpiresAt,
+                        adminAccessDaysRemaining
                 );
 
         return ResponseEntity.ok(
@@ -84,7 +119,8 @@ public class AuthController {
                         user.getRole().name(),
                         user.getActive(),
                         playerProfile,
-                        adminAccess
+                        adminAccess,
+                        standardTrial
                 )
         );
     }
@@ -96,7 +132,8 @@ public class AuthController {
             String role,
             Boolean active,
             PlayerProfileResponse playerProfile,
-            AdminAccessResponse adminAccess
+            AdminAccessResponse adminAccess,
+            StandardTrialResponse standardTrial
     ) {}
 
     public record PlayerProfileResponse(
@@ -107,7 +144,17 @@ public class AuthController {
 
     public record AdminAccessResponse(
             Boolean active,
-            Boolean superAdmin
+            Boolean superAdmin,
+            Instant startsAt,
+            Instant expiresAt,
+            long daysRemaining
+    ) {}
+
+    public record StandardTrialResponse(
+            Instant startsAt,
+            Instant expiresAt,
+            Boolean active,
+            long daysRemaining
     ) {}
 
     
