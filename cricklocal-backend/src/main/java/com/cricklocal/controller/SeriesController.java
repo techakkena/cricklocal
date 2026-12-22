@@ -97,7 +97,7 @@ public class SeriesController {
 
         SeriesDetailsResponse response = seriesService.getSeriesDetails(seriesId);
 
-        if (playerDataScopeService.isReadOnlyScopedUser(authentication)) {
+        if (playerDataScopeService.isPlayerDataRestricted(authentication)) {
             java.util.Set<Long> accessibleMatchIds =
                     playerDataScopeService.getAccessibleMatchIds(authentication);
             response.setMatches(
@@ -120,7 +120,7 @@ public class SeriesController {
         }
 
         if (playerDataScopeService.isPlayer(authentication)
-                && playerDataScopeService.isReadOnlyScopedUser(authentication)) {
+                && playerDataScopeService.isPlayerDataRestricted(authentication)) {
             Long playerId = playerDataScopeService
                     .requireCurrentPlayer(authentication)
                     .getId();
@@ -222,7 +222,7 @@ public class SeriesController {
                 seriesParticipationService.getSeriesParticipants(seriesId);
 
         if (!playerDataScopeService.isPlayer(authentication)
-                || !playerDataScopeService.isReadOnlyScopedUser(authentication)) {
+                || !playerDataScopeService.isPlayerDataRestricted(authentication)) {
             return participants;
         }
 
