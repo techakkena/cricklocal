@@ -84,7 +84,7 @@ class WorkspaceServiceTest {
 
         assertSame(legacy, assigned);
         assertSame(legacy, user.getWorkspace());
-        verify(users).saveAndFlush(user);
+        verify(users).save(user);
     }
 
     @Test
