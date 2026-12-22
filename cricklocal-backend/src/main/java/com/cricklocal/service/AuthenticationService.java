@@ -178,9 +178,8 @@ public class AuthenticationService {
         // CMR workspace on first authenticated use. New Google registrations
         // already have their independent workspace assigned in processGoogleLogin.
         if (workspaceService != null && user.getWorkspace() == null) {
-            workspaceService.linkUserToWorkspace(
-                    user,
-                    workspaceService.getOrCreateLegacyWorkspace());
+            user.setWorkspace(
+                    workspaceService.ensureLegacyWorkspaceForUser(user.getId()));
             Hibernate.initialize(user.getWorkspace());
         }
 
