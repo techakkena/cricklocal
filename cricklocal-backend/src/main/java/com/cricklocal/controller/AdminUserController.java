@@ -47,7 +47,7 @@ public class AdminUserController {
     }
 
     @GetMapping("/admins")
-    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
+    @PreAuthorize("@adminUserAuthorizationService.canManageRoles(authentication)")
     public ResponseEntity<List<AdminUserCandidateResponse>> getAdministrators() {
         return ResponseEntity.ok(adminUserService.getAdministrators());
     }
@@ -87,7 +87,7 @@ public class AdminUserController {
     }
 
     @PostMapping("/{userId}/withdraw-admin")
-    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
+    @PreAuthorize("@adminUserAuthorizationService.canManageRoles(authentication)")
     public ResponseEntity<User> withdrawAdmin(
             @PathVariable Long userId,
             @RequestBody WithdrawAdminRequest request,
