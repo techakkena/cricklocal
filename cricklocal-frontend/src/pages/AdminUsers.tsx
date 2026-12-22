@@ -99,7 +99,7 @@ export default function AdminUsers() {
 
   async function handlePromote(player: AdminPromotionCandidate) {
     const confirmed = window.confirm(
-      `Promote ${player.displayName} to ADMIN? They will receive an active Admin entitlement and administrative access.`
+      `Promote ${player.displayName} to ADMIN? They will receive 90 days of Admin features, excluding Super Admin and user-management controls.`
     );
     if (!confirmed) return;
 
@@ -112,12 +112,9 @@ export default function AdminUsers() {
       setPlayers((current) =>
         current.filter((item) => item.userId !== player.userId)
       );
-      setAdmins((current) => [
-        ...current.filter((item) => item.userId !== player.userId),
-        { ...player, role: "ADMIN" },
-      ]);
+      setAdmins(await getActiveAdmins());
       setMessage(
-        `${player.displayName} is now an ADMIN. They should refresh CricketLocal or sign in again to load the new role.`
+        `${player.displayName} is now an ADMIN with a 90-day Admin feature trial. They should refresh CricketLocal or sign in again to load the new role.`
       );
     } catch (err) {
       setError(
