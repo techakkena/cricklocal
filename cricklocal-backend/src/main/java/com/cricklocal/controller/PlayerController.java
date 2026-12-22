@@ -467,8 +467,7 @@ public class PlayerController {
                         throw new ForbiddenException("Authenticated user not found");
                 }
 
-                if (user.getRole() != UserRole.SUPER_ADMIN
-                        && !adminAccessService.hasActiveAdminAccess(user)) {
+                if (!adminAccessService.hasActiveAdminFeatureAccess(user)) {
                         throw new ForbiddenException(
                                 "Active admin access is required"
                         );
