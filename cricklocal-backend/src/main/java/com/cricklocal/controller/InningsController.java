@@ -34,7 +34,7 @@ public class InningsController {
     }
 
     @GetMapping("/{matchId}/innings")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and (!@playerDataScopeService.isWorkspaceScopedUser(authentication) or @playerDataScopeService.canAccessMatch(#p0, authentication)) and @playerDataScopeService.canAccessMatch(#matchId, authentication) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     public List<InningsResponse> getMatchInnings(
             @PathVariable Long matchId) {
 
@@ -42,7 +42,7 @@ public class InningsController {
     }
 
     @GetMapping("/innings/{inningsId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and (!@playerDataScopeService.isWorkspaceScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication)) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public InningsResponse getInningsById(
             @PathVariable Long inningsId) {
 
