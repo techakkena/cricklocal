@@ -53,7 +53,7 @@ public class MatchLineupController {
     }
 
     @GetMapping("/{matchId}/lineup/team/{teamId}")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessMatch(#matchId, authentication) and @playerDataScopeService.canAccessTeam(#teamId, authentication)")
     public List<MatchLineupResponse> getTeamMatchLineup(
             @PathVariable Long matchId,
             @PathVariable Long teamId) {
@@ -65,7 +65,7 @@ public class MatchLineupController {
     }
 
     @GetMapping("/{matchId}/lineup/team/{teamId}/finalized")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessMatch(#matchId, authentication) and @playerDataScopeService.canAccessTeam(#teamId, authentication)")
     public PlayingXIResponse getFinalizedPlayingXI(
             @PathVariable Long matchId,
             @PathVariable Long teamId) {
@@ -77,7 +77,7 @@ public class MatchLineupController {
     }
 
     @PostMapping("/{matchId}/lineup/team/{teamId}/finalize")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication) and @playerDataScopeService.canAccessTeam(#teamId, authentication)")
     public PlayingXIResponse finalizePlayingXI(
             @PathVariable Long matchId,
             @PathVariable Long teamId) {
@@ -89,7 +89,7 @@ public class MatchLineupController {
     }
 
     @PostMapping("/{matchId}/lineup/team/{teamId}/replace")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication) and @playerDataScopeService.canAccessTeam(#teamId, authentication)")
     public MatchLineupResponse replacePlayer(
             @PathVariable Long matchId,
             @PathVariable Long teamId,
