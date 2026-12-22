@@ -44,14 +44,14 @@ public class AdminUserAuthorizationService {
 
     public User requirePromotionActor(Authentication authentication) {
         User actor = authenticatedUser(authentication);
-        if (!canPromote(actor, authentication)) {
+        if (!canPromote(actor)) {
             throw new org.springframework.security.access.AccessDeniedException(
                     "Only an active Admin or Super Admin can promote players to Admin");
         }
         return actor;
     }
 
-    private boolean canPromote(User actor, Authentication authentication) {
+    private boolean canPromote(User actor) {
         if (!isActive(actor)) {
             return false;
         }
