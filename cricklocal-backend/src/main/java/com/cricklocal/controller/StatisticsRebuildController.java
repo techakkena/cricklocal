@@ -22,7 +22,7 @@ public class StatisticsRebuildController {
     }
 
     @PostMapping("/{inningsId}/rebuild-statistics")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'STATISTICS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'STATISTICS', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
     public String rebuildStatistics(
             @PathVariable Long inningsId) {
 
