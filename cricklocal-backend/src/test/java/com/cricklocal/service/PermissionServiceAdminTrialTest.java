@@ -70,7 +70,6 @@ class PermissionServiceAdminTrialTest {
         AdminAccessService adminAccessService = mock(AdminAccessService.class);
 
         User admin = new User();
-        admin.setId(12L);
         admin.setRole(UserRole.ADMIN);
         admin.setAccountStatus(UserAccountStatus.ACTIVE);
         admin.setActive(true);
@@ -85,7 +84,7 @@ class PermissionServiceAdminTrialTest {
         when(adminAccessService.hasActiveAdminAccess(admin)).thenReturn(false);
         when(moduleRepository.findByModuleKey("TEAMS")).thenReturn(java.util.Optional.of(module));
         when(overrideRepository.findByUser_IdAndModule_ModuleKeyAndAction(
-                12L, "TEAMS", PermissionAction.VIEW
+                null, "TEAMS", PermissionAction.VIEW
         )).thenReturn(java.util.Optional.empty());
         when(rolePermissionRepository.findByRoleAndModule_ModuleKeyAndAction(
                 UserRole.ADMIN, "TEAMS", PermissionAction.VIEW
