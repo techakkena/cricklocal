@@ -27,16 +27,19 @@ public class PermissionService {
     private final PermissionModuleRepository permissionModuleRepository;
     private final RolePermissionRepository rolePermissionRepository;
     private final UserPermissionOverrideRepository userPermissionOverrideRepository;
+    private final AdminAccessService adminAccessService;
 
     public PermissionService(
             PermissionModuleRepository permissionModuleRepository,
             RolePermissionRepository rolePermissionRepository,
-            UserPermissionOverrideRepository userPermissionOverrideRepository) {
+            UserPermissionOverrideRepository userPermissionOverrideRepository,
+            AdminAccessService adminAccessService) {
 
         this.permissionModuleRepository = permissionModuleRepository;
         this.rolePermissionRepository = rolePermissionRepository;
         this.userPermissionOverrideRepository =
                 userPermissionOverrideRepository;
+        this.adminAccessService = adminAccessService;
     }
 
     /**
@@ -81,6 +84,13 @@ public class PermissionService {
          */
         if (user.getRole() == UserRole.SUPER_ADMIN) {
             return true;
+        }
+
+        // An expired Admin trial is read-only. VIEW permissions remain available.
+        if (user.getRole() == UserRole.ADMIN
+                && action != PermissionAction.VIEW
+                && !adminAccessService.hasActiveAdminAccess(user)) {
+            return false;
         }
 
         if (!RolePermissionPolicy.isAllowed(user.getRole(), moduleKey, action)) {
@@ -245,6 +255,10 @@ public class PermissionService {
             );
         }
 
+        boolean adminWriteAccessActive =
+                user.getRole() != UserRole.ADMIN
+                        || adminAccessService.hasActiveAdminAccess(user);
+
         /*
          * Build complete permission matrix.
          */
@@ -275,6 +289,7 @@ public class PermissionService {
 
                                             Boolean effective =
                                                     playerPolicyAllowed
+                                                            && (action == PermissionAction.VIEW || adminWriteAccessActive)
                                                             && (override != null
                                                             ? override
                                                             : Boolean.TRUE.equals(roleDefault));
@@ -317,6 +332,9 @@ public class PermissionService {
         }
 
         boolean isSuperAdmin = user.getRole() == UserRole.SUPER_ADMIN;
+        boolean adminWriteAccessActive = isSuperAdmin
+                || user.getRole() != UserRole.ADMIN
+                || adminAccessService.hasActiveAdminAccess(user);
 
         List<PermissionModule> modules =
                 permissionModuleRepository.findByActiveTrueOrderByIdAsc();
@@ -380,6 +398,7 @@ public class PermissionService {
 
                                                 boolean effective = isSuperAdmin
                                                         || (playerPolicyAllowed
+                                                        && (action == PermissionAction.VIEW || adminWriteAccessActive)
                                                         && (override != null
                                                         ? override
                                                         : Boolean.TRUE.equals(roleDefault)));
