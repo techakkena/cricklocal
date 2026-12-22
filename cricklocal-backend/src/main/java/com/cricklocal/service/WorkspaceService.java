@@ -62,15 +62,13 @@ public class WorkspaceService {
     @Transactional
     public void backfillExistingUsersIntoLegacyWorkspace() {
         Workspace legacyWorkspace = getOrCreateLegacyWorkspace();
-        for (User user : userRepository.findAll()) {
+        java.util.List<User> existingUsers = userRepository.findAll();
+        for (User user : existingUsers) {
             if (user.getWorkspace() == null) {
                 user.setWorkspace(legacyWorkspace);
             }
         }
-        userRepository.saveAll(userRepository.findAll().stream()
-                .filter(user -> user.getWorkspace() == null)
-                .toList());
-        // Save the managed instances after assigning the workspace.
+        userRepository.saveAll(existingUsers);
         userRepository.flush();
     }
 
