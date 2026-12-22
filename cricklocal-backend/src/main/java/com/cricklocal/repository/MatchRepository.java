@@ -55,6 +55,23 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     List<Match> findAllInWorkspace(@Param("workspaceId") Long workspaceId);
 
     @Query("""
+        select count(m)
+        from Match m
+        left join MatchTeam mt on mt.match = m
+        where m.id = :matchId
+          and (m.createdBy.workspace.id = :workspaceId
+               or m.series.createdBy.workspace.id = :workspaceId
+               or mt.team.createdBy.workspace.id = :workspaceId)
+        """)
+    long countInWorkspace(
+            @Param("matchId") Long matchId,
+            @Param("workspaceId") Long workspaceId);
+
+    default boolean existsInWorkspace(Long matchId, Long workspaceId) {
+        return countInWorkspace(matchId, workspaceId) > 0;
+    }
+
+    @Query("""
         select m
         from Match m
         order by m.scheduledAt desc, m.id desc
