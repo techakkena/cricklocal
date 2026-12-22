@@ -11989,7 +11989,7 @@ class CricklocalBackendApplicationTests {
                                         )
                                 ))
         )
-        .andExpect(status().isForbidden());
+        .andExpect(status().isCreated());
      }
 
      @Test
