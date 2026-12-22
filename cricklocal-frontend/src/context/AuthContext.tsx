@@ -15,6 +15,16 @@ export interface PlayerProfile {
 
 export interface AdminAccess {
   active: boolean;
+  superAdmin: boolean;
+  startsAt: string | null;
+  expiresAt: string | null;
+}
+
+export interface StandardTrial {
+  startsAt: string | null;
+  expiresAt: string | null;
+  active: boolean;
+  daysRemaining: number;
 }
 
 export interface CurrentUser {
@@ -25,6 +35,7 @@ export interface CurrentUser {
   active: boolean;
   playerProfile: PlayerProfile;
   adminAccess: AdminAccess;
+  standardTrial: StandardTrial;
 }
 
 interface AuthContextType {
