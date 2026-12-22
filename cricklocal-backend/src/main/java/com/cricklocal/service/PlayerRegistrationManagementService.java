@@ -36,7 +36,7 @@ public class PlayerRegistrationManagementService {
 
         List<Player> players = workspaceId == null
                 ? playerRepository.findAll()
-                : playerRepository.findByCreatedBy_Workspace_Id(workspaceId);
+                : playerRepository.findByWorkspace_Id(workspaceId);
 
         if (players.isEmpty()) {
             return List.of();
