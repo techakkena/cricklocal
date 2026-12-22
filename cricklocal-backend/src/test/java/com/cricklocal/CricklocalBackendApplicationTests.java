@@ -12170,7 +12170,7 @@ class CricklocalBackendApplicationTests {
                                                 )
                                         ))
                 )
-                .andExpect(status().isCreated());
+                .andExpect(status().isForbidden());
 
                 // 5. Explicitly re-enable ADMIN TEAMS.CREATE
                 permissionService.updateUserPermission(
