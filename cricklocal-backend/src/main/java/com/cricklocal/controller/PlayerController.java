@@ -127,7 +127,7 @@ public class PlayerController {
         }
 
         @PutMapping("/{playerId:\\d+}/activate")
-        @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).EDIT)")
+        @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'PLAYERS', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessPlayer(#playerId, authentication)")
         public ResponseEntity<PlayerResponse> activatePlayer(
                 @PathVariable Long playerId) {
 
@@ -483,8 +483,11 @@ public class PlayerController {
                 requireAdminOrSuperAdminAccess(user);
 
 
+                Long workspaceId = playerDataScopeService.isWorkspaceScopedUser(authentication)
+                        ? playerDataScopeService.getCurrentWorkspaceId(authentication)
+                        : null;
                 return playerRegistrationInvitationBackfillService
-                        .backfill(user);
+                        .backfill(user, workspaceId);
         }
 
         private void requireAdminOrSuperAdminAccess(User user) {
