@@ -19,7 +19,7 @@ public interface SeriesRepository extends JpaRepository<Series, Long> {
 
     java.util.List<Series> findByCreatedBy_Id(Long userId);
 
-    java.util.List<Series> findByCreatedBy_Workspace_Id(Long workspaceId);
+    java.util.List<Series> findByWorkspace_Id(Long workspaceId);
 
-    boolean existsByIdAndCreatedBy_Workspace_Id(Long id, Long workspaceId);
+    boolean existsByIdAndWorkspace_Id(Long id, Long workspaceId);
 }
