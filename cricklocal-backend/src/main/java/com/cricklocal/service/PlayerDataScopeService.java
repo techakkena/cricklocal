@@ -288,11 +288,15 @@ public class PlayerDataScopeService {
         if (user.getRole() == UserRole.SUPER_ADMIN) {
             return true;
         }
-        if (!existsInWorkspaceForMatch(matchId, workspaceId(user))) {
-            return false;
+        if (existsInWorkspaceForMatch(matchId, workspaceId(user))) {
+            return hasWorkspaceWideVisibility(user)
+                    || getAccessibleMatchIds(authentication).contains(matchId);
         }
-        return hasWorkspaceWideVisibility(user)
-                || getAccessibleMatchIds(authentication).contains(matchId);
+        Match ownMatch = matchRepository.findById(matchId).orElse(null);
+        return ownMatch != null
+                && ownMatch.getCreatedBy() != null
+                && user.getId().equals(ownMatch.getCreatedBy().getId())
+                && wasCreatedDuringAdminPeriod(user, ownMatch.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
@@ -303,13 +307,18 @@ public class PlayerDataScopeService {
         if (user.getRole() == UserRole.SUPER_ADMIN) {
             return true;
         }
-        if (workspaceId(user) == null
-                || !seriesRepository.existsByIdAndWorkspace_Id(
+        if (workspaceId(user) != null
+                && seriesRepository.existsByIdAndWorkspace_Id(
                         seriesId, workspaceId(user))) {
-            return false;
+            return hasWorkspaceWideVisibility(user)
+                    || getAccessibleSeriesIds(authentication).contains(seriesId);
         }
-        return hasWorkspaceWideVisibility(user)
-                || getAccessibleSeriesIds(authentication).contains(seriesId);
+        com.cricklocal.entity.Series ownSeries =
+                seriesRepository.findById(seriesId).orElse(null);
+        return ownSeries != null
+                && ownSeries.getCreatedBy() != null
+                && user.getId().equals(ownSeries.getCreatedBy().getId())
+                && wasCreatedDuringAdminPeriod(user, ownSeries.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
@@ -331,13 +340,16 @@ public class PlayerDataScopeService {
             return true;
         }
         Long workspaceId = workspaceId(user);
-        if (workspaceId == null
-                || !playerRepository.existsByIdAndWorkspace_Id(
-                        playerId, workspaceId)) {
-            return false;
+        if (workspaceId != null
+                && playerRepository.existsByIdAndWorkspace_Id(playerId, workspaceId)) {
+            return hasWorkspaceWideVisibility(user)
+                    || getAccessiblePlayerIds(authentication).contains(playerId);
         }
-        return hasWorkspaceWideVisibility(user)
-                || getAccessiblePlayerIds(authentication).contains(playerId);
+        Player ownPlayer = playerRepository.findById(playerId).orElse(null);
+        return ownPlayer != null
+                && ownPlayer.getCreatedBy() != null
+                && user.getId().equals(ownPlayer.getCreatedBy().getId())
+                && wasCreatedDuringAdminPeriod(user, ownPlayer.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
@@ -448,12 +460,17 @@ public class PlayerDataScopeService {
             return true;
         }
         Long workspaceId = workspaceId(user);
-        if (workspaceId == null
-                || !teamRepository.existsByIdAndWorkspace_Id(teamId, workspaceId)) {
-            return false;
+        if (workspaceId != null
+                && teamRepository.existsByIdAndWorkspace_Id(teamId, workspaceId)) {
+            return hasWorkspaceWideVisibility(user)
+                    || getAccessibleTeamIds(authentication).contains(teamId);
         }
-        return hasWorkspaceWideVisibility(user)
-                || getAccessibleTeamIds(authentication).contains(teamId);
+        com.cricklocal.entity.Team ownTeam =
+                teamRepository.findById(teamId).orElse(null);
+        return ownTeam != null
+                && ownTeam.getCreatedBy() != null
+                && user.getId().equals(ownTeam.getCreatedBy().getId())
+                && wasCreatedDuringAdminPeriod(user, ownTeam.getCreatedAt());
     }
 
     private boolean hasWorkspaceWideVisibility(User user) {
