@@ -134,7 +134,9 @@ public class PlayerDataScopeService {
             if (workspaceId == null) {
                 return teamIds;
             }
-            teamRepository.findByWorkspace_Id(workspaceId)
+            (isLegacyWorkspace(user)
+                    ? teamRepository.findByWorkspace_IdOrWorkspaceIsNull(workspaceId)
+                    : teamRepository.findByWorkspace_Id(workspaceId))
                     .forEach(team -> teamIds.add(team.getId()));
             // Preserve records the user created during their initial Admin trial
             // before joining another workspace.
@@ -187,7 +189,9 @@ public class PlayerDataScopeService {
             if (workspaceId == null) {
                 return matchIds;
             }
-            matchRepository.findAllByWorkspace_Id(workspaceId)
+            (isLegacyWorkspace(user)
+                    ? matchRepository.findAllByWorkspace_IdOrWorkspaceIsNull(workspaceId)
+                    : matchRepository.findAllByWorkspace_Id(workspaceId))
                     .forEach(match -> matchIds.add(match.getId()));
             for (Match match : matchRepository.findByCreatedBy_Id(user.getId())) {
                 if (wasCreatedDuringAdminPeriod(user, match.getCreatedAt())) {
@@ -231,7 +235,9 @@ public class PlayerDataScopeService {
             if (workspaceId == null) {
                 return seriesIds;
             }
-            seriesRepository.findByWorkspace_Id(workspaceId)
+            (isLegacyWorkspace(user)
+                    ? seriesRepository.findByWorkspace_IdOrWorkspaceIsNull(workspaceId)
+                    : seriesRepository.findByWorkspace_Id(workspaceId))
                     .forEach(series -> seriesIds.add(series.getId()));
             for (com.cricklocal.entity.Series series :
                     seriesRepository.findByCreatedBy_Id(user.getId())) {
@@ -293,11 +299,20 @@ public class PlayerDataScopeService {
         if (user.getRole() == UserRole.SUPER_ADMIN) {
             return true;
         }
-        if (existsInWorkspaceForMatch(matchId, workspaceId(user))) {
+        Long currentWorkspaceId = workspaceId(user);
+        boolean belongsToWorkspace = currentWorkspaceId != null
+                && matchRepository.existsByIdAndWorkspace_Id(matchId, currentWorkspaceId);
+        if (!belongsToWorkspace && isLegacyWorkspace(user)) {
+            belongsToWorkspace = matchRepository.existsByIdAndWorkspaceIsNull(matchId);
+        }
+        if (belongsToWorkspace) {
             return hasWorkspaceWideVisibility(user)
                     || getAccessibleMatchIds(authentication).contains(matchId);
         }
         Match ownMatch = matchRepository.findById(matchId).orElse(null);
+        if (ownMatch == null) {
+            return hasWorkspaceWideVisibility(user);
+        }
         return ownMatch != null
                 && ownMatch.getCreatedBy() != null
                 && user.getId().equals(ownMatch.getCreatedBy().getId())
@@ -312,14 +327,21 @@ public class PlayerDataScopeService {
         if (user.getRole() == UserRole.SUPER_ADMIN) {
             return true;
         }
-        if (workspaceId(user) != null
-                && seriesRepository.existsByIdAndWorkspace_Id(
-                        seriesId, workspaceId(user))) {
+        Long currentWorkspaceId = workspaceId(user);
+        boolean belongsToWorkspace = currentWorkspaceId != null
+                && seriesRepository.existsByIdAndWorkspace_Id(seriesId, currentWorkspaceId);
+        if (!belongsToWorkspace && isLegacyWorkspace(user)) {
+            belongsToWorkspace = seriesRepository.existsByIdAndWorkspaceIsNull(seriesId);
+        }
+        if (belongsToWorkspace) {
             return hasWorkspaceWideVisibility(user)
                     || getAccessibleSeriesIds(authentication).contains(seriesId);
         }
         com.cricklocal.entity.Series ownSeries =
                 seriesRepository.findById(seriesId).orElse(null);
+        if (ownSeries == null) {
+            return hasWorkspaceWideVisibility(user);
+        }
         return ownSeries != null
                 && ownSeries.getCreatedBy() != null
                 && user.getId().equals(ownSeries.getCreatedBy().getId())
@@ -345,12 +367,19 @@ public class PlayerDataScopeService {
             return true;
         }
         Long workspaceId = workspaceId(user);
-        if (workspaceId != null
-                && playerRepository.existsByIdAndWorkspace_Id(playerId, workspaceId)) {
+        boolean belongsToWorkspace = workspaceId != null
+                && playerRepository.existsByIdAndWorkspace_Id(playerId, workspaceId);
+        if (!belongsToWorkspace && isLegacyWorkspace(user)) {
+            belongsToWorkspace = playerRepository.existsByIdAndWorkspaceIsNull(playerId);
+        }
+        if (belongsToWorkspace) {
             return hasWorkspaceWideVisibility(user)
                     || getAccessiblePlayerIds(authentication).contains(playerId);
         }
         Player ownPlayer = playerRepository.findById(playerId).orElse(null);
+        if (ownPlayer == null) {
+            return hasWorkspaceWideVisibility(user);
+        }
         return ownPlayer != null
                 && ownPlayer.getCreatedBy() != null
                 && user.getId().equals(ownPlayer.getCreatedBy().getId())
@@ -397,7 +426,9 @@ public class PlayerDataScopeService {
             if (workspaceId == null) {
                 return playerIds;
             }
-            playerRepository.findByWorkspace_Id(workspaceId)
+            (isLegacyWorkspace(user)
+                    ? playerRepository.findByWorkspace_IdOrWorkspaceIsNull(workspaceId)
+                    : playerRepository.findByWorkspace_Id(workspaceId))
                     .forEach(player -> playerIds.add(player.getId()));
             for (Player player : playerRepository.findByCreatedBy_Id(user.getId())) {
                 if (wasCreatedDuringAdminPeriod(user, player.getCreatedAt())) {
@@ -465,17 +496,31 @@ public class PlayerDataScopeService {
             return true;
         }
         Long workspaceId = workspaceId(user);
-        if (workspaceId != null
-                && teamRepository.existsByIdAndWorkspace_Id(teamId, workspaceId)) {
+        boolean belongsToWorkspace = workspaceId != null
+                && teamRepository.existsByIdAndWorkspace_Id(teamId, workspaceId);
+        if (!belongsToWorkspace && isLegacyWorkspace(user)) {
+            belongsToWorkspace = teamRepository.existsByIdAndWorkspaceIsNull(teamId);
+        }
+        if (belongsToWorkspace) {
             return hasWorkspaceWideVisibility(user)
                     || getAccessibleTeamIds(authentication).contains(teamId);
         }
         com.cricklocal.entity.Team ownTeam =
                 teamRepository.findById(teamId).orElse(null);
+        if (ownTeam == null) {
+            return hasWorkspaceWideVisibility(user);
+        }
         return ownTeam != null
                 && ownTeam.getCreatedBy() != null
                 && user.getId().equals(ownTeam.getCreatedBy().getId())
                 && wasCreatedDuringAdminPeriod(user, ownTeam.getCreatedAt());
+    }
+
+    private boolean isLegacyWorkspace(User user) {
+        return user != null
+                && user.getWorkspace() != null
+                && WorkspaceService.LEGACY_WORKSPACE_NAME.equals(
+                        user.getWorkspace().getName());
     }
 
     private boolean hasWorkspaceWideVisibility(User user) {
