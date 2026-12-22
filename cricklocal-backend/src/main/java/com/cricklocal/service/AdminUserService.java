@@ -142,28 +142,15 @@ public class AdminUserService {
     }
 
     private void requirePromotionActor(User actor) {
-        boolean activeActor = actor != null
-                && actor.getAccountStatus() == UserAccountStatus.ACTIVE
-                && Boolean.TRUE.equals(actor.getActive());
-
-        boolean activeSuperAdmin = activeActor
-                && actor.getRole() == UserRole.SUPER_ADMIN;
-
-        boolean activeAdmin = activeActor
-                && actor.getRole() == UserRole.ADMIN
-                && adminAccessService.hasActiveAdminAccess(actor);
-
-        if (!activeSuperAdmin && !activeAdmin) {
-            throw new AccessDeniedException(
-                    "Only an active Admin or Super Admin can promote players to Admin");
-        }
+        requireSuperAdminActor(actor);
     }
 
     private void requireSuperAdminActor(User actor) {
         if (actor == null || actor.getRole() != UserRole.SUPER_ADMIN
                 || actor.getAccountStatus() != UserAccountStatus.ACTIVE
                 || !Boolean.TRUE.equals(actor.getActive())) {
-            throw new AccessDeniedException("Only an active Super Admin can change user roles");
+            throw new AccessDeniedException(
+                    "Only an active Super Admin can promote players or change user roles");
         }
     }
 
