@@ -94,6 +94,16 @@ public class WorkspaceService {
                         "UPDATE " + table + " SET created_by_user_id = ? "
                                 + "WHERE created_by_user_id IS NULL",
                         legacyOwner.getId());
+
+                // Snapshot each existing record into its creator's workspace.
+                // This keeps record ownership stable if the creator later
+                // accepts an invitation and changes their current workspace.
+                jdbcTemplate.update(
+                        "UPDATE " + table + " record "
+                                + "SET workspace_id = users.workspace_id "
+                                + "FROM users "
+                                + "WHERE record.created_by_user_id = users.id "
+                                + "AND record.workspace_id IS NULL");
             }
         }
     }
