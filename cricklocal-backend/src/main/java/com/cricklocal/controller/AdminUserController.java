@@ -33,7 +33,7 @@ public class AdminUserController {
     }
 
     @GetMapping
-    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
+    @PreAuthorize("@adminUserAuthorizationService.canManageRoles(authentication)")
     public ResponseEntity<List<User>> getUsers() {
         return ResponseEntity.ok(adminUserService.getUsers());
     }
@@ -53,7 +53,7 @@ public class AdminUserController {
     }
 
     @PostMapping("/{userId}/block")
-    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
+    @PreAuthorize("@adminUserAuthorizationService.canManageRoles(authentication)")
     public ResponseEntity<User> blockUser(
             @PathVariable Long userId) {
 
@@ -63,7 +63,7 @@ public class AdminUserController {
     }
 
     @PostMapping("/{userId}/activate")
-    @PreAuthorize("@superAdminAuthorizationService.isSuperAdmin(authentication)")
+    @PreAuthorize("@adminUserAuthorizationService.canManageRoles(authentication)")
     public ResponseEntity<User> activateUser(
             @PathVariable Long userId) {
 
