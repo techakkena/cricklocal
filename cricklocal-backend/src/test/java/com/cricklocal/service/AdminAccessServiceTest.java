@@ -120,6 +120,26 @@ class AdminAccessServiceTest {
         assertFalse(service.hasActiveAdminFeatureAccess(admin));
     }
 
+    @Test
+    void previouslyPromotedPlayerCannotReactivateStandardTrialAfterAdminWithdrawal() {
+        AdminEntitlementRepository repository = mock(AdminEntitlementRepository.class);
+        User player = mock(User.class);
+        AdminEntitlement withdrawnEntitlement = new AdminEntitlement();
+        withdrawnEntitlement.setUser(player);
+        withdrawnEntitlement.setStatus(AdminSubscriptionStatus.CANCELLED);
+
+        when(player.getRole()).thenReturn(com.cricklocal.entity.UserRole.PLAYER);
+        when(player.getAccountStatus()).thenReturn(UserAccountStatus.ACTIVE);
+        when(player.getActive()).thenReturn(true);
+        when(player.getCreatedAt()).thenReturn(Instant.now().minus(5, ChronoUnit.DAYS));
+        when(repository.findByUser(player)).thenReturn(Optional.of(withdrawnEntitlement));
+
+        AdminAccessService service = new AdminAccessService(repository, "");
+
+        assertFalse(service.hasActiveStandardTrial(player));
+        assertFalse(service.hasActiveAdminFeatureAccess(player));
+    }
+
     private User activeUser() {
         User user = new User();
         user.setEmail("admin@example.com");
