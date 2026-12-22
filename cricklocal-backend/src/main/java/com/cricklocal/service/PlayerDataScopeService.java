@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.time.temporal.ChronoUnit;
 
 @Service("playerDataScopeService")
 public class PlayerDataScopeService {
@@ -342,9 +343,28 @@ public class PlayerDataScopeService {
     }
 
     private boolean wasCreatedDuringAdminPeriod(User user, java.time.Instant createdAt) {
-        return user != null
-                && createdAt != null
-                && adminRoleHistoryRepository.wasAdminAt(user.getId(), createdAt);
+        if (user == null || createdAt == null) {
+            return false;
+        }
+
+        if (adminRoleHistoryRepository.wasAdminAt(user.getId(), createdAt)) {
+            return true;
+        }
+
+        // Records created while the initial 30-day Admin-feature trial was
+        // active remain readable after the account returns to PLAYER view scope.
+        if (user.getRole() == UserRole.PLAYER && user.getCreatedAt() != null) {
+            java.time.Instant trialStartsAt = user.getCreatedAt();
+            java.time.Instant trialExpiresAt = trialStartsAt.plus(
+                    AdminAccessService.STANDARD_TRIAL_DAYS,
+                    ChronoUnit.DAYS
+            );
+
+            return !createdAt.isBefore(trialStartsAt)
+                    && createdAt.isBefore(trialExpiresAt);
+        }
+
+        return false;
     }
 
     private User requireAuthenticatedUser(Authentication authentication) {
