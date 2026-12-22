@@ -53,7 +53,7 @@ public class PlayerRegistrationSummaryService {
                 .count();
 
         List<PlayerRegistrationInvitation> invitations =
-                invitationRepository.findAll();
+                invitationRepository.findByPlayerIn(players);
 
         long expiredInvitations = invitations.stream()
                 .filter(invitation ->
