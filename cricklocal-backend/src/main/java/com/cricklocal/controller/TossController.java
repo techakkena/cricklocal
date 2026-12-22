@@ -25,7 +25,7 @@ public class TossController {
     }
 
     @PostMapping("/{matchId}/toss")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).EDIT)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     @ResponseStatus(HttpStatus.CREATED)
     public TossResponse recordToss(
             @PathVariable Long matchId,
@@ -38,7 +38,7 @@ public class TossController {
     }
 
     @GetMapping("/{matchId}/toss")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     public TossResponse getToss(
             @PathVariable Long matchId,
             Authentication authentication) {
