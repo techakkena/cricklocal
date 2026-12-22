@@ -20,4 +20,6 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
     java.util.List<Team> findByCreatedBy_Id(Long userId);
 
     java.util.List<Team> findByCreatedBy_Workspace_Id(Long workspaceId);
+
+    boolean existsByIdAndCreatedBy_Workspace_Id(Long id, Long workspaceId);
 }
