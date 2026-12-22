@@ -76,8 +76,10 @@ export default function TrialStatusBanner() {
   return (
     <div className="mb-5 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-300">
       <strong>Standard trial ended.</strong>{" "}
-      Your account has returned to standard PLAYER view permissions.
-      A Super Admin can separately promote your account to a 90-day Admin trial.
+      {user.role === "VIEWER"
+        ? "Your account has standard view-only access."
+        : "Your account has returned to standard PLAYER view permissions."}
+      {" "}A Super Admin can promote a PLAYER account to a separate 90-day Admin trial.
     </div>
   );
 }
