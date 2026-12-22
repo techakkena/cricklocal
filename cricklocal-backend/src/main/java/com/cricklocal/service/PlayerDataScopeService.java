@@ -148,11 +148,13 @@ public class PlayerDataScopeService {
         }
 
         if (user.getRole() == UserRole.PLAYER) {
-            Player player = requireCurrentPlayer(authentication);
-            for (TeamPlayer membership :
-                    teamPlayerRepository.findByPlayerAndActiveTrue(player)) {
-                if (Boolean.TRUE.equals(membership.getTeam().getActive())) {
-                    teamIds.add(membership.getTeam().getId());
+            Player player = playerRepository.findByUser(user).orElse(null);
+            if (player != null && Boolean.TRUE.equals(player.getActive())) {
+                for (TeamPlayer membership :
+                        teamPlayerRepository.findByPlayerAndActiveTrue(player)) {
+                    if (Boolean.TRUE.equals(membership.getTeam().getActive())) {
+                        teamIds.add(membership.getTeam().getId());
+                    }
                 }
             }
         }
@@ -196,16 +198,17 @@ public class PlayerDataScopeService {
         }
 
         if (user.getRole() == UserRole.PLAYER) {
-            Player player = requireCurrentPlayer(authentication);
+            Player player = playerRepository.findByUser(user).orElse(null);
+            if (player != null && Boolean.TRUE.equals(player.getActive())) {
+                // Fixtures for every team the player currently belongs to.
+                for (Match match : matchRepository.findMatchesForActivePlayerTeams(player)) {
+                    matchIds.add(match.getId());
+                }
 
-            // Fixtures for every team the player currently belongs to.
-            for (Match match : matchRepository.findMatchesForActivePlayerTeams(player)) {
-                matchIds.add(match.getId());
+                // Preserve access to historical matches in which the player appeared.
+                matchLineupRepository.findPlayerMatchHistory(player)
+                        .forEach(lineup -> matchIds.add(lineup.getMatch().getId()));
             }
-
-            // Preserve access to historical matches in which the player appeared.
-            matchLineupRepository.findPlayerMatchHistory(player)
-                    .forEach(lineup -> matchIds.add(lineup.getMatch().getId()));
         }
 
         // Keep records created by this user during an Admin-feature period readable.
@@ -240,23 +243,25 @@ public class PlayerDataScopeService {
         }
 
         if (user.getRole() == UserRole.PLAYER) {
-            Player player = requireCurrentPlayer(authentication);
-            Set<Long> participantTeamIds = new LinkedHashSet<>();
-            for (TeamPlayer membership :
-                    teamPlayerRepository.findByPlayerAndActiveTrue(player)) {
-                if (Boolean.TRUE.equals(membership.getTeam().getActive())) {
-                    participantTeamIds.add(membership.getTeam().getId());
+            Player player = playerRepository.findByUser(user).orElse(null);
+            if (player != null && Boolean.TRUE.equals(player.getActive())) {
+                Set<Long> participantTeamIds = new LinkedHashSet<>();
+                for (TeamPlayer membership :
+                        teamPlayerRepository.findByPlayerAndActiveTrue(player)) {
+                    if (Boolean.TRUE.equals(membership.getTeam().getActive())) {
+                        participantTeamIds.add(membership.getTeam().getId());
+                    }
                 }
-            }
-            if (!participantTeamIds.isEmpty()) {
-                for (SeriesTeam membership :
-                        seriesTeamRepository.findByTeam_IdIn(participantTeamIds)) {
-                    seriesIds.add(membership.getSeries().getId());
+                if (!participantTeamIds.isEmpty()) {
+                    for (SeriesTeam membership :
+                            seriesTeamRepository.findByTeam_IdIn(participantTeamIds)) {
+                        seriesIds.add(membership.getSeries().getId());
+                    }
                 }
-            }
-            for (SeriesParticipation participation :
-                    seriesParticipationRepository.findByPlayerAndActiveTrue(player)) {
-                seriesIds.add(participation.getSeries().getId());
+                for (SeriesParticipation participation :
+                        seriesParticipationRepository.findByPlayerAndActiveTrue(player)) {
+                    seriesIds.add(participation.getSeries().getId());
+                }
             }
         }
 
