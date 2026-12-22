@@ -59,6 +59,67 @@ class AdminAccessServiceTest {
         assertFalse(service.hasActiveAdminAccess(user));
     }
 
+    @Test
+    void activePlayerStandardTrialProvidesAdminFeatureAccessForThirtyDays() {
+        AdminEntitlementRepository repository = mock(AdminEntitlementRepository.class);
+        User player = mock(User.class);
+        Instant createdAt = Instant.now().minus(5, ChronoUnit.DAYS);
+
+        when(player.getRole()).thenReturn(com.cricklocal.entity.UserRole.PLAYER);
+        when(player.getAccountStatus()).thenReturn(UserAccountStatus.ACTIVE);
+        when(player.getActive()).thenReturn(true);
+        when(player.getCreatedAt()).thenReturn(createdAt);
+
+        AdminAccessService service = new AdminAccessService(repository, "");
+
+        assertTrue(service.hasActiveStandardTrial(player));
+        assertTrue(service.hasActiveAdminFeatureAccess(player));
+        assertEquals(
+                createdAt.plus(AdminAccessService.STANDARD_TRIAL_DAYS, ChronoUnit.DAYS),
+                service.getStandardTrialExpiresAt(player)
+        );
+    }
+
+    @Test
+    void expiredPlayerStandardTrialNoLongerProvidesAdminFeatureAccess() {
+        AdminEntitlementRepository repository = mock(AdminEntitlementRepository.class);
+        User player = mock(User.class);
+
+        when(player.getRole()).thenReturn(com.cricklocal.entity.UserRole.PLAYER);
+        when(player.getAccountStatus()).thenReturn(UserAccountStatus.ACTIVE);
+        when(player.getActive()).thenReturn(true);
+        when(player.getCreatedAt()).thenReturn(
+                Instant.now().minus(31, ChronoUnit.DAYS)
+        );
+
+        AdminAccessService service = new AdminAccessService(repository, "");
+
+        assertFalse(service.hasActiveStandardTrial(player));
+        assertFalse(service.hasActiveAdminFeatureAccess(player));
+    }
+
+    @Test
+    void viewerAndExpiredAdminDoNotReceiveStandardTrialAdminFeatures() {
+        AdminEntitlementRepository repository = mock(AdminEntitlementRepository.class);
+        User viewer = mock(User.class);
+        when(viewer.getRole()).thenReturn(com.cricklocal.entity.UserRole.VIEWER);
+        when(viewer.getAccountStatus()).thenReturn(UserAccountStatus.ACTIVE);
+        when(viewer.getActive()).thenReturn(true);
+        when(viewer.getCreatedAt()).thenReturn(Instant.now());
+
+        User admin = mock(User.class);
+        when(admin.getRole()).thenReturn(com.cricklocal.entity.UserRole.ADMIN);
+        when(admin.getAccountStatus()).thenReturn(UserAccountStatus.ACTIVE);
+        when(admin.getActive()).thenReturn(true);
+        when(admin.getCreatedAt()).thenReturn(Instant.now());
+        when(repository.findByUser(admin)).thenReturn(Optional.empty());
+
+        AdminAccessService service = new AdminAccessService(repository, "");
+
+        assertFalse(service.hasActiveAdminFeatureAccess(viewer));
+        assertFalse(service.hasActiveAdminFeatureAccess(admin));
+    }
+
     private User activeUser() {
         User user = new User();
         user.setEmail("admin@example.com");
