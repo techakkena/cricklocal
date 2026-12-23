@@ -81,7 +81,7 @@ public class AuthenticationService {
 
             User user = authentication.getUser();
             if (workspaceService != null && user.getWorkspace() == null) {
-                workspaceService.ensureLegacyWorkspaceForUser(user);
+                workspaceService.ensureDefaultWorkspaceForUser(user);
             }
             Hibernate.initialize(user);
             Hibernate.initialize(user.getWorkspace());
@@ -123,15 +123,15 @@ public class AuthenticationService {
 
             user = userRepository.save(user);
             if (workspaceService != null) {
-                workspaceService.createPersonalWorkspace(user);
+                workspaceService.ensureDefaultWorkspaceForUser(user);
             }
         }
 
-        // A user found by email already existed before this Google identity
-        // was linked; keep such legacy accounts in the shared CMR workspace.
-        // Only the newly-created-user branch above receives a personal workspace.
+        // A user found by email without an assigned workspace is still an
+        // independent account unless a completed player invitation explicitly
+        // links it to a club workspace.
         if (workspaceService != null && user.getWorkspace() == null) {
-            workspaceService.ensureLegacyWorkspaceForUser(user);
+            workspaceService.ensureDefaultWorkspaceForUser(user);
         }
 
         UserAuthentication newAuthentication =
@@ -177,11 +177,11 @@ public class AuthenticationService {
         Hibernate.initialize(user);
         Hibernate.initialize(user.getWorkspace());
 
-        // Accounts created before workspace isolation are mapped to the legacy
-        // CMR workspace on first authenticated use. New Google registrations
-        // already have their independent workspace assigned in processGoogleLogin.
+        // Any account still missing a workspace after startup migration is
+        // treated as independent by default. A completed invitation explicitly
+        // changes it to the workspace persisted on the invited Player record.
         if (workspaceService != null && user.getWorkspace() == null) {
-            workspaceService.ensureLegacyWorkspaceForUser(user);
+            workspaceService.ensureDefaultWorkspaceForUser(user);
             Hibernate.initialize(user.getWorkspace());
         }
 

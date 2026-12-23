@@ -6,9 +6,9 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 /**
- * Assigns all accounts that predate workspace isolation to the existing
- * CricketLocal community workspace. Accounts created after startup receive
- * their own workspace during Google registration.
+ * Performs the legacy workspace backfill at startup. Existing managers remain
+ * in the CMR workspace, independent PLAYER accounts are isolated, and invited
+ * players stay attached to the workspace of their linked Player record.
  */
 @Component
 public class WorkspaceDataInitializer implements ApplicationRunner {
