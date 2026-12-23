@@ -36,6 +36,7 @@ class PlayerDataScopeServiceWorkspaceVisibilityTest {
     void activeStandardTrialPlayerSeesOnlyTheirTeamRecordsNotWholeWorkspace() {
         AuthenticationService authenticationService =
                 mock(AuthenticationService.class);
+        AdminAccessService adminAccessService = mock(AdminAccessService.class);
         PlayerRepository playerRepository = mock(PlayerRepository.class);
         TeamPlayerRepository teamPlayerRepository =
                 mock(TeamPlayerRepository.class);
@@ -54,6 +55,7 @@ class PlayerDataScopeServiceWorkspaceVisibilityTest {
 
         PlayerDataScopeService scopeService = new PlayerDataScopeService(
                 authenticationService,
+                adminAccessService,
                 playerRepository,
                 teamPlayerRepository,
                 matchRepository,
