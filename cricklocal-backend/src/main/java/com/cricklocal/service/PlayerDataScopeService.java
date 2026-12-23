@@ -31,7 +31,6 @@ import java.time.temporal.ChronoUnit;
 public class PlayerDataScopeService {
 
     private final AuthenticationService authenticationService;
-    private final AdminAccessService adminAccessService;
     private final PlayerRepository playerRepository;
     private final TeamPlayerRepository teamPlayerRepository;
     private final MatchRepository matchRepository;
@@ -45,7 +44,6 @@ public class PlayerDataScopeService {
 
     public PlayerDataScopeService(
             AuthenticationService authenticationService,
-            AdminAccessService adminAccessService,
             PlayerRepository playerRepository,
             TeamPlayerRepository teamPlayerRepository,
             MatchRepository matchRepository,
@@ -57,7 +55,6 @@ public class PlayerDataScopeService {
             TeamRepository teamRepository,
             SeriesRepository seriesRepository) {
         this.authenticationService = authenticationService;
-        this.adminAccessService = adminAccessService;
         this.playerRepository = playerRepository;
         this.teamPlayerRepository = teamPlayerRepository;
         this.matchRepository = matchRepository;
