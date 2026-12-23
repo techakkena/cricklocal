@@ -4,6 +4,7 @@ import com.cricklocal.entity.User;
 import com.cricklocal.entity.UserAuthentication;
 import com.cricklocal.entity.Workspace;
 import com.cricklocal.enums.AuthenticationProvider;
+import com.cricklocal.entity.UserRole;
 import com.cricklocal.repository.UserAuthenticationRepository;
 import com.cricklocal.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,7 @@ class AuthenticationServiceWorkspaceTest {
         User user = new User();
         user.setDisplayName("Independent Player");
         user.setEmail("independent@gmail.com");
+        user.setRole(UserRole.PLAYER);
 
         when(authentications.findByProviderAndProviderUserId(
                 AuthenticationProvider.GOOGLE, "google-sub"))
@@ -46,7 +48,7 @@ class AuthenticationServiceWorkspaceTest {
         doAnswer(invocation -> {
             user.setWorkspace(personal);
             return personal;
-        }).when(workspaces).createPersonalWorkspace(user);
+        }).when(workspaces).ensureDefaultWorkspaceForUser(user);
 
         AuthenticationService service =
                 new AuthenticationService(users, authentications, workspaces);
@@ -56,7 +58,7 @@ class AuthenticationServiceWorkspaceTest {
         assertSame(user, result);
         assertSame(personal, result.getWorkspace());
         assertTrue(result.getWorkspace().getPersonal());
-        verify(workspaces).createPersonalWorkspace(user);
+        verify(workspaces).ensureDefaultWorkspaceForUser(user);
     }
 
     @Test
@@ -67,6 +69,7 @@ class AuthenticationServiceWorkspaceTest {
         WorkspaceService workspaces = mock(WorkspaceService.class);
 
         User user = new User();
+        user.setRole(UserRole.PLAYER);
         UserAuthentication identity = new UserAuthentication();
         identity.setUser(user);
         identity.setProvider(AuthenticationProvider.GOOGLE);
@@ -81,7 +84,7 @@ class AuthenticationServiceWorkspaceTest {
         doAnswer(invocation -> {
             user.setWorkspace(personal);
             return personal;
-        }).when(workspaces).createPersonalWorkspace(user);
+        }).when(workspaces).ensureDefaultWorkspaceForUser(user);
 
         AuthenticationService service =
                 new AuthenticationService(users, authentications, workspaces);
@@ -90,7 +93,7 @@ class AuthenticationServiceWorkspaceTest {
 
         assertSame(user, result);
         assertSame(personal, result.getWorkspace());
-        verify(workspaces).createPersonalWorkspace(user);
+        verify(workspaces).ensureDefaultWorkspaceForUser(user);
     }
 
     private OAuth2User googleUser() {
