@@ -56,6 +56,45 @@ public class WorkspaceService {
         return saved;
     }
 
+    /**
+     * Assigns a safe default workspace to an account that has not yet been
+     * assigned one. A persisted Player link is authoritative for invited
+     * accounts. Otherwise independent PLAYER accounts receive a personal
+     * workspace, while manager accounts retain the shared legacy CMR scope.
+     */
+    @Transactional
+    public Workspace ensureDefaultWorkspaceForUser(User user) {
+        if (user == null) {
+            throw new IllegalArgumentException("User is required to assign a workspace");
+        }
+        if (user.getWorkspace() != null) {
+            return user.getWorkspace();
+        }
+
+        Player linkedPlayer = playerRepository.findByUser(user).orElse(null);
+        if (linkedPlayer != null) {
+            Workspace targetWorkspace = linkedPlayer.getWorkspace();
+            if (targetWorkspace == null && linkedPlayer.getCreatedBy() != null) {
+                targetWorkspace = linkedPlayer.getCreatedBy().getWorkspace();
+            }
+            if (targetWorkspace == null) {
+                targetWorkspace = getOrCreateLegacyWorkspace();
+            }
+            user.setWorkspace(targetWorkspace);
+            userRepository.save(user);
+            return targetWorkspace;
+        }
+
+        if (user.getRole() == UserRole.PLAYER) {
+            return createPersonalWorkspace(user);
+        }
+
+        Workspace legacyWorkspace = getOrCreateLegacyWorkspace();
+        user.setWorkspace(legacyWorkspace);
+        userRepository.save(user);
+        return legacyWorkspace;
+    }
+
     @Transactional
     public void linkUserToWorkspace(User user, Workspace workspace) {
         if (user == null || workspace == null) {
