@@ -30,7 +30,7 @@ export default function TrialStatusBanner() {
           )}
           Admin features are available until{" "}
           <strong>{formatTrialDate(user.adminAccess.expiresAt)}</strong>.
-          User management and Super Admin controls remain restricted.
+
         </div>
       );
     }
