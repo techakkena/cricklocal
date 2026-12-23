@@ -6,6 +6,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+
 @Service
 public class WorkspaceService {
 
@@ -13,23 +17,32 @@ public class WorkspaceService {
 
     private final WorkspaceRepository workspaceRepository;
     private final UserRepository userRepository;
+    private final PlayerRepository playerRepository;
     private final JdbcTemplate jdbcTemplate;
 
     public WorkspaceService(
             WorkspaceRepository workspaceRepository,
             UserRepository userRepository,
+            PlayerRepository playerRepository,
             JdbcTemplate jdbcTemplate) {
         this.workspaceRepository = workspaceRepository;
         this.userRepository = userRepository;
+        this.playerRepository = playerRepository;
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    /**
+     * Ensures that an independent account has its own workspace.
+     * An existing personal workspace is preserved, while a shared legacy
+     * workspace is not retained by an independent, unlinked PLAYER account.
+     */
     @Transactional
     public Workspace createPersonalWorkspace(User user) {
         if (user == null) {
             throw new IllegalArgumentException("User is required to create a workspace");
         }
-        if (user.getWorkspace() != null) {
+        if (user.getWorkspace() != null
+                && Boolean.TRUE.equals(user.getWorkspace().getPersonal())) {
             return user.getWorkspace();
         }
 
@@ -41,37 +54,6 @@ public class WorkspaceService {
         user.setWorkspace(saved);
         userRepository.save(user);
         return saved;
-    }
-
-    /**
-     * Backward-compatible assignment for accounts that predate workspace
-     * isolation. Reuses the already-loaded user so the assignment participates
-     * in the caller's transaction. A REQUIRES_NEW lookup would not see users
-     * created in an uncommitted registration/request transaction.
-     */
-    @Transactional
-    public Workspace ensureLegacyWorkspaceForUser(User user) {
-        if (user == null) {
-            throw new IllegalArgumentException("User is required for legacy workspace assignment");
-        }
-        if (user.getWorkspace() != null) {
-            return user.getWorkspace();
-        }
-
-        Workspace legacyWorkspace = getOrCreateLegacyWorkspace();
-        user.setWorkspace(legacyWorkspace);
-        userRepository.save(user);
-        return legacyWorkspace;
-    }
-
-    /**
-     * ID-based variant retained for callers that do not already have the user loaded.
-     */
-    @Transactional
-    public Workspace ensureLegacyWorkspaceForUser(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-        return ensureLegacyWorkspaceForUser(user);
     }
 
     @Transactional
@@ -94,22 +76,68 @@ public class WorkspaceService {
                 });
     }
 
+    /**
+     * One-time compatible assignment for data/accounts that existed before
+     * workspace isolation:
+     * - existing non-PLAYER manager accounts stay in the shared CMR workspace;
+     * - a PLAYER account with a linked Player follows that Player's workspace;
+     * - an unlinked PLAYER account receives a private workspace, even if an
+     *   earlier rollout accidentally placed it in the shared CMR workspace.
+     *
+     * The linked Player record is authoritative for invited accounts.
+     */
     @Transactional
     public void backfillExistingUsersIntoLegacyWorkspace() {
         Workspace legacyWorkspace = getOrCreateLegacyWorkspace();
-        java.util.List<User> existingUsers = userRepository.findAll();
+        List<User> existingUsers = userRepository.findAll();
+
+        // First establish the workspaces of accounts that are not linked to
+        // an existing player profile. This ensures player creators have a
+        // workspace before invited accounts are resolved in the next pass.
         for (User user : existingUsers) {
-            if (user.getWorkspace() == null) {
+            if (playerRepository.findByUser(user).isPresent()) {
+                continue;
+            }
+
+            if (user.getRole() == UserRole.PLAYER) {
+                // Independent players must never inherit the shared legacy
+                // workspace merely because their user row predates this fix.
+                createPersonalWorkspace(user);
+            } else if (user.getWorkspace() == null) {
                 user.setWorkspace(legacyWorkspace);
             }
         }
+
+        // Invited users stay with the workspace of their intended Player
+        // record, rather than being assigned according to their role or email.
+        for (User user : existingUsers) {
+            Player linkedPlayer = playerRepository.findByUser(user).orElse(null);
+            if (linkedPlayer == null) {
+                continue;
+            }
+
+            Workspace targetWorkspace = linkedPlayer.getWorkspace();
+            if (targetWorkspace == null && linkedPlayer.getCreatedBy() != null) {
+                targetWorkspace = linkedPlayer.getCreatedBy().getWorkspace();
+            }
+            if (targetWorkspace == null) {
+                targetWorkspace = legacyWorkspace;
+            }
+            user.setWorkspace(targetWorkspace);
+        }
+
         userRepository.saveAll(existingUsers);
         userRepository.flush();
 
-        // Legacy records created before Spring Data auditing was enabled can
-        // have a null created_by_user_id. Attribute those pre-existing rows
-        // to the legacy workspace owner so they remain visible to existing
-        // CMR members, but never to newly-created personal workspaces.
+        // Older records were not always stamped with a workspace or creator.
+        // Limit this repair to records that predate the legacy workspace's
+        // creation so records from later independent accounts are not swept
+        // back into the shared CMR workspace on every application restart.
+        Instant cutoff = legacyWorkspace.getCreatedAt() == null
+                ? Instant.now()
+                : legacyWorkspace.getCreatedAt();
+        Timestamp legacyCutoff = Timestamp.from(cutoff);
+
         User legacyOwner = existingUsers.stream()
                 .filter(user -> user.getRole() == UserRole.SUPER_ADMIN)
                 .findFirst()
@@ -123,19 +151,20 @@ public class WorkspaceService {
             for (String table : legacyTables) {
                 jdbcTemplate.update(
                         "UPDATE " + table + " SET created_by_user_id = ? "
-                                + "WHERE created_by_user_id IS NULL",
-                        legacyOwner.getId());
+                                + "WHERE created_by_user_id IS NULL AND created_at < ?",
+                        legacyOwner.getId(),
+                        legacyCutoff);
 
-                // Snapshot each existing record into its creator's workspace.
-                // This keeps record ownership stable if the creator later
-                // accepts an invitation and changes their current workspace.
+                // Snapshot the creator's current workspace only for records
+                // that existed before the legacy migration cutoff.
                 jdbcTemplate.update(
                         "UPDATE " + table
                                 + " SET workspace_id = ("
                                 + "SELECT users.workspace_id FROM users "
                                 + "WHERE users.id = " + table + ".created_by_user_id) "
                                 + "WHERE created_by_user_id IS NOT NULL "
-                                + "AND workspace_id IS NULL");
+                                + "AND workspace_id IS NULL AND created_at < ?",
+                        legacyCutoff);
             }
         }
     }
