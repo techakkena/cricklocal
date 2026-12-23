@@ -36,7 +36,6 @@ class PlayerDataScopeServiceWorkspaceVisibilityTest {
     void activeStandardTrialPlayerSeesOnlyTheirTeamRecordsNotWholeWorkspace() {
         AuthenticationService authenticationService =
                 mock(AuthenticationService.class);
-        AdminAccessService adminAccessService = mock(AdminAccessService.class);
         PlayerRepository playerRepository = mock(PlayerRepository.class);
         TeamPlayerRepository teamPlayerRepository =
                 mock(TeamPlayerRepository.class);
@@ -55,7 +54,6 @@ class PlayerDataScopeServiceWorkspaceVisibilityTest {
 
         PlayerDataScopeService scopeService = new PlayerDataScopeService(
                 authenticationService,
-                adminAccessService,
                 playerRepository,
                 teamPlayerRepository,
                 matchRepository,
@@ -95,7 +93,6 @@ class PlayerDataScopeServiceWorkspaceVisibilityTest {
 
         // The user has the 30-day Admin-feature trial, but the trial must not
         // grant workspace-wide visibility to records created by Super Admin.
-        when(adminAccessService.hasActiveStandardTrial(user)).thenReturn(true);
 
         Set<Long> accessibleTeamIds =
                 scopeService.getAccessibleTeamIds(authentication);
@@ -103,6 +100,5 @@ class PlayerDataScopeServiceWorkspaceVisibilityTest {
         assertEquals(Set.of(501L), accessibleTeamIds);
         assertTrue(scopeService.isPlayerDataRestricted(authentication));
         verify(teamRepository, never()).findByWorkspace_Id( org.mockito.ArgumentMatchers.anyLong());
-        verify(adminAccessService, never()).hasActiveStandardTrial(user);
     }
 }
