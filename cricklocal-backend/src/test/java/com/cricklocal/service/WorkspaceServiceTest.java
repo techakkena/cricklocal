@@ -70,6 +70,32 @@ class WorkspaceServiceTest {
     }
 
     @Test
+    void assignsLegacyWorkspaceToUnlinkedAdminAccount() {
+        WorkspaceRepository workspaces = mock(WorkspaceRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        PlayerRepository players = mock(PlayerRepository.class);
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+
+        Workspace legacy = new Workspace();
+        legacy.setName(WorkspaceService.LEGACY_WORKSPACE_NAME);
+        legacy.setPersonal(false);
+        when(workspaces.findFirstByName(WorkspaceService.LEGACY_WORKSPACE_NAME))
+                .thenReturn(Optional.of(legacy));
+
+        WorkspaceService service =
+                new WorkspaceService(workspaces, users, players, jdbcTemplate);
+
+        User admin = new User();
+        admin.setRole(UserRole.ADMIN);
+
+        Workspace assigned = service.ensureDefaultWorkspaceForUser(admin);
+
+        assertSame(legacy, assigned);
+        assertSame(legacy, admin.getWorkspace());
+        verify(users).save(admin);
+    }
+
+    @Test
     void movesUnlinkedPlayerOutOfLegacyWorkspaceButKeepsInvitedPlayerWithTheirClub() {
         WorkspaceRepository workspaces = mock(WorkspaceRepository.class);
         UserRepository users = mock(UserRepository.class);
