@@ -5,6 +5,7 @@ import com.cricklocal.entity.Team;
 import com.cricklocal.entity.TeamPlayer;
 import com.cricklocal.entity.User;
 import com.cricklocal.entity.UserRole;
+import com.cricklocal.entity.UserAccountStatus;
 import com.cricklocal.repository.AdminRoleHistoryRepository;
 import com.cricklocal.repository.InningsRepository;
 import com.cricklocal.repository.MatchLineupRepository;
@@ -76,7 +77,10 @@ class PlayerDataScopeServiceWorkspaceVisibilityTest {
         when(authenticationService.getUserForGoogleLogin(principal))
                 .thenReturn(user);
         when(user.getRole()).thenReturn(UserRole.PLAYER);
+        when(user.getAccountStatus()).thenReturn(UserAccountStatus.ACTIVE);
+        when(user.getActive()).thenReturn(true);
         when(user.getId()).thenReturn(73L);
+        when(adminAccessService.hasActiveStandardTrial(user)).thenReturn(true);
 
         Player currentPlayer = mock(Player.class);
         when(currentPlayer.getActive()).thenReturn(true);
@@ -101,6 +105,6 @@ class PlayerDataScopeServiceWorkspaceVisibilityTest {
 
         assertEquals(Set.of(501L), accessibleTeamIds);
         assertTrue(scopeService.isPlayerDataRestricted(authentication));
-        verify(teamRepository, never()).findByWorkspace_Id( org.mockito.ArgumentMatchers.anyLong());
+        verify(teamRepository, never()).findByWorkspace_Id(org.mockito.ArgumentMatchers.anyLong());
     }
 }
