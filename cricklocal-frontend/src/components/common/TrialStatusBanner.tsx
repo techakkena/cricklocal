@@ -66,7 +66,7 @@ export default function TrialStatusBanner() {
         {includesAdminFeatures && (
           <>
             {" "}Admin-level cricket management features are enabled during this
-            period. Super Admin and user-role management remain restricted.
+            period.
           </>
         )}
       </div>
