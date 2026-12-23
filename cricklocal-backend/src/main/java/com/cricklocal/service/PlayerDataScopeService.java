@@ -466,9 +466,8 @@ public class PlayerDataScopeService {
     }
 
     /**
-     * True only for ordinary PLAYER/VIEWER accounts whose record visibility
-     * must remain restricted to their player/team scope. Active standard-trial
-     * PLAYERS have workspace-wide visibility while retaining role PLAYER.
+     * PLAYER and VIEWER accounts remain record-scoped even during a standard
+     * trial. The trial changes write permissions, not data visibility.
      */
     public boolean isPlayerDataRestricted(Authentication authentication) {
         User user = requireAuthenticatedUser(authentication);
@@ -478,8 +477,9 @@ public class PlayerDataScopeService {
 
     /**
      * All authenticated non-Super-Admin accounts are limited to their current
-     * workspace. Admins and active standard-trial PLAYERS can see all records
-     * inside that workspace, but never records belonging to another one.
+     * workspace. Permanent Admins can browse all records inside their
+     * workspace. Standard-trial PLAYERS remain record-scoped; the trial grants
+     * Admin-feature writes, not workspace-wide data visibility.
      */
     public boolean isWorkspaceScopedUser(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()
@@ -523,14 +523,18 @@ public class PlayerDataScopeService {
                         user.getWorkspace().getName());
     }
 
+    /**
+     * Workspace-wide browsing is reserved for permanent ADMIN and SUPER_ADMIN
+     * accounts. A standard-trial PLAYER receives Admin-feature create/edit/delete
+     * permissions from PermissionService, but still sees only their own player,
+     * team, match history and records created during their trial.
+     */
     private boolean hasWorkspaceWideVisibility(User user) {
         if (user == null) {
             return false;
         }
         return user.getRole() == UserRole.ADMIN
-                || user.getRole() == UserRole.SUPER_ADMIN
-                || (user.getRole() == UserRole.PLAYER
-                    && adminAccessService.hasActiveStandardTrial(user));
+                || user.getRole() == UserRole.SUPER_ADMIN;
     }
 
     public Long getCurrentWorkspaceId(Authentication authentication) {
