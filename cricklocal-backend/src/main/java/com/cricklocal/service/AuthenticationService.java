@@ -81,7 +81,7 @@ public class AuthenticationService {
 
             User user = authentication.getUser();
             if (workspaceService != null && user.getWorkspace() == null) {
-                workspaceService.createPersonalWorkspace(user);
+                workspaceService.ensureDefaultWorkspaceForUser(user);
             }
             Hibernate.initialize(user);
             Hibernate.initialize(user.getWorkspace());
@@ -123,7 +123,7 @@ public class AuthenticationService {
 
             user = userRepository.save(user);
             if (workspaceService != null) {
-                workspaceService.createPersonalWorkspace(user);
+                workspaceService.ensureDefaultWorkspaceForUser(user);
             }
         }
 
@@ -131,7 +131,7 @@ public class AuthenticationService {
         // independent account unless a completed player invitation explicitly
         // links it to a club workspace.
         if (workspaceService != null && user.getWorkspace() == null) {
-            workspaceService.createPersonalWorkspace(user);
+            workspaceService.ensureDefaultWorkspaceForUser(user);
         }
 
         UserAuthentication newAuthentication =
@@ -181,7 +181,7 @@ public class AuthenticationService {
         // treated as independent by default. A completed invitation explicitly
         // changes it to the workspace persisted on the invited Player record.
         if (workspaceService != null && user.getWorkspace() == null) {
-            workspaceService.createPersonalWorkspace(user);
+            workspaceService.ensureDefaultWorkspaceForUser(user);
             Hibernate.initialize(user.getWorkspace());
         }
 
