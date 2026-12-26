@@ -570,6 +570,72 @@ export default function PublicSeriesDisplay() {
           ))}
         </section>
 
+        <section
+          aria-labelledby="points-table-heading"
+          className="overflow-hidden rounded-xl border-2 border-green-200 bg-white shadow-sm ring-1 ring-green-100"
+        >
+          <div className="border-b border-green-100 bg-gradient-to-r from-green-50 via-emerald-50 to-green-100 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                id="points-table-heading"
+                className="font-bold text-green-950"
+              >
+                Points Table
+              </h2>
+              <span className="rounded-full border border-green-200 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-green-800">
+                Tournament Standings
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-green-800">
+              Win: 2 points · Abandoned, tied or no-result: 1 point per team
+            </p>
+          </div>
+
+          {standings.length === 0 ? (
+            <p className="bg-green-50/40 p-6 text-center text-sm text-gray-600">
+              Points table is not available yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full">
+                <thead className="bg-green-50">
+                  <tr>
+                    {["Team", "P", "W", "L", "NR", "Pts"].map((heading) => (
+                      <th
+                        key={heading}
+                        className={`px-4 py-3 text-left text-xs font-bold ${heading === "Pts" ? "text-green-800" : "text-gray-600"}`}
+                      >
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-green-100">
+                  {standings.map((team, index) => (
+                    <tr
+                      key={team.teamId}
+                      className="transition-colors hover:bg-green-50/70"
+                    >
+                      <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-gray-800">
+                        {index + 1}. {team.teamName}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600">{team.played}</td>
+                      <td className="px-4 py-3 text-sm text-gray-600">{team.won}</td>
+                      <td className="px-4 py-3 text-sm text-gray-600">{team.lost}</td>
+                      <td className="px-4 py-3 text-sm text-gray-600">{team.noResults}</td>
+                      <td className="px-4 py-3 text-sm">
+                        <span className="inline-flex min-w-10 justify-center rounded-lg bg-green-100 px-3 py-1 font-bold text-green-800">
+                          {team.points}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
         <section className="space-y-3">
           <div>
             <h2 className="text-lg font-bold text-gray-800">
@@ -745,53 +811,7 @@ export default function PublicSeriesDisplay() {
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-          <div className="border-b border-gray-100 p-5">
-            <h2 className="font-bold text-gray-800">
-              Points Table
-            </h2>
-            <p className="mt-1 text-xs text-gray-500">
-              Win: 2 points · Abandoned, tied or no-result: 1 point per team
-            </p>
-          </div>
 
-          {standings.length === 0 ? (
-            <p className="p-6 text-center text-sm text-gray-500">
-              Points table is not available yet.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full">
-                <thead className="bg-gray-50">
-                  <tr>
-                    {["Team", "P", "W", "L", "NR", "Pts"].map((heading) => (
-                      <th
-                        key={heading}
-                        className="px-4 py-3 text-left text-xs font-semibold text-gray-500"
-                      >
-                        {heading}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {standings.map((team, index) => (
-                    <tr key={team.teamId}>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-800">
-                        {index + 1}. {team.teamName}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-600">{team.played}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600">{team.won}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600">{team.lost}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600">{team.noResults}</td>
-                      <td className="px-4 py-3 text-sm font-bold text-gray-900">{team.points}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
 
         <footer className="py-4 text-center text-xs text-gray-400">
           Developed by techVizag@9391489599
