@@ -77,4 +77,17 @@ public interface FieldingEventRepository
                         @Param("status") MatchStatus status,
                         Pageable pageable
     );
+
+    @Query("""
+            select fe
+            from FieldingEvent fe
+            join fetch fe.innings i
+            join fetch i.match m
+            join fetch fe.fielder f
+            where m.status = :status
+            """)
+    List<FieldingEvent> findAllCompletedMatchFielding(
+            @Param("status") MatchStatus status
+    );
+
 }
