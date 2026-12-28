@@ -383,6 +383,11 @@ public class MatchService {
         response.setVenue(match.getVenue());
         response.setStatus(match.getStatus());
         response.setCreatedAt(match.getCreatedAt());
+        response.setManOfTheMatch(com.cricklocal.dto.PlayerAwardResponse.from(
+                match.getManOfTheMatch(),
+                match.getManOfTheMatchReason(),
+                match.getManOfTheMatchFinalizedBy(),
+                match.getManOfTheMatchFinalizedAt()));
 
         java.util.List<MatchTeamResponse> teams = matchTeamRepository
                 .findByMatch(match)
