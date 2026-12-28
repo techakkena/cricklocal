@@ -124,6 +124,12 @@ public class SeriesController {
             java.util.Set<Long> accessiblePlayerIds =
                     playerDataScopeService.getAccessiblePlayerIds(authentication);
 
+            if (response.getSeries().getManOfTheSeries() != null
+                    && !accessiblePlayerIds.contains(
+                            response.getSeries().getManOfTheSeries().playerId())) {
+                response.getSeries().setManOfTheSeries(null);
+            }
+
             response.setTopBatsmen(
                     (response.getTopBatsmen() == null
                             ? List.<com.cricklocal.dto.SeriesBattingLeaderResponse>of()
