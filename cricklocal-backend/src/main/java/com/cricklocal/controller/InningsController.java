@@ -3,6 +3,7 @@ package com.cricklocal.controller;
 import com.cricklocal.dto.InningsResponse;
 import com.cricklocal.dto.StartInningsRequest;
 import com.cricklocal.service.InningsService;
+import com.cricklocal.service.ScoreOperatorAuthorizationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -15,9 +16,13 @@ import java.util.List;
 public class InningsController {
 
     private final InningsService inningsService;
+    private final ScoreOperatorAuthorizationService scoreOperatorAuthorizationService;
 
-    public InningsController(InningsService inningsService) {
+    public InningsController(
+            InningsService inningsService,
+            ScoreOperatorAuthorizationService scoreOperatorAuthorizationService) {
         this.inningsService = inningsService;
+        this.scoreOperatorAuthorizationService = scoreOperatorAuthorizationService;
     }
 
     @PostMapping("/{matchId}/innings")
@@ -30,6 +35,11 @@ public class InningsController {
                     required = false
             ) String operatorSessionToken,
             @Valid @RequestBody StartInningsRequest request) {
+
+        scoreOperatorAuthorizationService.requireSessionForMatchIfProvided(
+                operatorSessionToken,
+                matchId
+        );
 
         return inningsService.startInnings(
                 matchId,
