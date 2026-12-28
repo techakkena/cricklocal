@@ -29,14 +29,14 @@ public class MatchResultController {
     }
 
     @PostMapping("/{matchId}/complete")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
+    @PreAuthorize("@scoreOperatorAuthorizationService.canAccessMatch(#p0, #p1) or (@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication))")
     public MatchResultResponse completeMatch(
             @PathVariable Long matchId,
             @RequestHeader(
                     name = "X-Score-Operator-Session",
                     required = false) String sessionToken) {
 
-        operatorAuthorizationService.requireSessionForMatch(
+        operatorAuthorizationService.requireSessionForMatchIfProvided(
                 sessionToken,
                 matchId
         );

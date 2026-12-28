@@ -75,14 +75,16 @@ public class SecurityConfig {
                                 "/api/player-registration/invitations/*"
                         ).permitAll()
 
-                        // Public score display APIs.
-                        // Actual access is still protected by controller-level
-                        // @PreAuthorize checks using permissions or a valid display token.
+                        // Public score display and operator read APIs.
+                        // Actual access is protected by controller-level
+                        // @PreAuthorize checks using user permissions, a valid
+                        // display token, or a match-scoped operator session.
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/matches/*/scorecard",
                                 "/api/matches/*",
                                 "/api/matches/*/lineup",
+                                "/api/matches/*/innings",
                                 "/api/innings/*/state",
                                 "/api/innings/*/deliveries"
                         ).permitAll()
@@ -96,6 +98,20 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/matches/score-operator/access/validate"
+                        ).permitAll()
+
+                        // Operator routes are public at the HTTP layer only;
+                        // method security requires a valid match-scoped session
+                        // or the usual authenticated permissions.
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/matches/*/innings",
+                                "/api/matches/*/complete",
+                                "/api/innings/*/state",
+                                "/api/innings/*/deliveries",
+                                "/api/innings/*/retired-hurt",
+                                "/api/innings/*/deliveries/undo",
+                                "/api/innings/*/short-run-adjustments"
                         ).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,

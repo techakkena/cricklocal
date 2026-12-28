@@ -26,6 +26,7 @@ export function getInningsState(
 ): Promise<InningsStateResponse> {
   return apiGet<InningsStateResponse>(
     `/api/innings/${inningsId}/state`,
+    getScoreOperatorSessionHeaders(),
   );
 }
 
@@ -45,6 +46,7 @@ export function getDeliveries(
 ): Promise<DeliveryResponse[]> {
   return apiGet<DeliveryResponse[]>(
     `/api/innings/${inningsId}/deliveries`,
+    getScoreOperatorSessionHeaders(),
   );
 }
 

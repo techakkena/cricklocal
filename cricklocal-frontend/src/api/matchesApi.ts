@@ -64,6 +64,22 @@ function displayTokenHeaders(
     : {};
 }
 
+function scoreOperatorSessionHeaders(): Record<string, string> {
+  const sessionToken = sessionStorage.getItem(
+    "cricklocal_score_operator_session",
+  );
+  return sessionToken
+    ? { "X-Score-Operator-Session": sessionToken }
+    : {};
+}
+
+function scoreAccessHeaders(displayToken?: string): Record<string, string> {
+  return {
+    ...displayTokenHeaders(displayToken),
+    ...scoreOperatorSessionHeaders(),
+  };
+}
+
 export function validateScoreOperatorAccess(
   request: ValidateScoreOperatorAccessRequest,
 ): Promise<ValidateScoreOperatorAccessResponse> {
@@ -83,7 +99,7 @@ export function getMatchById(
 ): Promise<MatchResponse> {
   return apiGet<MatchResponse>(
     `/api/matches/${matchId}`,
-    displayTokenHeaders(displayToken),
+    scoreAccessHeaders(displayToken),
   );
 }
 
@@ -166,6 +182,7 @@ export function startMatchInnings(
     return apiPost<InningsResponse>(
       `/api/matches/${matchId}/innings`,
       request,
+      scoreOperatorSessionHeaders(),
     );
 }
 
@@ -185,7 +202,7 @@ export function getInningsState(
 ): Promise<InningsStateResponse> {
   return apiGet<InningsStateResponse>(
     `/api/innings/${inningsId}/state`,
-    displayTokenHeaders(displayToken),
+    scoreAccessHeaders(displayToken),
   );
 }
 
@@ -205,7 +222,7 @@ export function getInningsDeliveries(
 ): Promise<DeliveryResponse[]> {
   return apiGet<DeliveryResponse[]>(
     `/api/innings/${inningsId}/deliveries`,
-    displayTokenHeaders(displayToken),
+    scoreAccessHeaders(displayToken),
   );
 }
 
@@ -219,7 +236,10 @@ export function undoLastDelivery(
 }
 
 export function getMatchInnings(matchId: number): Promise<InningsResponse[]> {
-  return apiGet<InningsResponse[]>(`/api/matches/${matchId}/innings`);
+  return apiGet<InningsResponse[]>(
+    `/api/matches/${matchId}/innings`,
+    scoreOperatorSessionHeaders(),
+  );
 }
 
 
@@ -229,7 +249,7 @@ export function getMatchScorecard(
 ): Promise<ScorecardResponse> {
   return apiGet<ScorecardResponse>(
     `/api/matches/${matchId}/scorecard`,
-    displayTokenHeaders(displayToken),
+    scoreAccessHeaders(displayToken),
   );
 }
 
@@ -239,7 +259,7 @@ export function getMatchLineup(
 ): Promise<MatchLineupResponse[]> {
   return apiGet<MatchLineupResponse[]>(
     `/api/matches/${matchId}/lineup`,
-    displayTokenHeaders(displayToken),
+    scoreAccessHeaders(displayToken),
   );
 }
 
