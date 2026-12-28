@@ -13,6 +13,7 @@ import com.cricklocal.enums.MatchStatus;
 import com.cricklocal.enums.WicketType;
 import com.cricklocal.repository.BattingInningsRepository;
 import com.cricklocal.repository.BowlingInningsRepository;
+import com.cricklocal.repository.DeliveryRepository;
 import com.cricklocal.repository.FieldingEventRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,15 +33,18 @@ public class LeaderboardService {
 
     private final BattingInningsRepository battingInningsRepository;
     private final BowlingInningsRepository bowlingInningsRepository;
+    private final DeliveryRepository deliveryRepository;
     private final FieldingEventRepository fieldingEventRepository;
 
     public LeaderboardService(
             BattingInningsRepository battingInningsRepository,
             BowlingInningsRepository bowlingInningsRepository,
+            DeliveryRepository deliveryRepository,
             FieldingEventRepository fieldingEventRepository) {
 
         this.battingInningsRepository = battingInningsRepository;
         this.bowlingInningsRepository = bowlingInningsRepository;
+        this.deliveryRepository = deliveryRepository;
         this.fieldingEventRepository = fieldingEventRepository;
     }
 
