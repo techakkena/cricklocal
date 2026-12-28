@@ -74,6 +74,19 @@ function cellClass(align: "left" | "right" = "left"): string {
   return `whitespace-nowrap px-3 py-3 ${alignment} text-gray-700 dark:text-gray-300`;
 }
 
+function guideScore(entry: DetailedLeaderboardEntryResponse): number {
+  // Keep this formula aligned with PlayerAwardService.AwardTotals.toResponse().
+  const score =
+    entry.batting.runs
+    + entry.bowling.wickets * 20
+    + entry.bowling.maidens * 8
+    + entry.fielding.catches * 8
+    + entry.fielding.runOuts * 10
+    + entry.fielding.stumpings * 10
+    - entry.bowling.runsConceded * 0.25;
+  return Math.round(score * 100) / 100;
+}
+
 function sortedBatters(entries: DetailedLeaderboardEntryResponse[]) {
   return entries
     .filter((entry) => entry.batting.innings > 0)
@@ -336,7 +349,12 @@ export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind 
 
   const entries = response?.entries ?? [];
   const playerOptions = useMemo(
-    () => [...entries].sort((a, b) => a.playerName.localeCompare(b.playerName)),
+    () => [...entries].sort((a, b) =>
+      guideScore(b) - guideScore(a)
+      || b.batting.runs - a.batting.runs
+      || b.bowling.wickets - a.bowling.wickets
+      || a.playerName.localeCompare(b.playerName),
+    ),
     [entries],
   );
   const filteredEntries = useMemo(
@@ -388,7 +406,9 @@ export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind 
               >
                 <option value="all">All players</option>
                 {playerOptions.map((player) => (
-                  <option key={player.playerId} value={player.playerId}>{player.playerName}</option>
+                  <option key={player.playerId} value={player.playerId}>
+                    {player.playerName} — Guide {guideScore(player).toFixed(2)}
+                  </option>
                 ))}
               </select>
             </label>
