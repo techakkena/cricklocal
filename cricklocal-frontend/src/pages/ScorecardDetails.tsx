@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import { usePermissions } from "../context/PermissionContext";
 import { Link, useParams } from "react-router";
 
 import { getInningsDeliveries, getMatchScorecard } from "../api/matchesApi";
 
 import OverByOverReview from "../components/OverByOverReview";
+import PlayerAwardManager from "../components/PlayerAwardManager";
 
 import type {
   BattingInningsResponse,
@@ -185,6 +187,8 @@ export default function ScorecardDetails({
 }: ScorecardDetailsProps) {
   const { matchId: routeMatchId } = useParams<{ matchId: string }>();
   const numericMatchId = matchIdProp ?? Number(routeMatchId);
+  const { hasPermission } = usePermissions();
+  const canEditMatchAwards = hasPermission("MATCHES", "EDIT") && !displayToken;
 
   const [scorecard, setScorecard] =
     useState<ScorecardResponse | null>(null);
@@ -456,6 +460,14 @@ export default function ScorecardDetails({
     </div>
   </div>
 )}
+
+      <PlayerAwardManager
+        scope="match"
+        recordId={scorecard.matchId}
+        completed={scorecard.status === "COMPLETED" || scorecard.status === "ABANDONED"}
+        canEdit={canEditMatchAwards}
+        award={scorecard.manOfTheMatch ?? null}
+      />
 
       {/* One over review panel with innings and over selectors */}
       <OverByOverReview
