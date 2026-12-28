@@ -188,6 +188,29 @@ export interface TeamResponse {
   createdAt: string;
 }
 
+export interface LeaderboardEntryResponse {
+  rank: number;
+  playerId: number;
+  playerName: string;
+  primaryValue: number;
+  secondaryValue: number;
+}
+
+export interface LeaderboardResponse {
+  category: string;
+  entries: LeaderboardEntryResponse[];
+}
+
+export interface PlayerMatchHistoryResponse {
+  matchId: number;
+  matchName: string;
+  matchDate: string | null;
+  matchStatus: MatchStatus;
+  teamId: number;
+  teamName: string;
+  playing: boolean | null;
+}
+
 export type PlayerRole =
   | "BATTER"
   | "BOWLER"
