@@ -107,6 +107,11 @@ function MatchCard({
               {match.resultText}
             </p>
           )}
+          {match.manOfTheMatch && (
+            <p className="mt-2 text-sm font-semibold text-amber-800">
+              Man of the Match: {match.manOfTheMatch.playerName}
+            </p>
+          )}
         </div>
 
         <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
