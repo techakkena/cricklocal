@@ -225,12 +225,21 @@ public class PlayerAwardService {
     private List<Match> completedMatches(
             Series series,
             Set<Long> accessibleMatchIds) {
-        return matchRepository.findBySeriesOrderByMatchNumberAsc(series)
-                .stream()
-                .filter(match -> match.getStatus() == MatchStatus.COMPLETED)
-                .filter(match -> accessibleMatchIds == null
-                        || accessibleMatchIds.contains(match.getId()))
-                .toList();
+        List<Match> completedMatches =
+                matchRepository.findBySeriesOrderByMatchNumberAsc(series)
+                        .stream()
+                        .filter(match -> match.getStatus() == MatchStatus.COMPLETED)
+                        .toList();
+
+        if (accessibleMatchIds != null
+                && completedMatches.stream().anyMatch(
+                        match -> !accessibleMatchIds.contains(match.getId()))) {
+            throw new AccessDeniedException(
+                    "Man of the Series can only be finalised by an organiser "
+                            + "with access to every completed match in the series");
+        }
+
+        return completedMatches;
     }
 
     private Match findMatch(Long matchId) {
