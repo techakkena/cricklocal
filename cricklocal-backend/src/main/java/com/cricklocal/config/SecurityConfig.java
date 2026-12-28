@@ -75,9 +75,10 @@ public class SecurityConfig {
                                 "/api/player-registration/invitations/*"
                         ).permitAll()
 
-                        // Public score display APIs.
-                        // Actual access is still protected by controller-level
-                        // @PreAuthorize checks using permissions or a valid display token.
+                        // Public score display and operator read APIs.
+                        // Actual access is protected by controller-level
+                        // @PreAuthorize checks using user permissions, a valid
+                        // display token, or a match-scoped operator session.
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/matches/*/scorecard",
