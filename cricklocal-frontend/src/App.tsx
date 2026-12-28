@@ -364,7 +364,10 @@ function AppContent() {
         <Route
           path="/history/matches"
           element={
-            <PermissionRoute requirements={[{ moduleKey: "HISTORY" }]}>
+            <PermissionRoute requirements={[
+              { moduleKey: "HISTORY" },
+              { moduleKey: "SCORECARDS" },
+            ]}>
               <MatchDirectoryPage mode="history" />
             </PermissionRoute>
           }
