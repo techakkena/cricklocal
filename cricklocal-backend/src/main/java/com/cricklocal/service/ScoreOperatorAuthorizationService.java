@@ -4,8 +4,10 @@ import com.cricklocal.entity.ScoreOperatorSession;
 import com.cricklocal.exception.ForbiddenException;
 import com.cricklocal.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional(readOnly = true)
 public class ScoreOperatorAuthorizationService {
 
     private static final String SESSION_HEADER = "X-Score-Operator-Session";
