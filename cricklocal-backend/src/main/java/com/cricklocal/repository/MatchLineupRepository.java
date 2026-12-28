@@ -107,6 +107,11 @@ public interface MatchLineupRepository
                 Player player
         );
 
+        boolean existsByMatch_IdInAndPlayer_IdAndPlayingTrue(
+                java.util.Collection<Long> matchIds,
+                Long playerId
+        );
+
         boolean existsByMatch(Match match);
 
         void deleteByMatch(Match match);
