@@ -5,6 +5,7 @@ import com.cricklocal.dto.MatchLineupResponse;
 import com.cricklocal.dto.PlayingXIResponse;
 import com.cricklocal.dto.ReplaceMatchPlayerRequest;
 import com.cricklocal.service.MatchLineupService;
+import com.cricklocal.service.ScoreOperatorAuthorizationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,11 +18,14 @@ import java.util.List;
 public class MatchLineupController {
 
     private final MatchLineupService matchLineupService;
+    private final ScoreOperatorAuthorizationService scoreOperatorAuthorizationService;
 
     public MatchLineupController(
-            MatchLineupService matchLineupService) {
+            MatchLineupService matchLineupService,
+            ScoreOperatorAuthorizationService scoreOperatorAuthorizationService) {
 
         this.matchLineupService = matchLineupService;
+        this.scoreOperatorAuthorizationService = scoreOperatorAuthorizationService;
     }
 
     @PostMapping("/{matchId}/lineup")
@@ -42,13 +46,18 @@ public class MatchLineupController {
         "(@permissionAuthorizationService.isAllowed(authentication, 'MATCH_PREPARATION', T(com.cricklocal.entity.PermissionAction).VIEW)"
         + " and @playerDataScopeService.canAccessMatch(#matchId, authentication))"
         + " or @publicScoreDisplayAuthorizationService.canAccessMatch(#p0, #p1)"
+        + " or @scoreOperatorAuthorizationService.canAccessMatch(#p0, #p2)"
         )
         public List<MatchLineupResponse> getMatchLineup(
                 @PathVariable Long matchId,
                 @RequestHeader(
                         name = "X-Public-Display-Token",
                         required = false
-                ) String displayToken) {
+                ) String displayToken,
+                @RequestHeader(
+                        name = "X-Score-Operator-Session",
+                        required = false
+                ) String operatorSessionToken) {
 
         return matchLineupService.getMatchLineup(matchId);
     }
