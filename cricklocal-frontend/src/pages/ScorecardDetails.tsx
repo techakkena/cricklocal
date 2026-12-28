@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { usePermissions } from "../context/PermissionContext";
 import { Link, useParams } from "react-router";
 
 import { getInningsDeliveries, getMatchScorecard } from "../api/matchesApi";
@@ -19,6 +18,7 @@ interface ScorecardDetailsProps {
   matchId?: number;
   displayToken?: string;
   embedded?: boolean;
+  canEditAwards?: boolean;
 }
 
 function formatOvers(legalBalls: number): string {
@@ -184,11 +184,11 @@ export default function ScorecardDetails({
   matchId: matchIdProp,
   displayToken,
   embedded = false,
+  canEditAwards = false,
 }: ScorecardDetailsProps) {
   const { matchId: routeMatchId } = useParams<{ matchId: string }>();
   const numericMatchId = matchIdProp ?? Number(routeMatchId);
-  const { hasPermission } = usePermissions();
-  const canEditMatchAwards = hasPermission("MATCHES", "EDIT") && !displayToken;
+  const canEditMatchAwards = canEditAwards && !displayToken;
 
   const [scorecard, setScorecard] =
     useState<ScorecardResponse | null>(null);
