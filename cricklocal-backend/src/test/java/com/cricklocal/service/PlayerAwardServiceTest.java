@@ -64,10 +64,13 @@ class PlayerAwardServiceTest {
         Player allRounder = player(2L, "All Rounder");
         Player substitute = player(3L, "Substitute");
 
+        MatchLineup batterLineup = lineup(batter, true);
+        MatchLineup allRounderLineup = lineup(allRounder, true);
+        MatchLineup substituteLineup = lineup(substitute, false);
         when(matchLineupRepository.findByMatch(match)).thenReturn(List.of(
-                lineup(batter, true),
-                lineup(allRounder, true),
-                lineup(substitute, false)));
+                batterLineup,
+                allRounderLineup,
+                substituteLineup));
 
         BattingInningsResponse batterLine = new BattingInningsResponse();
         batterLine.setPlayerId(1L);
