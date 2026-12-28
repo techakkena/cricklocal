@@ -357,7 +357,14 @@ function AppContent() {
         />
         <Route
           path="/statistics/leaderboards"
-          element={withViewPermission("LEADERBOARDS", <LeaderboardPage kind="all" />)}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "STATISTICS" },
+              { moduleKey: "LEADERBOARDS" },
+            ]}>
+              <LeaderboardPage kind="all" />
+            </PermissionRoute>
+          }
         />
 
         {/* History */}
