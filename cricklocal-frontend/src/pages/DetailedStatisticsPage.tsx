@@ -65,11 +65,13 @@ function tableClass(): string {
 }
 
 function headerClass(align: "left" | "right" = "left"): string {
-  return `whitespace-nowrap bg-gray-50 px-3 py-3 text-${align} text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-white/[0.03] dark:text-gray-400`;
+  const alignment = align === "right" ? "text-right" : "text-left";
+  return `whitespace-nowrap bg-gray-50 px-3 py-3 ${alignment} text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-white/[0.03] dark:text-gray-400`;
 }
 
 function cellClass(align: "left" | "right" = "left"): string {
-  return `whitespace-nowrap px-3 py-3 text-${align} text-gray-700 dark:text-gray-300`;
+  const alignment = align === "right" ? "text-right" : "text-left";
+  return `whitespace-nowrap px-3 py-3 ${alignment} text-gray-700 dark:text-gray-300`;
 }
 
 function sortedBatters(entries: DetailedLeaderboardEntryResponse[]) {
