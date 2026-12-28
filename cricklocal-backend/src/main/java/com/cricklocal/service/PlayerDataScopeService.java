@@ -419,6 +419,23 @@ public class PlayerDataScopeService {
         }
     }
 
+    /**
+     * A scoped user may select an award recipient only from a playing lineup
+     * in a match the user is already allowed to access. This does not grant
+     * general player-profile or career-history access.
+     */
+    @Transactional(readOnly = true)
+    public boolean canAccessPlayerInMatches(
+            Long playerId,
+            Set<Long> accessibleMatchIds) {
+        return playerId != null
+                && accessibleMatchIds != null
+                && !accessibleMatchIds.isEmpty()
+                && matchLineupRepository.existsByMatch_IdInAndPlayer_IdAndPlayingTrue(
+                        accessibleMatchIds,
+                        playerId);
+    }
+
     @Transactional(readOnly = true)
     public Set<Long> getAccessiblePlayerIds(Authentication authentication) {
         User user = requireAuthenticatedUser(authentication);
