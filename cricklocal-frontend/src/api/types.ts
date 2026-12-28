@@ -201,6 +201,63 @@ export interface LeaderboardResponse {
   entries: LeaderboardEntryResponse[];
 }
 
+export interface DetailedBattingStatisticsResponse {
+  matchesPlayed: number;
+  innings: number;
+  runs: number;
+  ballsFaced: number;
+  singles: number;
+  doubles: number;
+  triples: number;
+  fours: number;
+  sixes: number;
+  dotBalls: number;
+  dismissals: number;
+  notOuts: number;
+  average: number;
+  strikeRate: number;
+  dismissalTypes: Record<string, number>;
+}
+
+export interface DetailedBowlingStatisticsResponse {
+  matchesPlayed: number;
+  innings: number;
+  ballsBowled: number;
+  runsConceded: number;
+  wickets: number;
+  maidens: number;
+  foursConceded: number;
+  sixesConceded: number;
+  wides: number;
+  noBalls: number;
+  economy: number;
+  average: number;
+  strikeRate: number;
+  dismissalTypes: Record<string, number>;
+}
+
+export interface DetailedFieldingStatisticsResponse {
+  matchesPlayed: number;
+  dismissals: number;
+  catches: number;
+  runOuts: number;
+  stumpings: number;
+  otherDismissals: number;
+  dismissalTypes: Record<string, number>;
+}
+
+export interface DetailedLeaderboardEntryResponse {
+  playerId: number;
+  playerName: string;
+  batting: DetailedBattingStatisticsResponse;
+  bowling: DetailedBowlingStatisticsResponse;
+  fielding: DetailedFieldingStatisticsResponse;
+}
+
+export interface DetailedLeaderboardResponse {
+  entries: DetailedLeaderboardEntryResponse[];
+}
+
 export interface PlayerMatchHistoryResponse {
   matchId: number;
   matchName: string;
