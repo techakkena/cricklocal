@@ -62,11 +62,11 @@ class PlayerAwardServiceTest {
 
         Player batter = player(1L, "Top Batter");
         Player allRounder = player(2L, "All Rounder");
-        Player substitute = player(3L, "Substitute");
 
         MatchLineup batterLineup = lineup(batter, true);
         MatchLineup allRounderLineup = lineup(allRounder, true);
-        MatchLineup substituteLineup = lineup(substitute, false);
+        MatchLineup substituteLineup = mock(MatchLineup.class);
+        when(substituteLineup.getPlaying()).thenReturn(false);
         when(matchLineupRepository.findByMatch(match)).thenReturn(List.of(
                 batterLineup,
                 allRounderLineup,
