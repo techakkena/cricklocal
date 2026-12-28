@@ -328,6 +328,7 @@ export interface SeriesMatchResponse {
   winningTeamId: number | null;
   winningTeamName: string | null;
   resultText: string | null;
+  manOfTheMatch?: PlayerAwardResponse | null;
 }
 
 export type PublicFixtureParticipantType =
