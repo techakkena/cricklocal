@@ -206,4 +206,27 @@ public class Match {
     public void setStage(SeriesStage stage) {
         this.stage = stage;
     }
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "man_of_the_match_player_id")
+    private Player manOfTheMatch;
+
+    @Column(name = "man_of_the_match_reason", length = 500)
+    private String manOfTheMatchReason;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "man_of_the_match_finalized_by_user_id")
+    private User manOfTheMatchFinalizedBy;
+
+    @Column(name = "man_of_the_match_finalized_at")
+    private Instant manOfTheMatchFinalizedAt;
+
+    public Player getManOfTheMatch() { return manOfTheMatch; }
+    public void setManOfTheMatch(Player player) { this.manOfTheMatch = player; }
+    public String getManOfTheMatchReason() { return manOfTheMatchReason; }
+    public void setManOfTheMatchReason(String reason) { this.manOfTheMatchReason = reason; }
+    public User getManOfTheMatchFinalizedBy() { return manOfTheMatchFinalizedBy; }
+    public void setManOfTheMatchFinalizedBy(User user) { this.manOfTheMatchFinalizedBy = user; }
+    public Instant getManOfTheMatchFinalizedAt() { return manOfTheMatchFinalizedAt; }
+    public void setManOfTheMatchFinalizedAt(Instant instant) { this.manOfTheMatchFinalizedAt = instant; }
+
 }
