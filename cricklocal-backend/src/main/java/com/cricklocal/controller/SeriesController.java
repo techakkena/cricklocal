@@ -124,19 +124,13 @@ public class SeriesController {
             java.util.Set<Long> accessiblePlayerIds =
                     playerDataScopeService.getAccessiblePlayerIds(authentication);
 
+            java.util.Set<Long> accessibleMatchIds =
+                    playerDataScopeService.getAccessibleMatchIds(authentication);
             if (response.getSeries().getManOfTheSeries() != null
-                    && !accessiblePlayerIds.contains(
-                            response.getSeries().getManOfTheSeries().playerId())) {
+                    && !playerDataScopeService.canAccessPlayerInMatches(
+                            response.getSeries().getManOfTheSeries().playerId(),
+                            accessibleMatchIds)) {
                 response.getSeries().setManOfTheSeries(null);
-            }
-            if (response.getMatches() != null) {
-                response.getMatches().forEach(matchResponse -> {
-                    if (matchResponse.getManOfTheMatch() != null
-                            && !accessiblePlayerIds.contains(
-                                    matchResponse.getManOfTheMatch().playerId())) {
-                        matchResponse.setManOfTheMatch(null);
-                    }
-                });
             }
 
             response.setTopBatsmen(
