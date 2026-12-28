@@ -92,7 +92,7 @@ function visibleMatches(matches: MatchResponse[], mode: MatchDirectoryMode): Mat
 }
 
 function matchAction(match: MatchResponse, mode: MatchDirectoryMode): { path: string; label: string } {
-  if (mode === "scorecards" || match.status === "COMPLETED" || match.status === "ABANDONED") {
+  if (mode === "scorecards" || mode === "history" || match.status === "COMPLETED" || match.status === "ABANDONED") {
     return { path: "/scorecards/" + match.id, label: "View scorecard" };
   }
   if (match.status === "LIVE") {
