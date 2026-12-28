@@ -730,6 +730,11 @@ public class SeriesService {
         response.setScheduledAt(match.getScheduledAt());
         response.setVenue(match.getVenue());
         response.setStatus(match.getStatus());
+        response.setManOfTheMatch(com.cricklocal.dto.PlayerAwardResponse.from(
+                match.getManOfTheMatch(),
+                match.getManOfTheMatchReason(),
+                match.getManOfTheMatchFinalizedBy(),
+                match.getManOfTheMatchFinalizedAt()));
 
         response.setTeams(matchTeams.stream()
                 .map(this::toMatchTeamResponse)
