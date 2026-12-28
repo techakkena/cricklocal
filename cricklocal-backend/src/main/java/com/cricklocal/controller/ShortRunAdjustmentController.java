@@ -35,7 +35,7 @@ public class ShortRunAdjustmentController {
             String sessionToken,
             @Valid @RequestBody ShortRunAdjustmentRequest request) {
 
-        authorizationService.requireSessionForInnings(
+        authorizationService.requireSessionForInningsIfProvided(
                 sessionToken,
                 inningsId);
 
