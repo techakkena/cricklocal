@@ -183,9 +183,9 @@ const menuPermissionByPath: Record<string, string[]> = {
   "/series": ["SERIES"],
   "/matches": ["MATCHES"],
 
-  "/matches/upcoming": ["MATCH_CENTER", "MATCHES"],
-  "/matches/live": ["MATCH_CENTER", "MATCHES"],
-  "/matches/history": ["HISTORY"],
+  "/matches/upcoming": ["MATCH_CENTER", "MATCHES", "PLAYERS", "MATCH_PREPARATION"],
+  "/matches/live": ["MATCH_CENTER", "MATCHES", "LIVE_SCORING"],
+  "/matches/history": ["HISTORY", "SCORECARDS"],
 
   "/live-scoring": ["LIVE_SCORING", "MATCHES"],
   "/scorecards": ["SCORECARDS", "MATCHES"],
@@ -195,7 +195,7 @@ const menuPermissionByPath: Record<string, string[]> = {
   "/statistics/fielding": ["STATISTICS", "LEADERBOARDS"],
   "/statistics/leaderboards": ["LEADERBOARDS"],
 
-  "/history/matches": ["HISTORY"],
+  "/history/matches": ["HISTORY", "SCORECARDS"],
   "/history/players": ["HISTORY", "PLAYERS"],
   "/history/teams": ["HISTORY", "TEAMS"],
 };
