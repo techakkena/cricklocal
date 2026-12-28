@@ -33,6 +33,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class PlayerAwardService {
@@ -104,25 +105,28 @@ public class PlayerAwardService {
     }
 
     @Transactional
-    public List<PlayerAwardCandidateResponse> getSeriesCandidates(Long seriesId) {
+    public List<PlayerAwardCandidateResponse> getSeriesCandidates(
+            Long seriesId,
+            Set<Long> accessibleMatchIds) {
         Series series = findSeries(seriesId);
         seriesStatusService.refreshForSeries(series);
         requireCompletedSeries(series);
-        return buildCandidates(completedMatches(series));
+        return buildCandidates(completedMatches(series, accessibleMatchIds));
     }
 
     @Transactional
     public PlayerAwardResponse finalizeManOfTheSeries(
             Long seriesId,
             FinalizePlayerAwardRequest request,
-            Authentication authentication) {
+            Authentication authentication,
+            Set<Long> accessibleMatchIds) {
         Series series = seriesRepository.findByIdForUpdate(seriesId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Series not found: " + seriesId));
         seriesStatusService.refreshForSeries(series);
         requireCompletedSeries(series);
 
-        PlayerAwardCandidateResponse candidate = buildCandidates(completedMatches(series))
+        PlayerAwardCandidateResponse candidate = buildCandidates(completedMatches(series, accessibleMatchIds))
                 .stream()
                 .filter(item -> item.playerId().equals(request.getPlayerId()))
                 .findFirst()
@@ -218,10 +222,14 @@ public class PlayerAwardService {
         return candidates;
     }
 
-    private List<Match> completedMatches(Series series) {
+    private List<Match> completedMatches(
+            Series series,
+            Set<Long> accessibleMatchIds) {
         return matchRepository.findBySeriesOrderByMatchNumberAsc(series)
                 .stream()
                 .filter(match -> match.getStatus() == MatchStatus.COMPLETED)
+                .filter(match -> accessibleMatchIds == null
+                        || accessibleMatchIds.contains(match.getId()))
                 .toList();
     }
 
