@@ -1042,6 +1042,11 @@ export default function SeriesDetails() {
                           {match.resultText}
                         </p>
                       )}
+                      {match.manOfTheMatch && (
+                        <p className="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-400">
+                          Man of the Match: {match.manOfTheMatch.playerName}
+                        </p>
+                      )}
                       <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                         {formatDateTime(match.scheduledAt)}
                         {match.venue ? ` · ${match.venue}` : ""}
