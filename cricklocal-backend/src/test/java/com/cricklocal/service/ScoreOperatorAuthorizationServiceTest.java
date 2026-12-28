@@ -34,6 +34,20 @@ class ScoreOperatorAuthorizationServiceTest {
     }
 
     @Test
+    void skipsOperatorValidationWhenAuthenticatedPermissionPathHasNoSessionHeader() {
+        ScoreOperatorSessionService sessionService =
+                mock(ScoreOperatorSessionService.class);
+        ScoreOperatorAuthorizationService authorizationService =
+                new ScoreOperatorAuthorizationService(sessionService);
+
+        authorizationService.requireSessionForMatchIfProvided(null, 42L);
+        authorizationService.requireSessionForInningsIfProvided("", 700L);
+
+        verify(sessionService, never()).validateSession("unused");
+        verify(sessionService, never()).validateSessionForInnings("unused", 700L);
+    }
+
+    @Test
     void rejectsMissingOrInvalidMatchSession() {
         ScoreOperatorSessionService sessionService =
                 mock(ScoreOperatorSessionService.class);
