@@ -129,6 +129,15 @@ public class SeriesController {
                             response.getSeries().getManOfTheSeries().playerId())) {
                 response.getSeries().setManOfTheSeries(null);
             }
+            if (response.getMatches() != null) {
+                response.getMatches().forEach(matchResponse -> {
+                    if (matchResponse.getManOfTheMatch() != null
+                            && !accessiblePlayerIds.contains(
+                                    matchResponse.getManOfTheMatch().playerId())) {
+                        matchResponse.setManOfTheMatch(null);
+                    }
+                });
+            }
 
             response.setTopBatsmen(
                     (response.getTopBatsmen() == null
