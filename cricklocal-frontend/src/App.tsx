@@ -26,10 +26,10 @@ import SeriesDetails from "./pages/SeriesDetails";
 import Matches from "./pages/Matches";
 import {
   MatchDirectoryPage,
-  LeaderboardPage,
   PlayerHistoryPage,
   TeamHistoryPage,
 } from "./pages/NavigationPages";
+import DetailedStatisticsPage from "./pages/DetailedStatisticsPage";
 import MatchPreparation from "./pages/MatchPreparation";
 import ScoreOperator from "./pages/ScoreOperator";
 import ScorecardDetails from "./pages/ScorecardDetails";
@@ -329,7 +329,7 @@ function AppContent() {
               { moduleKey: "STATISTICS" },
               { moduleKey: "LEADERBOARDS" },
             ]}>
-              <LeaderboardPage kind="batting" />
+              <DetailedStatisticsPage kind="batting" />
             </PermissionRoute>
           }
         />
@@ -340,7 +340,7 @@ function AppContent() {
               { moduleKey: "STATISTICS" },
               { moduleKey: "LEADERBOARDS" },
             ]}>
-              <LeaderboardPage kind="bowling" />
+              <DetailedStatisticsPage kind="bowling" />
             </PermissionRoute>
           }
         />
@@ -351,7 +351,7 @@ function AppContent() {
               { moduleKey: "STATISTICS" },
               { moduleKey: "LEADERBOARDS" },
             ]}>
-              <LeaderboardPage kind="fielding" />
+              <DetailedStatisticsPage kind="fielding" />
             </PermissionRoute>
           }
         />
@@ -362,7 +362,7 @@ function AppContent() {
               { moduleKey: "STATISTICS" },
               { moduleKey: "LEADERBOARDS" },
             ]}>
-              <LeaderboardPage kind="all" />
+              <DetailedStatisticsPage kind="all" />
             </PermissionRoute>
           }
         />

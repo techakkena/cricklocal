@@ -93,4 +93,17 @@ public interface BattingInningsRepository
                         @Param("status") MatchStatus status,
                         Pageable pageable
     );
+
+    @Query("""
+            select bi
+            from BattingInnings bi
+            join fetch bi.player p
+            join fetch bi.innings i
+            join fetch i.match m
+            where m.status = :status
+            """)
+    List<BattingInnings> findAllCompletedMatchBatting(
+            @Param("status") MatchStatus status
+    );
+
 }

@@ -1,6 +1,7 @@
 package com.cricklocal.controller;
 
 import com.cricklocal.dto.LeaderboardEntryResponse;
+import com.cricklocal.dto.LeaderboardDetailsResponse;
 import com.cricklocal.dto.LeaderboardResponse;
 import com.cricklocal.service.LeaderboardService;
 import com.cricklocal.service.PlayerDataScopeService;
@@ -43,6 +44,22 @@ public class LeaderboardController {
     @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LEADERBOARDS', T(com.cricklocal.entity.PermissionAction).VIEW)")
     public LeaderboardResponse getTopFieldingPlayers(Authentication authentication) {
         return scope(leaderboardService.getTopFieldingPlayers(), authentication);
+    }
+
+
+    @GetMapping("/details")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LEADERBOARDS', T(com.cricklocal.entity.PermissionAction).VIEW)")
+    public LeaderboardDetailsResponse getDetailedStatistics(Authentication authentication) {
+        LeaderboardDetailsResponse response = leaderboardService.getDetailedStatistics();
+        if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
+            return response;
+        }
+
+        Set<Long> accessiblePlayerIds =
+                playerDataScopeService.getAccessiblePlayerIds(authentication);
+        return new LeaderboardDetailsResponse(response.entries().stream()
+                .filter(entry -> accessiblePlayerIds.contains(entry.playerId()))
+                .toList());
     }
 
     private LeaderboardResponse scope(
