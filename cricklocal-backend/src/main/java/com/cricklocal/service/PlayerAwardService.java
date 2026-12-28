@@ -255,10 +255,9 @@ public class PlayerAwardService {
     }
 
     private void requireFinalMatch(Match match) {
-        if (match.getStatus() != MatchStatus.COMPLETED
-                && match.getStatus() != MatchStatus.ABANDONED) {
+        if (match.getStatus() != MatchStatus.COMPLETED) {
             throw new IllegalArgumentException(
-                    "Man of the Match can only be finalised after the match is completed or abandoned");
+                    "Man of the Match can only be finalised after the match is completed");
         }
     }
 
