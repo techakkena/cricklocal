@@ -9,7 +9,9 @@ import com.cricklocal.dto.ScorecardResponse;
 import com.cricklocal.entity.Match;
 import com.cricklocal.entity.MatchLineup;
 import com.cricklocal.entity.Player;
+import com.cricklocal.entity.Series;
 import com.cricklocal.enums.MatchStatus;
+import com.cricklocal.enums.SeriesStatus;
 import com.cricklocal.enums.WicketType;
 import com.cricklocal.repository.MatchLineupRepository;
 import com.cricklocal.repository.MatchRepository;
@@ -20,9 +22,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -111,6 +115,30 @@ class PlayerAwardServiceTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> playerAwardService.getMatchCandidates(42L));
+
+        verifyNoInteractions(matchLineupRepository, scorecardService);
+    }
+
+    @Test
+    void seriesCandidatesRequireAccessToEveryCompletedMatch() {
+        Series series = mock(Series.class);
+        when(series.getStatus()).thenReturn(SeriesStatus.COMPLETED);
+        when(seriesRepository.findById(7L)).thenReturn(Optional.of(series));
+
+        Match accessibleMatch = mock(Match.class);
+        when(accessibleMatch.getId()).thenReturn(70L);
+        when(accessibleMatch.getStatus()).thenReturn(MatchStatus.COMPLETED);
+
+        Match hiddenMatch = mock(Match.class);
+        when(hiddenMatch.getId()).thenReturn(71L);
+        when(hiddenMatch.getStatus()).thenReturn(MatchStatus.COMPLETED);
+
+        when(matchRepository.findBySeriesOrderByMatchNumberAsc(series))
+                .thenReturn(List.of(accessibleMatch, hiddenMatch));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> playerAwardService.getSeriesCandidates(7L, Set.of(70L)));
 
         verifyNoInteractions(matchLineupRepository, scorecardService);
     }
