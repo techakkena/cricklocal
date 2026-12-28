@@ -107,4 +107,9 @@ public class SeriesMatchResponse {
     public void setResultText(String resultText) {
         this.resultText = resultText;
     }
+    private PlayerAwardResponse manOfTheMatch;
+
+    public PlayerAwardResponse getManOfTheMatch() { return manOfTheMatch; }
+    public void setManOfTheMatch(PlayerAwardResponse award) { this.manOfTheMatch = award; }
+
 }
