@@ -193,9 +193,11 @@ export function MatchDirectoryPage({ mode }: { mode: MatchDirectoryMode }) {
           <div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center dark:border-gray-700 dark:bg-white/[0.03]">
             <h3 className="font-semibold text-gray-800 dark:text-white/90">{config.emptyMessage}</h3>
             {search && <p className="mt-2 text-sm text-gray-500">Try a different search term.</p>}
-            <Link to="/matches" className="mt-4 inline-flex rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">
-              Open Match Management
-            </Link>
+            {mode !== "history" && (
+              <Link to="/matches" className="mt-4 inline-flex rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">
+                Open Match Management
+              </Link>
+            )}
           </div>
         )}
         {!loading && !error && filteredMatches.length > 0 && (
