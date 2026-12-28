@@ -44,7 +44,7 @@ public class DeliveryController {
          * A valid operator session is a separate match-scoped credential.
          * Authenticated app users continue to use their normal permissions.
          */
-        operatorAuthorizationService.requireSessionForInnings(
+        operatorAuthorizationService.requireSessionForInningsIfProvided(
                 sessionToken,
                 inningsId
         );
@@ -66,7 +66,7 @@ public class DeliveryController {
             String sessionToken,
             @Valid @RequestBody RetireHurtRequest request) {
 
-        operatorAuthorizationService.requireSessionForInnings(
+        operatorAuthorizationService.requireSessionForInningsIfProvided(
                 sessionToken,
                 inningsId
         );
@@ -115,7 +115,7 @@ public class DeliveryController {
          * The existing operator-session authorization remains
          * mandatory.
          */
-        operatorAuthorizationService.requireSessionForInnings(
+        operatorAuthorizationService.requireSessionForInningsIfProvided(
                 sessionToken,
                 inningsId
         );
