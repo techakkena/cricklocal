@@ -80,4 +80,9 @@ public class SeriesResponse {
     public void setTeams(List<SeriesTeamResponse> teams) {
         this.teams = teams;
     }
+    private PlayerAwardResponse manOfTheSeries;
+
+    public PlayerAwardResponse getManOfTheSeries() { return manOfTheSeries; }
+    public void setManOfTheSeries(PlayerAwardResponse award) { this.manOfTheSeries = award; }
+
 }

@@ -114,4 +114,27 @@ public class Series {
     public Instant getCreatedAt() {
         return createdAt;
     }
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "man_of_the_series_player_id")
+    private Player manOfTheSeries;
+
+    @Column(name = "man_of_the_series_reason", length = 500)
+    private String manOfTheSeriesReason;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "man_of_the_series_finalized_by_user_id")
+    private User manOfTheSeriesFinalizedBy;
+
+    @Column(name = "man_of_the_series_finalized_at")
+    private Instant manOfTheSeriesFinalizedAt;
+
+    public Player getManOfTheSeries() { return manOfTheSeries; }
+    public void setManOfTheSeries(Player player) { this.manOfTheSeries = player; }
+    public String getManOfTheSeriesReason() { return manOfTheSeriesReason; }
+    public void setManOfTheSeriesReason(String reason) { this.manOfTheSeriesReason = reason; }
+    public User getManOfTheSeriesFinalizedBy() { return manOfTheSeriesFinalizedBy; }
+    public void setManOfTheSeriesFinalizedBy(User user) { this.manOfTheSeriesFinalizedBy = user; }
+    public Instant getManOfTheSeriesFinalizedAt() { return manOfTheSeriesFinalizedAt; }
+    public void setManOfTheSeriesFinalizedAt(Instant instant) { this.manOfTheSeriesFinalizedAt = instant; }
+
 }

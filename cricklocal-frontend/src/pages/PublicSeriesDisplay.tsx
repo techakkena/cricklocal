@@ -107,6 +107,11 @@ function MatchCard({
               {match.resultText}
             </p>
           )}
+          {match.manOfTheMatch && (
+            <p className="mt-2 text-sm font-semibold text-amber-800">
+              Man of the Match: {match.manOfTheMatch.playerName}
+            </p>
+          )}
         </div>
 
         <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
@@ -435,6 +440,25 @@ export default function PublicSeriesDisplay() {
             Page provided for tournament information
           </p>
         </header>
+
+        {series.manOfTheSeries && (
+          <section className="rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 p-5 shadow-sm">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-800">
+              Series Award
+            </p>
+            <h2 className="mt-1 text-lg font-bold text-amber-950">
+              Man of the Series
+            </h2>
+            <p className="mt-2 text-2xl font-extrabold text-amber-950">
+              {series.manOfTheSeries.playerName}
+            </p>
+            {series.manOfTheSeries.reason && (
+              <p className="mt-1 text-sm text-amber-900">
+                {series.manOfTheSeries.reason}
+              </p>
+            )}
+          </section>
+        )}
 
         <section aria-labelledby="series-teams-heading" className="space-y-3">
           <div>

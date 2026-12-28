@@ -78,6 +78,11 @@ public class ScorecardService {
         }
 
         response.setStatus(match.getStatus().name());
+        response.setManOfTheMatch(com.cricklocal.dto.PlayerAwardResponse.from(
+                match.getManOfTheMatch(),
+                match.getManOfTheMatchReason(),
+                match.getManOfTheMatchFinalizedBy(),
+                match.getManOfTheMatchFinalizedAt()));
 
         List<InningsScorecardResponse> inningsResponses =
                 inningsList.stream()

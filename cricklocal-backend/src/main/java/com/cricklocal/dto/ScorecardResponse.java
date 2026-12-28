@@ -63,4 +63,9 @@ public class ScorecardResponse {
     public void setResult(MatchResultResponse result) {
         this.result = result;
     }
+    private PlayerAwardResponse manOfTheMatch;
+
+    public PlayerAwardResponse getManOfTheMatch() { return manOfTheMatch; }
+    public void setManOfTheMatch(PlayerAwardResponse award) { this.manOfTheMatch = award; }
+
 }

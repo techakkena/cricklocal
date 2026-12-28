@@ -21,6 +21,14 @@ export interface MatchTeamResponse {
   side: MatchTeamSide;
 }
 
+export interface PlayerAwardResponse {
+  playerId: number;
+  playerName: string;
+  reason: string | null;
+  finalizedByName: string | null;
+  finalizedAt: string;
+}
+
 export interface MatchResponse {
   id: number;
   name: string;
@@ -37,6 +45,7 @@ export interface MatchResponse {
   abandonedAt: string | null;
   createdAt: string;
   teams: MatchTeamResponse[];
+  manOfTheMatch?: PlayerAwardResponse | null;
 }
 
 export interface StartInningsRequest {
@@ -167,6 +176,7 @@ export interface ScorecardResponse {
   status: string;
   innings: InningsScorecardResponse[];
   result: MatchResultResponse | null;
+  manOfTheMatch?: PlayerAwardResponse | null;
 }
 
 export interface TeamResponse {
@@ -303,6 +313,7 @@ export interface SeriesResponse {
   endDate: string | null;
   createdAt: string;
   teams: SeriesTeamResponse[];
+  manOfTheSeries?: PlayerAwardResponse | null;
 }
 
 export interface SeriesMatchResponse {
@@ -317,6 +328,7 @@ export interface SeriesMatchResponse {
   winningTeamId: number | null;
   winningTeamName: string | null;
   resultText: string | null;
+  manOfTheMatch?: PlayerAwardResponse | null;
 }
 
 export type PublicFixtureParticipantType =

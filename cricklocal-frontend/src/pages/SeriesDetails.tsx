@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
+import PlayerAwardManager from "../components/PlayerAwardManager";
 import Badge from "../components/ui/badge/Badge";
 import {
   getSeriesDetails,
@@ -778,6 +779,15 @@ export default function SeriesDetails() {
             </div>
           </div>
         </div>
+        {series.status === "COMPLETED" && (
+          <PlayerAwardManager
+            scope="series"
+            recordId={series.id}
+            completed
+            canEdit={canEditSeries}
+            award={series.manOfTheSeries ?? null}
+          />
+        )}
         {canEditSeries && (
         <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
           <div>
@@ -1030,6 +1040,11 @@ export default function SeriesDetails() {
                       {match.resultText && (
                         <p className="mt-2 text-sm font-medium text-brand-600 dark:text-brand-400">
                           {match.resultText}
+                        </p>
+                      )}
+                      {match.manOfTheMatch && (
+                        <p className="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-400">
+                          Man of the Match: {match.manOfTheMatch.playerName}
                         </p>
                       )}
                       <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">

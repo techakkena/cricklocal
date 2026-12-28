@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { getInningsDeliveries, getMatchScorecard } from "../api/matchesApi";
 
 import OverByOverReview from "../components/OverByOverReview";
+import PlayerAwardManager from "../components/PlayerAwardManager";
 
 import type {
   BattingInningsResponse,
@@ -17,6 +18,7 @@ interface ScorecardDetailsProps {
   matchId?: number;
   displayToken?: string;
   embedded?: boolean;
+  canEditAwards?: boolean;
 }
 
 function formatOvers(legalBalls: number): string {
@@ -182,9 +184,11 @@ export default function ScorecardDetails({
   matchId: matchIdProp,
   displayToken,
   embedded = false,
+  canEditAwards = false,
 }: ScorecardDetailsProps) {
   const { matchId: routeMatchId } = useParams<{ matchId: string }>();
   const numericMatchId = matchIdProp ?? Number(routeMatchId);
+  const canEditMatchAwards = canEditAwards && !displayToken;
 
   const [scorecard, setScorecard] =
     useState<ScorecardResponse | null>(null);
@@ -456,6 +460,14 @@ export default function ScorecardDetails({
     </div>
   </div>
 )}
+
+      <PlayerAwardManager
+        scope="match"
+        recordId={scorecard.matchId}
+        completed={scorecard.status === "COMPLETED"}
+        canEdit={canEditMatchAwards}
+        award={scorecard.manOfTheMatch ?? null}
+      />
 
       {/* One over review panel with innings and over selectors */}
       <OverByOverReview

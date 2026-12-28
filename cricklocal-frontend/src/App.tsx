@@ -125,6 +125,24 @@ function withViewPermission(
     );
 }
 
+function ScorecardDetailsRoute() {
+  const { hasPermission, loading } = usePermissions();
+
+  if (loading) {
+    return (
+      <div className="p-6 text-sm text-gray-500">
+        Checking scorecard permissions...
+      </div>
+    );
+  }
+
+  return (
+    <ScorecardDetails
+      canEditAwards={hasPermission("MATCHES", "EDIT")}
+    />
+  );
+}
+
 function AppContent() {
   const location = useLocation();
 
@@ -234,7 +252,7 @@ function AppContent() {
         />
         <Route
           path="/scorecards/:matchId"
-          element={withViewPermission("SCORECARDS", <ScorecardDetails />)}
+          element={withViewPermission("SCORECARDS", <ScorecardDetailsRoute />)}
         />
         {/* Match Center */}
         <Route
