@@ -677,6 +677,11 @@ public class SeriesService {
         response.setStartDate(series.getStartDate());
         response.setEndDate(series.getEndDate());
         response.setCreatedAt(series.getCreatedAt());
+        response.setManOfTheSeries(com.cricklocal.dto.PlayerAwardResponse.from(
+                series.getManOfTheSeries(),
+                series.getManOfTheSeriesReason(),
+                series.getManOfTheSeriesFinalizedBy(),
+                series.getManOfTheSeriesFinalizedAt()));
 
         List<SeriesTeamResponse> teams =
                 seriesTeamRepository.findBySeries(series)
