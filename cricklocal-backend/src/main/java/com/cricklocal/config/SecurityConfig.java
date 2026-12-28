@@ -83,6 +83,7 @@ public class SecurityConfig {
                                 "/api/matches/*/scorecard",
                                 "/api/matches/*",
                                 "/api/matches/*/lineup",
+                                "/api/matches/*/innings",
                                 "/api/innings/*/state",
                                 "/api/innings/*/deliveries"
                         ).permitAll()
@@ -96,6 +97,20 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/matches/score-operator/access/validate"
+                        ).permitAll()
+
+                        // Operator routes are public at the HTTP layer only;
+                        // method security requires a valid match-scoped session
+                        // or the usual authenticated permissions.
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/matches/*/innings",
+                                "/api/matches/*/complete",
+                                "/api/innings/*/state",
+                                "/api/innings/*/deliveries",
+                                "/api/innings/*/retired-hurt",
+                                "/api/innings/*/deliveries/undo",
+                                "/api/innings/*/short-run-adjustments"
                         ).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,
