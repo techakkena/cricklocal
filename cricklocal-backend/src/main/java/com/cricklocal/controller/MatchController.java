@@ -7,6 +7,7 @@ import com.cricklocal.entity.Match;
 import com.cricklocal.service.MatchService;
 import com.cricklocal.service.PlayerDataScopeService;
 import com.cricklocal.service.PublicScoreDisplayAuthorizationService;
+import com.cricklocal.service.ScoreOperatorAuthorizationService;
 import org.springframework.security.core.Authentication;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -23,14 +24,17 @@ public class MatchController {
     private final MatchService matchService;
     private final PlayerDataScopeService playerDataScopeService;
     private final PublicScoreDisplayAuthorizationService publicScoreDisplayAuthorizationService;
+    private final ScoreOperatorAuthorizationService scoreOperatorAuthorizationService;
 
     public MatchController(
             MatchService matchService,
             PlayerDataScopeService playerDataScopeService,
-            PublicScoreDisplayAuthorizationService publicScoreDisplayAuthorizationService) {
+            PublicScoreDisplayAuthorizationService publicScoreDisplayAuthorizationService,
+            ScoreOperatorAuthorizationService scoreOperatorAuthorizationService) {
         this.matchService = matchService;
         this.playerDataScopeService = playerDataScopeService;
         this.publicScoreDisplayAuthorizationService = publicScoreDisplayAuthorizationService;
+        this.scoreOperatorAuthorizationService = scoreOperatorAuthorizationService;
     }
 
     @PostMapping
@@ -103,6 +107,7 @@ public class MatchController {
     @PreAuthorize(
         "@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).VIEW)"
         + " or @publicScoreDisplayAuthorizationService.canAccessMatch(#p0, #p1)"
+        + " or @scoreOperatorAuthorizationService.canAccessMatch(#p0, #p2)"
     )
     public MatchResponse getMatchById(
             @PathVariable Long matchId,
@@ -110,15 +115,18 @@ public class MatchController {
                     name = "X-Public-Display-Token",
                     required = false
             ) String displayToken,
+            @RequestHeader(
+                    name = "X-Score-Operator-Session",
+                    required = false
+            ) String operatorSessionToken,
             Authentication authentication) {
 
         boolean validPublicToken =
-                publicScoreDisplayAuthorizationService.canAccessMatch(
-                        matchId,
-                        displayToken
-                );
+                publicScoreDisplayAuthorizationService.canAccessMatch(matchId, displayToken);
+        boolean validOperatorSession =
+                scoreOperatorAuthorizationService.canAccessMatch(matchId, operatorSessionToken);
 
-        if (!validPublicToken) {
+        if (!validPublicToken && !validOperatorSession) {
             playerDataScopeService.requireMatchAccess(matchId, authentication);
         }
 
