@@ -230,12 +230,6 @@ export function MatchDirectoryPage({ mode }: { mode: MatchDirectoryMode }) {
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
                       <Link
-                        to={"/matches/" + match.id}
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.04]"
-                      >
-                        Details
-                      </Link>
-                      <Link
                         to={action.path}
                         className="rounded-lg bg-brand-500 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-600"
                       >
