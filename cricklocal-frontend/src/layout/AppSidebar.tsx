@@ -193,7 +193,7 @@ const menuPermissionByPath: Record<string, string[]> = {
   "/statistics/batting": ["STATISTICS", "LEADERBOARDS"],
   "/statistics/bowling": ["STATISTICS", "LEADERBOARDS"],
   "/statistics/fielding": ["STATISTICS", "LEADERBOARDS"],
-  "/statistics/leaderboards": ["LEADERBOARDS"],
+  "/statistics/leaderboards": ["STATISTICS", "LEADERBOARDS"],
 
   "/history/matches": ["HISTORY", "SCORECARDS"],
   "/history/players": ["HISTORY", "PLAYERS"],
