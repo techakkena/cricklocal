@@ -108,7 +108,7 @@ export default function TopPerformers() {
         }
 
         setTopBatters(
-          runs.entries.map((entry) => ({
+          runs.entries.slice(0, 5).map((entry) => ({
             playerId: entry.playerId,
             name: entry.playerName,
             value: `${entry.primaryValue} runs`,
@@ -117,7 +117,7 @@ export default function TopPerformers() {
         );
 
         setTopBowlers(
-          wickets.entries.map((entry) => ({
+          wickets.entries.slice(0, 5).map((entry) => ({
             playerId: entry.playerId,
             name: entry.playerName,
             value: `${entry.primaryValue} wickets`,
