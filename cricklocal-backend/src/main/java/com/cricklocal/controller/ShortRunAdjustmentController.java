@@ -26,7 +26,7 @@ public class ShortRunAdjustmentController {
 
     @PostMapping("/{inningsId}/short-run-adjustments")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@authorizationService.canAccessInnings(#p0, #p1) or (@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessInnings(#inningsId, authentication))")
+    @PreAuthorize("@scoreOperatorAuthorizationService.canAccessInnings(#p0, #p1) or (@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessInnings(#inningsId, authentication))")
     public ShortRunAdjustmentResponse deductRuns(
             @PathVariable Long inningsId,
             @RequestHeader(
