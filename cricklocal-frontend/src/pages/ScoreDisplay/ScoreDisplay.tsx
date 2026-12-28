@@ -24,6 +24,21 @@ function formatOvers(legalBalls: number): string {
   return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 }
 
+function formatAwardDate(value: string | null | undefined): string {
+  if (!value) return "";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
 function getCurrentInnings(scorecard: ScorecardResponse) {
   const activeInnings = [...scorecard.innings]
     .filter(
@@ -948,6 +963,45 @@ export default function ScoreDisplay() {
               </div>
             )}
         
+            {match?.status === "COMPLETED" && (
+              <section className="rounded-xl border border-amber-300 bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 p-5 text-amber-950 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-800">
+                  Match Award
+                </p>
+                <h2 className="mt-1 text-lg font-bold">
+                  Man of the Match
+                </h2>
+
+                {scorecard.manOfTheMatch ? (
+                  <>
+                    <p className="mt-2 text-2xl font-extrabold">
+                      {scorecard.manOfTheMatch.playerName}
+                    </p>
+                    {scorecard.manOfTheMatch.reason && (
+                      <p className="mt-1 text-sm text-amber-900">
+                        {scorecard.manOfTheMatch.reason}
+                      </p>
+                    )}
+                    {(scorecard.manOfTheMatch.finalizedByName ||
+                      formatAwardDate(scorecard.manOfTheMatch.finalizedAt)) && (
+                      <p className="mt-2 text-xs text-amber-800">
+                        {scorecard.manOfTheMatch.finalizedByName
+                          ? `Finalised by ${scorecard.manOfTheMatch.finalizedByName}`
+                          : "Award finalised"}
+                        {formatAwardDate(scorecard.manOfTheMatch.finalizedAt)
+                          ? ` · ${formatAwardDate(scorecard.manOfTheMatch.finalizedAt)}`
+                          : ""}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm text-amber-800">
+                    Man of the Match has not been announced yet.
+                  </p>
+                )}
+              </section>
+            )}
+
             {match?.status === "COMPLETED" && scorecard && (() => {
               const { battingPerformers, bowlingPerformers } =
                 getTopPerformers(scorecard);
