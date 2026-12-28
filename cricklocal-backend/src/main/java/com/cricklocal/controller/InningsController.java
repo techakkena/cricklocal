@@ -22,9 +22,13 @@ public class InningsController {
 
     @PostMapping("/{matchId}/innings")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).CREATE) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
+    @PreAuthorize("@scoreOperatorAuthorizationService.canAccessMatch(#p0, #p1) or (@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).CREATE) and @playerDataScopeService.canAccessMatch(#matchId, authentication))")
     public InningsResponse startInnings(
             @PathVariable Long matchId,
+            @RequestHeader(
+                    name = "X-Score-Operator-Session",
+                    required = false
+            ) String operatorSessionToken,
             @Valid @RequestBody StartInningsRequest request) {
 
         return inningsService.startInnings(
@@ -34,9 +38,13 @@ public class InningsController {
     }
 
     @GetMapping("/{matchId}/innings")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
+    @PreAuthorize("@scoreOperatorAuthorizationService.canAccessMatch(#p0, #p1) or (@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessMatch(#matchId, authentication))")
     public List<InningsResponse> getMatchInnings(
-            @PathVariable Long matchId) {
+            @PathVariable Long matchId,
+            @RequestHeader(
+                    name = "X-Score-Operator-Session",
+                    required = false
+            ) String operatorSessionToken) {
 
         return inningsService.getMatchInnings(matchId);
     }
