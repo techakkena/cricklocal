@@ -28,7 +28,7 @@ public class InningsStateController {
 
     @PostMapping("/{inningsId}/state")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessInnings(#inningsId, authentication)")
+    @PreAuthorize("@scoreOperatorAuthorizationService.canAccessInnings(#p0, #p1) or (@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessInnings(#inningsId, authentication))")
     public InningsStateResponse setState(
             @PathVariable Long inningsId,
             @RequestHeader(
@@ -53,13 +53,18 @@ public class InningsStateController {
         "(@permissionAuthorizationService.isAllowed(authentication, 'LIVE_SCORING', T(com.cricklocal.entity.PermissionAction).VIEW)"
         + " and (!@playerDataScopeService.isWorkspaceScopedUser(authentication) or @playerDataScopeService.canAccessInnings(#p0, authentication)))"
         + " or @publicScoreDisplayAuthorizationService.canAccessInnings(#p0, #p1)"
+        + " or @scoreOperatorAuthorizationService.canAccessInnings(#p0, #p2)"
         )
         public InningsStateResponse getState(
                 @PathVariable Long inningsId,
                 @RequestHeader(
                         name = "X-Public-Display-Token",
                         required = false
-                ) String displayToken) {
+                ) String displayToken,
+                @RequestHeader(
+                        name = "X-Score-Operator-Session",
+                        required = false
+                ) String operatorSessionToken) {
 
         return inningsStateService.getState(inningsId);
     }
