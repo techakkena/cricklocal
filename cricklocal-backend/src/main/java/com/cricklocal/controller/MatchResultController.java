@@ -29,7 +29,7 @@ public class MatchResultController {
     }
 
     @PostMapping("/{matchId}/complete")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
+    @PreAuthorize("@operatorAuthorizationService.canAccessMatch(#p0, #p1) or (@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication))")
     public MatchResultResponse completeMatch(
             @PathVariable Long matchId,
             @RequestHeader(
