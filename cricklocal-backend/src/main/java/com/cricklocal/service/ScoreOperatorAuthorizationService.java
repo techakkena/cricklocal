@@ -33,6 +33,23 @@ public class ScoreOperatorAuthorizationService {
         return session;
     }
 
+    /**
+     * Validate the session when the request is using the public operator flow.
+     * An authenticated CricketLocal user may continue through the independent
+     * permission and workspace checks in the controller's @PreAuthorize rule.
+     */
+    public void requireSessionForInningsIfProvided(String sessionToken, Long inningsId) {
+        if (sessionToken != null && !sessionToken.isBlank()) {
+            requireSessionForInnings(sessionToken, inningsId);
+        }
+    }
+
+    public void requireSessionForMatchIfProvided(String sessionToken, Long matchId) {
+        if (sessionToken != null && !sessionToken.isBlank()) {
+            requireSessionForMatch(sessionToken, matchId);
+        }
+    }
+
     /** A valid, unexpired operator session is scoped to exactly one match. */
     public boolean canAccessMatch(Long matchId, String sessionToken) {
         if (matchId == null || sessionToken == null || sessionToken.isBlank()) {
