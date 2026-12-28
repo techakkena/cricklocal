@@ -24,7 +24,12 @@ import PlayerRegistrations from "./pages/PlayerRegistrations";
 import Series from "./pages/Series";
 import SeriesDetails from "./pages/SeriesDetails";
 import Matches from "./pages/Matches";
-import PlaceholderPage from "./pages/PlaceholderPage";
+import {
+  MatchDirectoryPage,
+  LeaderboardPage,
+  PlayerHistoryPage,
+  TeamHistoryPage,
+} from "./pages/NavigationPages";
 import MatchPreparation from "./pages/MatchPreparation";
 import ScoreOperator from "./pages/ScoreOperator";
 import ScorecardDetails from "./pages/ScorecardDetails";
@@ -257,149 +262,148 @@ function AppContent() {
         {/* Match Center */}
         <Route
           path="/matches/upcoming"
-          element={withViewPermission(
-            "MATCH_CENTER",
-            <PlaceholderPage
-              title="Upcoming Matches"
-              description="View scheduled and upcoming matches."
-            />,
-          )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "MATCH_CENTER" },
+              { moduleKey: "MATCHES" },
+              { moduleKey: "PLAYERS" },
+              { moduleKey: "MATCH_PREPARATION" },
+            ]}>
+              <MatchDirectoryPage mode="upcoming" />
+            </PermissionRoute>
+          }
         />
-
         <Route
           path="/matches/live"
-          element={withViewPermission(
-            "MATCH_CENTER",
-            <PlaceholderPage
-              title="Live Matches"
-              description="View matches currently in progress."
-            />,
-          )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "MATCH_CENTER" },
+              { moduleKey: "MATCHES" },
+              { moduleKey: "LIVE_SCORING" },
+            ]}>
+              <MatchDirectoryPage mode="live" />
+            </PermissionRoute>
+          }
         />
-                <Route
+        <Route
           path="/matches/history"
-          element={withViewPermission(
-                "HISTORY",
-                <PlaceholderPage
-                  title="Match History"
-                  description="Browse completed and historical matches."
-                />,
-              )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "HISTORY" },
+              { moduleKey: "SCORECARDS" },
+            ]}>
+              <MatchDirectoryPage mode="history" />
+            </PermissionRoute>
+          }
         />
 
-        {/* Match */}
+        {/* Live Scoring and Scorecards */}
         <Route
           path="/live-scoring"
-          element={withViewPermission(
-            "LIVE_SCORING",
-            <PlaceholderPage
-              title="Live Scoring"
-              description="Record ball-by-ball cricket scoring."
-            />,
-          )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "LIVE_SCORING" },
+              { moduleKey: "MATCHES" },
+            ]}>
+              <MatchDirectoryPage mode="live-scoring" />
+            </PermissionRoute>
+          }
         />
-
         <Route
           path="/scorecards"
-          element={withViewPermission(
-                "SCORECARDS",
-                <PlaceholderPage
-                  title="Scorecards"
-                  description="View complete match scorecards and results."
-                />,
-              )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "SCORECARDS" },
+              { moduleKey: "MATCHES" },
+            ]}>
+              <MatchDirectoryPage mode="scorecards" />
+            </PermissionRoute>
+          }
         />
 
-        {/* Statistics */}
+        {/* Statistics and Leaderboards */}
         <Route
           path="/statistics/batting"
-          element={withViewPermission(
-            "STATISTICS",
-            <PlaceholderPage
-              title="Batting Statistics"
-              description="Explore batting statistics and performance."
-            />,
-          )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "STATISTICS" },
+              { moduleKey: "LEADERBOARDS" },
+            ]}>
+              <LeaderboardPage kind="batting" />
+            </PermissionRoute>
+          }
         />
-
         <Route
           path="/statistics/bowling"
-          element={withViewPermission(
-            "STATISTICS",
-            <PlaceholderPage
-              title="Bowling Statistics"
-              description="Explore bowling statistics and performance."
-            />,
-          )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "STATISTICS" },
+              { moduleKey: "LEADERBOARDS" },
+            ]}>
+              <LeaderboardPage kind="bowling" />
+            </PermissionRoute>
+          }
         />
-
         <Route
           path="/statistics/fielding"
-          element={withViewPermission(
-            "STATISTICS",
-            <PlaceholderPage
-              title="Fielding Statistics"
-              description="Explore fielding statistics and performance."
-            />,
-          )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "STATISTICS" },
+              { moduleKey: "LEADERBOARDS" },
+            ]}>
+              <LeaderboardPage kind="fielding" />
+            </PermissionRoute>
+          }
         />
-
         <Route
           path="/statistics/leaderboards"
-          element={withViewPermission(
-            "LEADERBOARDS",
-            <PlaceholderPage
-              title="Leaderboards"
-              description="View CricketLocal player leaderboards."
-            />,
-          )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "STATISTICS" },
+              { moduleKey: "LEADERBOARDS" },
+            ]}>
+              <LeaderboardPage kind="all" />
+            </PermissionRoute>
+          }
         />
 
         {/* History */}
         <Route
           path="/history/matches"
-          element={withViewPermission(
-                "HISTORY",
-                <PlaceholderPage
-                  title="Match History"
-                  description="Browse CricketLocal match history."
-                />,
-              )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "HISTORY" },
+              { moduleKey: "SCORECARDS" },
+            ]}>
+              <MatchDirectoryPage mode="history" />
+            </PermissionRoute>
+          }
         />
-
         <Route
           path="/history/players"
-          element={withViewPermission(
-            "HISTORY",
-            <PlaceholderPage
-              title="Player History"
-              description="Browse player match history and career activity."
-            />,
-              )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "HISTORY" },
+              { moduleKey: "PLAYERS" },
+            ]}>
+              <PlayerHistoryPage />
+            </PermissionRoute>
+          }
         />
-
         <Route
           path="/history/teams"
-          element={withViewPermission(
-            "HISTORY",
-            <PlaceholderPage
-              title="Team History"
-              description="Browse team history and past performances."
-            />,
-              )}
+          element={
+            <PermissionRoute requirements={[
+              { moduleKey: "HISTORY" },
+              { moduleKey: "TEAMS" },
+            ]}>
+              <TeamHistoryPage />
+            </PermissionRoute>
+          }
         />
 
-        {/* Settings */}
-        <Route
-          path="/settings"
-          element={withViewPermission(
-            "SETTINGS",
-            <PlaceholderPage
-              title="Settings"
-              description="Configure CricketLocal application settings."
-            />,
-          )}
-        />
+        {/* Settings now takes users to their real account profile. */}
+        <Route path="/settings" element={<Navigate to="/profile" replace />} />
 
         {/* Admin user promotion */}
         <Route

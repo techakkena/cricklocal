@@ -93,6 +93,10 @@ export function getMatches(): Promise<MatchResponse[]> {
   return apiGet<MatchResponse[]>("/api/matches");
 }
 
+export function getMatchHistory(): Promise<MatchResponse[]> {
+  return apiGet<MatchResponse[]>("/api/matches/history");
+}
+
 export function getMatchById(
   matchId: number,
   displayToken?: string,
