@@ -89,8 +89,8 @@ const othersItems: NavItem[] = [
   },
   {
     icon: <BoxIcon />,
-    name: "Settings",
-    path: "/settings",
+    name: "Account Profile",
+    path: "/profile",
   },
 ];
 
@@ -173,33 +173,31 @@ const superAdminItems: NavItem[] = [
   },
 ];
 
-const menuPermissionByPath: Record<string, string> = {
-  "/": "DASHBOARD",
-  "/teams": "TEAMS",
-  "/players": "PLAYERS",
-  "/global-players": "GLOBAL_PLAYERS",
-  "/local-players": "LOCAL_PLAYERS",
-  "/player-registrations": "PLAYER_REGISTRATIONS",
-  "/series": "SERIES",
-  "/matches": "MATCHES",
+const menuPermissionByPath: Record<string, string[]> = {
+  "/": ["DASHBOARD"],
+  "/teams": ["TEAMS"],
+  "/players": ["PLAYERS"],
+  "/global-players": ["GLOBAL_PLAYERS"],
+  "/local-players": ["LOCAL_PLAYERS"],
+  "/player-registrations": ["PLAYER_REGISTRATIONS"],
+  "/series": ["SERIES"],
+  "/matches": ["MATCHES"],
 
-  "/matches/upcoming": "MATCH_CENTER",
-  "/matches/live": "MATCH_CENTER",
-  "/matches/history": "HISTORY",
+  "/matches/upcoming": ["MATCH_CENTER", "MATCHES"],
+  "/matches/live": ["MATCH_CENTER", "MATCHES"],
+  "/matches/history": ["HISTORY"],
 
-  "/live-scoring": "LIVE_SCORING",
-  "/scorecards": "SCORECARDS",
+  "/live-scoring": ["LIVE_SCORING", "MATCHES"],
+  "/scorecards": ["SCORECARDS", "MATCHES"],
 
-  "/statistics/batting": "STATISTICS",
-  "/statistics/bowling": "STATISTICS",
-  "/statistics/fielding": "STATISTICS",
-  "/statistics/leaderboards": "LEADERBOARDS",
+  "/statistics/batting": ["STATISTICS", "LEADERBOARDS"],
+  "/statistics/bowling": ["STATISTICS", "LEADERBOARDS"],
+  "/statistics/fielding": ["STATISTICS", "LEADERBOARDS"],
+  "/statistics/leaderboards": ["LEADERBOARDS"],
 
-  "/history/matches": "HISTORY",
-  "/history/players": "HISTORY",
-  "/history/teams": "HISTORY",
-
-  "/settings": "SETTINGS",
+  "/history/matches": ["HISTORY"],
+  "/history/players": ["HISTORY", "PLAYERS"],
+  "/history/teams": ["HISTORY", "TEAMS"],
 };
 
 const AppSidebar: React.FC = () => {
@@ -241,10 +239,10 @@ const AppSidebar: React.FC = () => {
       return false;
     }
 
-    const moduleKey = menuPermissionByPath[path];
+    const requiredModules = menuPermissionByPath[path];
 
-    return moduleKey
-      ? hasPermission(moduleKey, "VIEW")
+    return requiredModules
+      ? requiredModules.every((moduleKey) => hasPermission(moduleKey, "VIEW"))
       : false;
   };
 
