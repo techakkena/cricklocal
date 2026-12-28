@@ -36,7 +36,7 @@ public class MatchResultController {
                     name = "X-Score-Operator-Session",
                     required = false) String sessionToken) {
 
-        operatorAuthorizationService.requireSessionForMatch(
+        operatorAuthorizationService.requireSessionForMatchIfProvided(
                 sessionToken,
                 matchId
         );
