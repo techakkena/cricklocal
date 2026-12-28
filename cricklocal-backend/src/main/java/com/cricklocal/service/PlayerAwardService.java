@@ -255,7 +255,7 @@ public class PlayerAwardService {
     private User requireCurrentUser(Authentication authentication) {
         if (authentication == null
                 || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
-            throw new AccessDeniedException("An authenticated administrator is required");
+            throw new AccessDeniedException("An authenticated user is required");
         }
         return authenticationService.getUserForGoogleLogin(oauth2User);
     }
