@@ -27,7 +27,7 @@ public class PlayerAwardController {
     }
 
     @GetMapping("/matches/{matchId}/man-of-match/candidates")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'MATCHES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessMatch(#matchId, authentication)")
     public List<PlayerAwardCandidateResponse> getManOfTheMatchCandidates(
             @PathVariable Long matchId,
             Authentication authentication) {
@@ -54,7 +54,7 @@ public class PlayerAwardController {
     }
 
     @GetMapping("/series/{seriesId}/man-of-series/candidates")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessSeries(#seriesId, authentication)")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).EDIT) and @playerDataScopeService.canAccessSeries(#seriesId, authentication)")
     public List<PlayerAwardCandidateResponse> getManOfTheSeriesCandidates(
             @PathVariable Long seriesId,
             Authentication authentication) {
