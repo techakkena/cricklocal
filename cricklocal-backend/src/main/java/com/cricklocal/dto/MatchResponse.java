@@ -142,4 +142,9 @@ public class MatchResponse {
     public void setTeams(List<MatchTeamResponse> teams) {
         this.teams = teams;
     }
+    private PlayerAwardResponse manOfTheMatch;
+
+    public PlayerAwardResponse getManOfTheMatch() { return manOfTheMatch; }
+    public void setManOfTheMatch(PlayerAwardResponse award) { this.manOfTheMatch = award; }
+
 }
