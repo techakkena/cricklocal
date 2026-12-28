@@ -87,7 +87,6 @@ export function getBattingInnings(
 ): Promise<BattingInningsResponse[]> {
   return apiGet<BattingInningsResponse[]>(
     `/api/innings/${inningsId}/batting`,
-    getScoreOperatorSessionHeaders(),
   );
 }
 
@@ -96,7 +95,6 @@ export function getBowlingInnings(
 ): Promise<BowlingInningsResponse[]> {
   return apiGet<BowlingInningsResponse[]>(
     `/api/innings/${inningsId}/bowling`,
-    getScoreOperatorSessionHeaders(),
   );
 }
 
