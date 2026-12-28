@@ -266,6 +266,8 @@ function AppContent() {
             <PermissionRoute requirements={[
               { moduleKey: "MATCH_CENTER" },
               { moduleKey: "MATCHES" },
+              { moduleKey: "PLAYERS" },
+              { moduleKey: "MATCH_PREPARATION" },
             ]}>
               <MatchDirectoryPage mode="upcoming" />
             </PermissionRoute>
@@ -277,6 +279,7 @@ function AppContent() {
             <PermissionRoute requirements={[
               { moduleKey: "MATCH_CENTER" },
               { moduleKey: "MATCHES" },
+              { moduleKey: "LIVE_SCORING" },
             ]}>
               <MatchDirectoryPage mode="live" />
             </PermissionRoute>
@@ -285,7 +288,10 @@ function AppContent() {
         <Route
           path="/matches/history"
           element={
-            <PermissionRoute requirements={[{ moduleKey: "HISTORY" }]}>
+            <PermissionRoute requirements={[
+              { moduleKey: "HISTORY" },
+              { moduleKey: "SCORECARDS" },
+            ]}>
               <MatchDirectoryPage mode="history" />
             </PermissionRoute>
           }
