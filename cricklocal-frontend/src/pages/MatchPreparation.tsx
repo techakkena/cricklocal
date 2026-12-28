@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
+import PlayerAwardManager from "../components/PlayerAwardManager";
 import Badge from "../components/ui/badge/Badge";
 import Button from "../components/ui/button/Button";
 import {
@@ -935,6 +936,17 @@ export default function MatchPreparation() {
             </Link>
           </div>
         </div>
+
+        {/* Standalone completed matches expose MOM selection on this page. */}
+        {match.seriesId == null && match.status === "COMPLETED" && (
+          <PlayerAwardManager
+            scope="match"
+            recordId={match.id}
+            completed
+            canEdit={hasPermission("MATCHES", "EDIT")}
+            award={match.manOfTheMatch ?? null}
+          />
+        )}
 
         {duplicateSquadPlayers.length > 0 && (
           <div
