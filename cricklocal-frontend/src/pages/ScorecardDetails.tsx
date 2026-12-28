@@ -464,7 +464,7 @@ export default function ScorecardDetails({
       <PlayerAwardManager
         scope="match"
         recordId={scorecard.matchId}
-        completed={scorecard.status === "COMPLETED" || scorecard.status === "ABANDONED"}
+        completed={scorecard.status === "COMPLETED"}
         canEdit={canEditMatchAwards}
         award={scorecard.manOfTheMatch ?? null}
       />
