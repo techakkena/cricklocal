@@ -38,7 +38,7 @@ public class InningsStateController {
             String sessionToken,
             @Valid @RequestBody SetInningsStateRequest request) {
 
-        operatorAuthorizationService.requireSessionForInnings(
+        operatorAuthorizationService.requireSessionForInningsIfProvided(
                 sessionToken,
                 inningsId
         );
