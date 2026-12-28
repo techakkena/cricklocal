@@ -2,7 +2,15 @@ package com.cricklocal.service;
 
 import com.cricklocal.dto.LeaderboardEntryResponse;
 import com.cricklocal.dto.LeaderboardResponse;
+import com.cricklocal.dto.LeaderboardDetailsResponse;
+import com.cricklocal.dto.LeaderboardDetailsResponse.PlayerStatisticsEntry;
+import com.cricklocal.entity.BattingInnings;
+import com.cricklocal.entity.BowlingInnings;
+import com.cricklocal.entity.Delivery;
+import com.cricklocal.entity.FieldingEvent;
+import com.cricklocal.entity.Player;
 import com.cricklocal.enums.MatchStatus;
+import com.cricklocal.enums.WicketType;
 import com.cricklocal.repository.BattingInningsRepository;
 import com.cricklocal.repository.BowlingInningsRepository;
 import com.cricklocal.repository.FieldingEventRepository;
@@ -10,7 +18,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 @Service
 public class LeaderboardService {
@@ -133,4 +148,266 @@ public class LeaderboardService {
 
         return response;
     }
+
+    @Transactional(readOnly = true)
+    public LeaderboardDetailsResponse getDetailedStatistics() {
+        Map<Long, PlayerStatsAccumulator> accumulators = new HashMap<>();
+
+        for (BattingInnings row :
+                battingInningsRepository.findAllCompletedMatchBatting(MatchStatus.COMPLETED)) {
+            Player player = row.getPlayer();
+            PlayerStatsAccumulator stats = getOrCreate(accumulators, player);
+            Long matchId = row.getInnings().getMatch().getId();
+            if (matchId != null) {
+                stats.battingMatchIds.add(matchId);
+            }
+
+            stats.battingInnings++;
+            stats.runs += value(row.getRuns());
+            stats.ballsFaced += value(row.getBallsFaced());
+            stats.fours += value(row.getFours());
+            stats.sixes += value(row.getSixes());
+            stats.dotBalls += value(row.getDots());
+
+            if (Boolean.TRUE.equals(row.getDismissed())) {
+                stats.battingDismissals++;
+                addDismissalType(stats.battingDismissalTypes, row.getDismissalType());
+            } else {
+                stats.battingNotOuts++;
+            }
+        }
+
+        for (BowlingInnings row :
+                bowlingInningsRepository.findAllCompletedMatchBowling(MatchStatus.COMPLETED)) {
+            Player player = row.getPlayer();
+            PlayerStatsAccumulator stats = getOrCreate(accumulators, player);
+            Long matchId = row.getInnings().getMatch().getId();
+            if (matchId != null) {
+                stats.bowlingMatchIds.add(matchId);
+            }
+
+            stats.bowlingInnings++;
+            stats.ballsBowled += value(row.getBallsBowled());
+            stats.runsConceded += value(row.getRunsConceded());
+            stats.wickets += value(row.getWickets());
+            stats.maidens += value(row.getMaidens());
+            stats.foursConceded += value(row.getFoursConceded());
+            stats.sixesConceded += value(row.getSixesConceded());
+            stats.wides += value(row.getWides());
+            stats.noBalls += value(row.getNoBalls());
+        }
+
+        for (Delivery delivery :
+                deliveryRepository.findCompletedMatchDeliveries(MatchStatus.COMPLETED)) {
+            Player batter = delivery.getBatter();
+            if (batter != null) {
+                PlayerStatsAccumulator battingStats = getOrCreate(accumulators, batter);
+                int runsOffBat = value(delivery.getRunsOffBat());
+                if (runsOffBat == 1) {
+                    battingStats.singles++;
+                } else if (runsOffBat == 2) {
+                    battingStats.doubles++;
+                } else if (runsOffBat == 3) {
+                    battingStats.triples++;
+                }
+            }
+
+            WicketType wicketType = delivery.getWicketType();
+            if (Boolean.TRUE.equals(delivery.getWicket())
+                    && isBowlerCreditedWicket(wicketType)
+                    && delivery.getBowler() != null) {
+                PlayerStatsAccumulator bowlingStats =
+                        getOrCreate(accumulators, delivery.getBowler());
+                addDismissalType(
+                        bowlingStats.bowlingDismissalTypes,
+                        wicketType.name()
+                );
+            }
+        }
+
+        for (FieldingEvent event :
+                fieldingEventRepository.findAllCompletedMatchFielding(MatchStatus.COMPLETED)) {
+            Player fielder = event.getFielder();
+            if (fielder == null) {
+                continue;
+            }
+
+            PlayerStatsAccumulator stats = getOrCreate(accumulators, fielder);
+            Long matchId = event.getInnings().getMatch().getId();
+            if (matchId != null) {
+                stats.fieldingMatchIds.add(matchId);
+            }
+
+            stats.fieldingDismissals++;
+            WicketType wicketType = event.getWicketType();
+            if (wicketType != null) {
+                addDismissalType(stats.fieldingDismissalTypes, wicketType.name());
+                switch (wicketType) {
+                    case CAUGHT -> stats.catches++;
+                    case RUN_OUT -> stats.runOuts++;
+                    case STUMPED -> stats.stumpings++;
+                    default -> {
+                        // Other recorded dismissal involvement is shown separately.
+                    }
+                }
+            }
+        }
+
+        List<PlayerStatisticsEntry> entries = accumulators.values().stream()
+                .map(PlayerStatsAccumulator::toResponse)
+                .sorted(Comparator.comparing(
+                        PlayerStatisticsEntry::playerName,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)
+                ))
+                .toList();
+
+        return new LeaderboardDetailsResponse(entries);
+    }
+
+    private static PlayerStatsAccumulator getOrCreate(
+            Map<Long, PlayerStatsAccumulator> accumulators,
+            Player player) {
+        return accumulators.computeIfAbsent(
+                player.getId(),
+                ignored -> new PlayerStatsAccumulator(
+                        player.getId(),
+                        player.getDisplayName()
+                )
+        );
+    }
+
+    private static int value(Integer number) {
+        return number == null ? 0 : number;
+    }
+
+    private static void addDismissalType(Map<String, Long> counts, String type) {
+        if (type == null || type.isBlank()) {
+            return;
+        }
+        counts.merge(type.trim().toUpperCase(), 1L, Long::sum);
+    }
+
+    private static boolean isBowlerCreditedWicket(WicketType wicketType) {
+        if (wicketType == null) {
+            return false;
+        }
+        return switch (wicketType) {
+            case BOWLED, CAUGHT, LBW, STUMPED, HIT_WICKET -> true;
+            case RUN_OUT, RETIRED_HURT, RETIRED_OUT, OBSTRUCTING_FIELD -> false;
+        };
+    }
+
+    private static final class PlayerStatsAccumulator {
+        private final Long playerId;
+        private final String playerName;
+
+        private final Set<Long> battingMatchIds = new HashSet<>();
+        private final Set<Long> bowlingMatchIds = new HashSet<>();
+        private final Set<Long> fieldingMatchIds = new HashSet<>();
+
+        private long battingInnings;
+        private long runs;
+        private long ballsFaced;
+        private long singles;
+        private long doubles;
+        private long triples;
+        private long fours;
+        private long sixes;
+        private long dotBalls;
+        private long battingDismissals;
+        private long battingNotOuts;
+        private final Map<String, Long> battingDismissalTypes = new TreeMap<>();
+
+        private long bowlingInnings;
+        private long ballsBowled;
+        private long runsConceded;
+        private long wickets;
+        private long maidens;
+        private long foursConceded;
+        private long sixesConceded;
+        private long wides;
+        private long noBalls;
+        private final Map<String, Long> bowlingDismissalTypes = new TreeMap<>();
+
+        private long fieldingDismissals;
+        private long catches;
+        private long runOuts;
+        private long stumpings;
+        private final Map<String, Long> fieldingDismissalTypes = new TreeMap<>();
+
+        private PlayerStatsAccumulator(Long playerId, String playerName) {
+            this.playerId = playerId;
+            this.playerName = playerName;
+        }
+
+        private PlayerStatisticsEntry toResponse() {
+            double battingAverage = battingDismissals == 0
+                    ? 0.0
+                    : runs / (double) battingDismissals;
+            double strikeRate = ballsFaced == 0
+                    ? 0.0
+                    : runs * 100.0 / ballsFaced;
+            double economy = ballsBowled == 0
+                    ? 0.0
+                    : runsConceded * 6.0 / ballsBowled;
+            double bowlingAverage = wickets == 0
+                    ? 0.0
+                    : runsConceded / (double) wickets;
+            double bowlingStrikeRate = wickets == 0
+                    ? 0.0
+                    : ballsBowled / (double) wickets;
+            long otherDismissals = Math.max(
+                    0L,
+                    fieldingDismissals - catches - runOuts - stumpings
+            );
+
+            return new PlayerStatisticsEntry(
+                    playerId,
+                    playerName,
+                    new LeaderboardDetailsResponse.BattingStatistics(
+                            battingMatchIds.size(),
+                            battingInnings,
+                            runs,
+                            ballsFaced,
+                            singles,
+                            doubles,
+                            triples,
+                            fours,
+                            sixes,
+                            dotBalls,
+                            battingDismissals,
+                            battingNotOuts,
+                            battingAverage,
+                            strikeRate,
+                            new LinkedHashMap<>(battingDismissalTypes)
+                    ),
+                    new LeaderboardDetailsResponse.BowlingStatistics(
+                            bowlingMatchIds.size(),
+                            bowlingInnings,
+                            ballsBowled,
+                            runsConceded,
+                            wickets,
+                            maidens,
+                            foursConceded,
+                            sixesConceded,
+                            wides,
+                            noBalls,
+                            economy,
+                            bowlingAverage,
+                            bowlingStrikeRate,
+                            new LinkedHashMap<>(bowlingDismissalTypes)
+                    ),
+                    new LeaderboardDetailsResponse.FieldingStatistics(
+                            fieldingMatchIds.size(),
+                            fieldingDismissals,
+                            catches,
+                            runOuts,
+                            stumpings,
+                            otherDismissals,
+                            new LinkedHashMap<>(fieldingDismissalTypes)
+                    )
+            );
+        }
+    }
+
 }
