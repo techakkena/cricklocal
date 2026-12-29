@@ -189,6 +189,7 @@ public PlayerResponse deactivatePlayer(Long playerId) {
         response.setScope(player.getScope());
         response.setActive(player.getActive());
         response.setCreatedAt(player.getCreatedAt());
+        response.setPhotoUrl("/api/public/players/" + player.getId() + "/photo");
 
         List<PlayerTeamResponse> teams = teamPlayerRepository
                 .findByPlayerAndActiveTrue(player)

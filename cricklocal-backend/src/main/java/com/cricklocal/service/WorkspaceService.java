@@ -70,6 +70,12 @@ public class WorkspaceService {
         if (user.getWorkspace() != null) {
             return user.getWorkspace();
         }
+        if (Boolean.TRUE.equals(user.getDemoAccount())) {
+            Workspace demoWorkspace = getOrCreateDemoWorkspace();
+            user.setWorkspace(demoWorkspace);
+            userRepository.save(user);
+            return demoWorkspace;
+        }
 
         Player linkedPlayer = playerRepository.findByUser(user).orElse(null);
         if (linkedPlayer != null) {
@@ -93,6 +99,19 @@ public class WorkspaceService {
         user.setWorkspace(legacyWorkspace);
         userRepository.save(user);
         return legacyWorkspace;
+    }
+
+    public static final String DEMO_WORKSPACE_NAME = "CricketLocal Public Demo";
+
+    @Transactional
+    public Workspace getOrCreateDemoWorkspace() {
+        return workspaceRepository.findFirstByName(DEMO_WORKSPACE_NAME)
+                .orElseGet(() -> {
+                    Workspace workspace = new Workspace();
+                    workspace.setName(DEMO_WORKSPACE_NAME);
+                    workspace.setPersonal(false);
+                    return workspaceRepository.save(workspace);
+                });
     }
 
     @Transactional
@@ -134,6 +153,10 @@ public class WorkspaceService {
         // an existing player profile. This ensures player creators have a
         // workspace before invited accounts are resolved in the next pass.
         for (User user : existingUsers) {
+            if (Boolean.TRUE.equals(user.getDemoAccount())) {
+                user.setWorkspace(getOrCreateDemoWorkspace());
+                continue;
+            }
             if (playerRepository.findByUser(user).isPresent()) {
                 continue;
             }
@@ -150,6 +173,10 @@ public class WorkspaceService {
         // Invited users stay with the workspace of their intended Player
         // record, rather than being assigned according to their role or email.
         for (User user : existingUsers) {
+            if (Boolean.TRUE.equals(user.getDemoAccount())) {
+                user.setWorkspace(getOrCreateDemoWorkspace());
+                continue;
+            }
             Player linkedPlayer = playerRepository.findByUser(user).orElse(null);
             if (linkedPlayer == null) {
                 continue;
@@ -178,12 +205,17 @@ public class WorkspaceService {
         Timestamp legacyCutoff = Timestamp.from(cutoff);
 
         User legacyOwner = existingUsers.stream()
-                .filter(user -> user.getRole() == UserRole.SUPER_ADMIN)
+                .filter(user -> !Boolean.TRUE.equals(user.getDemoAccount())
+                        && user.getRole() == UserRole.SUPER_ADMIN)
                 .findFirst()
                 .orElseGet(() -> existingUsers.stream()
-                        .filter(user -> user.getRole() == UserRole.ADMIN)
+                        .filter(user -> !Boolean.TRUE.equals(user.getDemoAccount())
+                                && user.getRole() == UserRole.ADMIN)
                         .findFirst()
-                        .orElse(existingUsers.isEmpty() ? null : existingUsers.get(0)));
+                        .orElseGet(() -> existingUsers.stream()
+                                .filter(user -> !Boolean.TRUE.equals(user.getDemoAccount()))
+                                .findFirst()
+                                .orElse(null)));
 
         if (legacyOwner != null) {
             String[] legacyTables = {"teams", "players", "series", "matches"};

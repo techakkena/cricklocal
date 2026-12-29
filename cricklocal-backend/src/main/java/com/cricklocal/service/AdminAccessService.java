@@ -45,6 +45,11 @@ public class AdminAccessService {
             return false;
         }
 
+        if (Boolean.TRUE.equals(user.getDemoAccount())
+                && user.getRole() == com.cricklocal.entity.UserRole.ADMIN) {
+            return true;
+        }
+
         if (isConfiguredSuperAdmin(user)) {
             return true;
         }

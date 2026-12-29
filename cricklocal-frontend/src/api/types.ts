@@ -24,6 +24,7 @@ export interface MatchTeamResponse {
 export interface PlayerAwardResponse {
   playerId: number;
   playerName: string;
+  photoUrl: string | null;
   reason: string | null;
   finalizedByName: string | null;
   finalizedAt: string;
@@ -309,6 +310,7 @@ export interface PlayerResponse {
   scope: "GLOBAL" | "LOCAL";
   active: boolean;
   createdAt: string;
+  photoUrl: string | null;
   teams: PlayerTeamResponse[];
 }
 

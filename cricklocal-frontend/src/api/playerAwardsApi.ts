@@ -20,6 +20,7 @@ export interface PlayerAwardCandidateResponse {
 export interface PlayerAwardResponse {
   playerId: number;
   playerName: string;
+  photoUrl: string | null;
   reason: string | null;
   finalizedByName: string | null;
   finalizedAt: string;

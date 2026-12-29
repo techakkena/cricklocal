@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../api/apiClient";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import {
@@ -108,9 +109,23 @@ function MatchCard({
             </p>
           )}
           {match.manOfTheMatch && (
-            <p className="mt-2 text-sm font-semibold text-amber-800">
-              Man of the Match: {match.manOfTheMatch.playerName}
-            </p>
+            <div className="mt-3 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+              {match.manOfTheMatch.photoUrl && (
+                <img
+                  src={`${API_BASE_URL}${match.manOfTheMatch.photoUrl}`}
+                  alt={match.manOfTheMatch.playerName}
+                  className="h-14 w-14 shrink-0 rounded-full border-2 border-amber-300 bg-white object-cover"
+                  onError={(event) => event.currentTarget.remove()}
+                />
+              )}
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Congratulations · Man of the Match</p>
+                <p className="text-sm font-bold text-amber-900">{match.manOfTheMatch.playerName}</p>
+                {match.manOfTheMatch.reason && (
+                  <p className="mt-0.5 text-xs text-amber-800">{match.manOfTheMatch.reason}</p>
+                )}
+              </div>
+            </div>
           )}
         </div>
 
@@ -449,14 +464,27 @@ export default function PublicSeriesDisplay() {
             <h2 className="mt-1 text-lg font-bold text-amber-950">
               Man of the Series
             </h2>
-            <p className="mt-2 text-2xl font-extrabold text-amber-950">
-              {series.manOfTheSeries.playerName}
-            </p>
-            {series.manOfTheSeries.reason && (
-              <p className="mt-1 text-sm text-amber-900">
-                {series.manOfTheSeries.reason}
-              </p>
-            )}
+            <div className="mt-3 flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
+              {series.manOfTheSeries.photoUrl && (
+                <img
+                  src={`${API_BASE_URL}${series.manOfTheSeries.photoUrl}`}
+                  alt={series.manOfTheSeries.playerName}
+                  className="h-28 w-28 rounded-full border-4 border-amber-300 bg-white object-cover shadow-md"
+                  onError={(event) => event.currentTarget.remove()}
+                />
+              )}
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Congratulations!</p>
+                <p className="mt-1 text-2xl font-extrabold text-amber-950">
+                  {series.manOfTheSeries.playerName}
+                </p>
+                {series.manOfTheSeries.reason && (
+                  <p className="mt-1 text-sm text-amber-900">
+                    {series.manOfTheSeries.reason}
+                  </p>
+                )}
+              </div>
+            </div>
           </section>
         )}
 

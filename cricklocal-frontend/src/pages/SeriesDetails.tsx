@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../api/apiClient";
 import { usePermissions } from "../context/PermissionContext";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -1043,9 +1044,23 @@ export default function SeriesDetails() {
                         </p>
                       )}
                       {match.manOfTheMatch && (
-                        <p className="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-400">
-                          Man of the Match: {match.manOfTheMatch.playerName}
-                        </p>
+                        <div className="mt-3 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/40 dark:bg-amber-950/10">
+                          {match.manOfTheMatch.photoUrl && (
+                            <img
+                              src={`${API_BASE_URL}${match.manOfTheMatch.photoUrl}`}
+                              alt={match.manOfTheMatch.playerName}
+                              className="h-14 w-14 shrink-0 rounded-full border-2 border-amber-300 bg-white object-cover"
+                              onError={(event) => event.currentTarget.remove()}
+                            />
+                          )}
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">Congratulations · Man of the Match</p>
+                            <p className="text-sm font-bold text-amber-900 dark:text-amber-300">{match.manOfTheMatch.playerName}</p>
+                            {match.manOfTheMatch.reason && (
+                              <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-400">{match.manOfTheMatch.reason}</p>
+                            )}
+                          </div>
+                        </div>
                       )}
                       <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                         {formatDateTime(match.scheduledAt)}

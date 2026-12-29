@@ -9,10 +9,18 @@ import com.cricklocal.service.AdminAccessService;
 import com.cricklocal.service.AuthenticationService;
 import com.cricklocal.service.SuperAdminAuthorizationService;
 import com.cricklocal.repository.PlayerRepository;
+import com.cricklocal.repository.UserRepository;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
@@ -24,6 +32,7 @@ public class AuthController {
 
     private final AuthenticationService authenticationService;
     private final PlayerRepository playerRepository;
+    private final UserRepository userRepository;
     private final AdminAccessService adminAccessService;
     private final SuperAdminAuthorizationService superAdminAuthorizationService;
     private final PermissionService permissionService;
@@ -31,12 +40,14 @@ public class AuthController {
     public AuthController(
             AuthenticationService authenticationService,
             PlayerRepository playerRepository,
+            UserRepository userRepository,
             AdminAccessService adminAccessService,
             SuperAdminAuthorizationService superAdminAuthorizationService,
             PermissionService permissionService
     ) {
         this.authenticationService = authenticationService;
         this.playerRepository = playerRepository;
+        this.userRepository = userRepository;
         this.adminAccessService = adminAccessService;
         this.superAdminAuthorizationService = superAdminAuthorizationService;
         this.permissionService = permissionService;
@@ -115,8 +126,10 @@ public class AuthController {
                         user.getId(),
                         user.getEmail(),
                         user.getDisplayName(),
+                        user.getPhoneNumber(),
                         user.getRole().name(),
                         user.getActive(),
+                        Boolean.TRUE.equals(user.getDemoAccount()),
                         playerProfile,
                         adminAccess,
                         standardTrial
@@ -124,12 +137,48 @@ public class AuthController {
         );
     }
 
+    @PutMapping("/api/auth/profile")
+    public ResponseEntity<AuthUserResponse> updateCurrentUserProfile(
+            Authentication authentication,
+            @Valid @RequestBody UpdateProfileRequest request) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
+            return ResponseEntity.status(401).build();
+        }
+
+        User user = authenticationService.getUserForGoogleLogin(oauth2User);
+        user.setDisplayName(request.displayName().trim());
+        String phoneNumber = request.phoneNumber() == null
+                ? null : request.phoneNumber().trim();
+        phoneNumber = phoneNumber == null || phoneNumber.isBlank() ? null : phoneNumber;
+        if (phoneNumber != null) {
+            boolean usedByAnotherUser = userRepository.findByPhoneNumber(phoneNumber)
+                    .filter(existing -> !existing.getId().equals(user.getId()))
+                    .isPresent();
+            if (usedByAnotherUser) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "This phone number is already in use.");
+            }
+        }
+        user.setPhoneNumber(phoneNumber);
+        userRepository.save(user);
+
+        return currentUser(authentication);
+    }
+
+    public record UpdateProfileRequest(
+            @NotBlank @Size(max = 100) String displayName,
+            @Size(max = 20) String phoneNumber
+    ) {}
+
     public record AuthUserResponse(
             Long id,
             String email,
             String displayName,
+            String phoneNumber,
             String role,
             Boolean active,
+            boolean demoAccount,
             PlayerProfileResponse playerProfile,
             AdminAccessResponse adminAccess,
             StandardTrialResponse standardTrial

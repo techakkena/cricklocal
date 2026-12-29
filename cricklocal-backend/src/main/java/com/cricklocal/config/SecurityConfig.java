@@ -69,6 +69,9 @@ public class SecurityConfig {
                                 "/login/**"
                         ).permitAll()
 
+                        // Public demo login creates a workspace-isolated demo session.
+                        .requestMatchers(HttpMethod.POST, "/api/demo/login").permitAll()
+
                         // Public registration invitation lookup
                         .requestMatchers(
                                 HttpMethod.GET,
@@ -115,7 +118,8 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/series/public/**"
+                                "/api/series/public/**",
+                                "/api/public/players/*/photo"
                         ).permitAll()
                         // All remaining APIs require authentication
                         .requestMatchers("/api/**").authenticated()
