@@ -8,6 +8,7 @@ import java.time.Instant;
 public record PlayerAwardResponse(
         Long playerId,
         String playerName,
+        String photoUrl,
         String reason,
         String finalizedByName,
         Instant finalizedAt
@@ -24,6 +25,7 @@ public record PlayerAwardResponse(
         return new PlayerAwardResponse(
                 player.getId(),
                 player.getDisplayName(),
+                "/api/public/players/" + player.getId() + "/photo",
                 reason,
                 finalizedBy == null ? null : finalizedBy.getDisplayName(),
                 finalizedAt
