@@ -108,9 +108,23 @@ function MatchCard({
             </p>
           )}
           {match.manOfTheMatch && (
-            <p className="mt-2 text-sm font-semibold text-amber-800">
-              Man of the Match: {match.manOfTheMatch.playerName}
-            </p>
+            <div className="mt-3 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+              {match.manOfTheMatch.photoUrl && (
+                <img
+                  src={match.manOfTheMatch.photoUrl}
+                  alt={match.manOfTheMatch.playerName}
+                  className="h-14 w-14 shrink-0 rounded-full border-2 border-amber-300 bg-white object-cover"
+                  onError={(event) => event.currentTarget.remove()}
+                />
+              )}
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Congratulations · Man of the Match</p>
+                <p className="text-sm font-bold text-amber-900">{match.manOfTheMatch.playerName}</p>
+                {match.manOfTheMatch.reason && (
+                  <p className="mt-0.5 text-xs text-amber-800">{match.manOfTheMatch.reason}</p>
+                )}
+              </div>
+            </div>
           )}
         </div>
 
