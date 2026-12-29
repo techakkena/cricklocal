@@ -133,22 +133,33 @@ export default function PlayerAwardManager({
             {awardTitle}
           </h3>
           {currentAward ? (
-            <>
-              <p className="mt-1 text-xl font-semibold text-amber-900 dark:text-amber-300">
-                {currentAward.playerName}
-              </p>
+            <div className="mt-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+              {currentAward.photoUrl && (
+                <img
+                  src={currentAward.photoUrl}
+                  alt={currentAward.playerName}
+                  className="h-24 w-24 rounded-full border-4 border-amber-300 bg-white object-cover shadow-md"
+                  onError={(event) => event.currentTarget.remove()}
+                />
+              )}
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">Congratulations!</p>
+                <p className="mt-1 text-xl font-semibold text-amber-900 dark:text-amber-300">
+                  {currentAward.playerName}
+                </p>
               {currentAward.reason && (
                 <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
                   {currentAward.reason}
                 </p>
               )}
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Finalised{currentAward.finalizedByName ? ` by ${currentAward.finalizedByName}` : ""}
-                {formatAwardDate(currentAward.finalizedAt)
-                  ? ` · ${formatAwardDate(currentAward.finalizedAt)}`
-                  : ""}
-              </p>
-            </>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Finalised{currentAward.finalizedByName ? ` by ${currentAward.finalizedByName}` : ""}
+                  {formatAwardDate(currentAward.finalizedAt)
+                    ? ` · ${formatAwardDate(currentAward.finalizedAt)}`
+                    : ""}
+                </p>
+              </div>
+            </div>
           ) : (
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
               {completed ? "Award is awaiting selection." : "Available after the match or series is completed."}
