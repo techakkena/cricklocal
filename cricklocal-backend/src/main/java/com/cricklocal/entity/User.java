@@ -46,6 +46,9 @@ public class User {
     @Column(nullable = false)
     private Boolean active = true;
 
+    @Column(name = "demo_account", nullable = false)
+    private Boolean demoAccount = false;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -118,6 +121,14 @@ public class User {
 
     public void setActive(Boolean active) {
         this.active = active;
+    }
+
+    public Boolean getDemoAccount() {
+        return demoAccount;
+    }
+
+    public void setDemoAccount(Boolean demoAccount) {
+        this.demoAccount = demoAccount;
     }
 
     public Instant getCreatedAt() {
