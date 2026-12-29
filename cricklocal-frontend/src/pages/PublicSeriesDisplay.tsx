@@ -449,14 +449,27 @@ export default function PublicSeriesDisplay() {
             <h2 className="mt-1 text-lg font-bold text-amber-950">
               Man of the Series
             </h2>
-            <p className="mt-2 text-2xl font-extrabold text-amber-950">
-              {series.manOfTheSeries.playerName}
-            </p>
-            {series.manOfTheSeries.reason && (
-              <p className="mt-1 text-sm text-amber-900">
-                {series.manOfTheSeries.reason}
-              </p>
-            )}
+            <div className="mt-3 flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
+              {series.manOfTheSeries.photoUrl && (
+                <img
+                  src={series.manOfTheSeries.photoUrl}
+                  alt={series.manOfTheSeries.playerName}
+                  className="h-28 w-28 rounded-full border-4 border-amber-300 bg-white object-cover shadow-md"
+                  onError={(event) => event.currentTarget.remove()}
+                />
+              )}
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Congratulations!</p>
+                <p className="mt-1 text-2xl font-extrabold text-amber-950">
+                  {series.manOfTheSeries.playerName}
+                </p>
+                {series.manOfTheSeries.reason && (
+                  <p className="mt-1 text-sm text-amber-900">
+                    {series.manOfTheSeries.reason}
+                  </p>
+                )}
+              </div>
+            </div>
           </section>
         )}
 
