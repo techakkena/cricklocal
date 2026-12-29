@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../api/apiClient";
 import { useEffect, useState } from "react";
 import {
   finalizeManOfTheMatch,
@@ -136,7 +137,7 @@ export default function PlayerAwardManager({
             <div className="mt-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
               {currentAward.photoUrl && (
                 <img
-                  src={currentAward.photoUrl}
+                  src={`${API_BASE_URL}${currentAward.photoUrl}`}
                   alt={currentAward.playerName}
                   className="h-24 w-24 rounded-full border-4 border-amber-300 bg-white object-cover shadow-md"
                   onError={(event) => event.currentTarget.remove()}
