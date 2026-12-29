@@ -119,3 +119,9 @@ export function invitePlayerRegistration(
   );
 }
 
+
+export function uploadPlayerPhoto(playerId: number, file: File): Promise<void> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiPostMultipart<void>(`/api/players/${playerId}/photo`, formData);
+}
