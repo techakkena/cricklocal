@@ -21,6 +21,7 @@ public class PlayerResponse {
     private PlayerScope scope;
     private Boolean active;
     private Instant createdAt;
+    private String photoUrl;
     private List<PlayerTeamResponse> teams;
 
     public Long getId() {
@@ -110,6 +111,9 @@ public class PlayerResponse {
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
+
+    public String getPhotoUrl() { return photoUrl; }
+    public void setPhotoUrl(String photoUrl) { this.photoUrl = photoUrl; }
 
     public List<PlayerTeamResponse> getTeams() {
         return teams;
