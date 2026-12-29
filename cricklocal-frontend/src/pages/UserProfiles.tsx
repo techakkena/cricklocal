@@ -1,3 +1,4 @@
+import type React from "react";
 import { useEffect, useState } from "react";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
@@ -104,7 +105,7 @@ export default function UserProfiles() {
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{user?.email}</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700 dark:bg-white/10 dark:text-gray-300">
-                  {user?.role?.replaceAll("_", " ") ?? "Account"}
+                  {user?.role?.replace(/_/g, " ") ?? "Account"}
                 </span>
                 {user?.demoAccount && (
                   <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
