@@ -13,7 +13,9 @@ import com.cricklocal.repository.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -149,8 +151,16 @@ public class AuthController {
         user.setDisplayName(request.displayName().trim());
         String phoneNumber = request.phoneNumber() == null
                 ? null : request.phoneNumber().trim();
-        user.setPhoneNumber(phoneNumber == null || phoneNumber.isBlank()
-                ? null : phoneNumber);
+        phoneNumber = phoneNumber == null || phoneNumber.isBlank() ? null : phoneNumber;
+        if (phoneNumber != null) {
+            boolean usedByAnotherUser = userRepository.findByPhoneNumber(phoneNumber)
+                    .filter(existing -> !existing.getId().equals(user.getId()))
+                    .isPresent();
+            if (usedByAnotherUser) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "This phone number is already in use.");
+            }
+        }
+        user.setPhoneNumber(phoneNumber);
         userRepository.save(user);
 
         return currentUser(authentication);
