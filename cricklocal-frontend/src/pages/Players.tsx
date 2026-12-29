@@ -949,7 +949,7 @@ export default function Players() {
               <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-brand-50 text-sm font-semibold text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
                 {existingPhotoUrl ? (
                   <img
-                    src={existingPhotoUrl}
+                    src={`${API_BASE_URL}${existingPhotoUrl}`}
                     alt="Current player"
                     className="h-full w-full object-cover"
                     onError={(event) => event.currentTarget.remove()}
