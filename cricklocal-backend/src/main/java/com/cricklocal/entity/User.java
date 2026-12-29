@@ -46,7 +46,7 @@ public class User {
     @Column(nullable = false)
     private Boolean active = true;
 
-    @Column(name = "demo_account", nullable = false)
+    @Column(name = "demo_account", nullable = false, columnDefinition = "boolean default false")
     private Boolean demoAccount = false;
 
     @Column(nullable = false, updatable = false)
