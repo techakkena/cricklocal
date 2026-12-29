@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../api/apiClient";
 import { usePermissions } from "../context/PermissionContext";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -1046,7 +1047,7 @@ export default function SeriesDetails() {
                         <div className="mt-3 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/40 dark:bg-amber-950/10">
                           {match.manOfTheMatch.photoUrl && (
                             <img
-                              src={match.manOfTheMatch.photoUrl}
+                              src={`${API_BASE_URL}${match.manOfTheMatch.photoUrl}`}
                               alt={match.manOfTheMatch.playerName}
                               className="h-14 w-14 shrink-0 rounded-full border-2 border-amber-300 bg-white object-cover"
                               onError={(event) => event.currentTarget.remove()}
