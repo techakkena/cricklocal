@@ -69,6 +69,9 @@ public class SecurityConfig {
                                 "/login/**"
                         ).permitAll()
 
+                        // Public demo login creates a workspace-isolated demo session.
+                        .requestMatchers(HttpMethod.POST, "/api/demo/login").permitAll()
+
                         // Public registration invitation lookup
                         .requestMatchers(
                                 HttpMethod.GET,
