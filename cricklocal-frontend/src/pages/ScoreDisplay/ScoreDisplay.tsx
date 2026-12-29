@@ -973,15 +973,25 @@ export default function ScoreDisplay() {
                 </h2>
 
                 {scorecard.manOfTheMatch ? (
-                  <>
-                    <p className="mt-2 text-2xl font-extrabold">
-                      {scorecard.manOfTheMatch.playerName}
-                    </p>
-                    {scorecard.manOfTheMatch.reason && (
-                      <p className="mt-1 text-sm text-amber-900">
-                        {scorecard.manOfTheMatch.reason}
-                      </p>
+                  <div className="mt-3 flex flex-col items-center gap-3 sm:flex-row sm:text-left">
+                    {scorecard.manOfTheMatch.photoUrl && (
+                      <img
+                        src={scorecard.manOfTheMatch.photoUrl}
+                        alt={scorecard.manOfTheMatch.playerName}
+                        className="h-24 w-24 rounded-full border-4 border-amber-300 bg-white object-cover shadow-md"
+                        onError={(event) => event.currentTarget.remove()}
+                      />
                     )}
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Congratulations!</p>
+                      <p className="mt-1 text-2xl font-extrabold">
+                        {scorecard.manOfTheMatch.playerName}
+                      </p>
+                      {scorecard.manOfTheMatch.reason && (
+                        <p className="mt-1 text-sm text-amber-900">
+                          {scorecard.manOfTheMatch.reason}
+                        </p>
+                      )}
                     {(scorecard.manOfTheMatch.finalizedByName ||
                       formatAwardDate(scorecard.manOfTheMatch.finalizedAt)) && (
                       <p className="mt-2 text-xs text-amber-800">
@@ -993,7 +1003,8 @@ export default function ScoreDisplay() {
                           : ""}
                       </p>
                     )}
-                  </>
+                    </div>
+                  </div>
                 ) : (
                   <p className="mt-2 text-sm text-amber-800">
                     Man of the Match has not been announced yet.
