@@ -205,12 +205,17 @@ public class WorkspaceService {
         Timestamp legacyCutoff = Timestamp.from(cutoff);
 
         User legacyOwner = existingUsers.stream()
-                .filter(user -> user.getRole() == UserRole.SUPER_ADMIN)
+                .filter(user -> !Boolean.TRUE.equals(user.getDemoAccount())
+                        && user.getRole() == UserRole.SUPER_ADMIN)
                 .findFirst()
                 .orElseGet(() -> existingUsers.stream()
-                        .filter(user -> user.getRole() == UserRole.ADMIN)
+                        .filter(user -> !Boolean.TRUE.equals(user.getDemoAccount())
+                                && user.getRole() == UserRole.ADMIN)
                         .findFirst()
-                        .orElse(existingUsers.isEmpty() ? null : existingUsers.get(0)));
+                        .orElseGet(() -> existingUsers.stream()
+                                .filter(user -> !Boolean.TRUE.equals(user.getDemoAccount()))
+                                .findFirst()
+                                .orElse(null)));
 
         if (legacyOwner != null) {
             String[] legacyTables = {"teams", "players", "series", "matches"};
