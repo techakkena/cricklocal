@@ -51,6 +51,8 @@ import PublicSeriesDisplay from "./pages/PublicSeriesDisplay";
 import SuperAdminRoute from "./components/auth/SuperAdminRoute";
 import UserPermissions from "./pages/SuperAdmin/UserPermissions";
 import AdminUsers from "./pages/AdminUsers";
+import PublicDemo from "./pages/SuperAdmin/PublicDemo";
+import PublicDemoEntry from "./pages/PublicDemoEntry";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -166,8 +168,10 @@ function AppContent() {
   const isPublicSeriesRoute =
       location.pathname.startsWith("/series/public/");
 
+  const isPublicDemoEntry = location.pathname === "/demo";
+
   const bypassAuthentication =
-      isScoreOperatorRoute || isPublicSeriesRoute;
+      isScoreOperatorRoute || isPublicSeriesRoute || isPublicDemoEntry;
 
   const routes = (
     <Routes>
@@ -417,6 +421,14 @@ function AppContent() {
 
         {/* Super Admin */}
         <Route
+          path="/admin/public-demo"
+          element={
+            <SuperAdminRoute>
+              <PublicDemo />
+            </SuperAdminRoute>
+          }
+        />
+        <Route
           path="/admin/user-permissions"
           element={
             <SuperAdminRoute>
@@ -426,7 +438,8 @@ function AppContent() {
         />
       </Route>
 
-      {/* Authentication */}
+      {/* Authentication and direct public demo entry */}
+      <Route path="/demo" element={<PublicDemoEntry />} />
       <Route path="/signin" element={<SignIn />} />
       <Route path="/signup" element={<SignUp />} />
       <Route path="/login/success" element={<LoginSuccess />} />

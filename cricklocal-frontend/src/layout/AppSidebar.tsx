@@ -168,6 +168,11 @@ const playerNavItems: NavItem[] = [
 const superAdminItems: NavItem[] = [
   {
     icon: <GroupIcon />,
+    name: "Public Demo",
+    path: "/admin/public-demo",
+  },
+  {
+    icon: <GroupIcon />,
     name: "User Permissions",
     path: "/admin/user-permissions",
   },
@@ -219,7 +224,10 @@ const AppSidebar: React.FC = () => {
       return false;
     }
 
-    if (path === "/admin/user-permissions") {
+    if (
+      path === "/admin/user-permissions" ||
+      path === "/admin/public-demo"
+    ) {
       return isSuperAdmin;
     }
 
