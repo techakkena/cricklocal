@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../api/apiClient";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 
@@ -976,7 +977,7 @@ export default function ScoreDisplay() {
                   <div className="mt-3 flex flex-col items-center gap-3 sm:flex-row sm:text-left">
                     {scorecard.manOfTheMatch.photoUrl && (
                       <img
-                        src={scorecard.manOfTheMatch.photoUrl}
+                        src={`${API_BASE_URL}${scorecard.manOfTheMatch.photoUrl}`}
                         alt={scorecard.manOfTheMatch.playerName}
                         className="h-24 w-24 rounded-full border-4 border-amber-300 bg-white object-cover shadow-md"
                         onError={(event) => event.currentTarget.remove()}
