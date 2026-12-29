@@ -187,7 +187,10 @@ export async function apiPostMultipart<T>(
     throw new Error(message);
   }
 
-  return response.json() as Promise<T>;
+  if (response.status === 204) return undefined as T;
+  const responseText = await response.text();
+  if (!responseText.trim()) return undefined as T;
+  return JSON.parse(responseText) as T;
 }
 
 export async function apiDelete<T = void>(
