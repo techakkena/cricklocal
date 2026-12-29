@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../api/apiClient";
 import { Link, useLocation } from "react-router";
 import { usePermissions } from "../context/PermissionContext";
 import { useEffect, useRef, useState } from "react";
@@ -645,7 +646,7 @@ export default function Players() {
                             {getInitials(player)}
                             {player.photoUrl && (
                               <img
-                                src={player.photoUrl}
+                                src={`${API_BASE_URL}${player.photoUrl}`}
                                 alt={player.displayName}
                                 className="absolute inset-0 h-full w-full object-cover"
                                 onError={(event) => event.currentTarget.remove()}
