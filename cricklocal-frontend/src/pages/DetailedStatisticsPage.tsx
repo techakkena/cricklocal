@@ -122,6 +122,71 @@ function sortedFielders(entries: DetailedLeaderboardEntryResponse[]) {
     .map((entry, index) => ({ entry, rank: index + 1 }));
 }
 
+function CombinedLeaderboardTable({ entries }: { entries: DetailedLeaderboardEntryResponse[] }) {
+  const rows = [...entries].sort((a, b) =>
+    guideScore(b) - guideScore(a)
+    || b.batting.runs - a.batting.runs
+    || b.bowling.wickets - a.bowling.wickets
+    || b.fielding.dismissals - a.fielding.dismissals
+    || a.playerName.localeCompare(b.playerName),
+  );
+
+  if (rows.length === 0) {
+    return <EmptyStatistics message="No completed-match performances are available yet." />;
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+      <table className={tableClass()}>
+        <thead>
+          <tr>
+            <th className={headerClass()}>Rank</th>
+            <th className={headerClass()}>Player</th>
+            <th className={headerClass("right")}>Runs</th>
+            <th className={headerClass("right")}>Bat SR</th>
+            <th className={headerClass("right")}>Wickets</th>
+            <th className={headerClass("right")}>Economy</th>
+            <th className={headerClass("right")}>Fielding dismissals</th>
+            <th className={headerClass("right")}>Catches</th>
+            <th className={headerClass("right")}>Run outs</th>
+            <th className={headerClass("right")}>Stumpings</th>
+            <th className={headerClass("right")}>Guide score</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+          {rows.map((entry, index) => (
+            <tr key={entry.playerId}>
+              <td className={cellClass()}>{index + 1}</td>
+              <td className={cellClass()}>
+                <span className="font-semibold text-gray-900 dark:text-white/90">
+                  {entry.playerName}
+                </span>
+              </td>
+              <td className={cellClass("right")}>{entry.batting.runs}</td>
+              <td className={cellClass("right")}>
+                {formatRate(entry.batting.strikeRate, entry.batting.ballsFaced > 0)}
+              </td>
+              <td className={cellClass("right")}>{entry.bowling.wickets}</td>
+              <td className={cellClass("right")}>
+                {formatRate(entry.bowling.economy, entry.bowling.ballsBowled > 0)}
+              </td>
+              <td className={cellClass("right")}>{entry.fielding.dismissals}</td>
+              <td className={cellClass("right")}>{entry.fielding.catches}</td>
+              <td className={cellClass("right")}>{entry.fielding.runOuts}</td>
+              <td className={cellClass("right")}>{entry.fielding.stumpings}</td>
+              <td className={cellClass("right")}>
+                <span className="font-bold text-brand-600 dark:text-brand-400">
+                  {guideScore(entry).toFixed(2)}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function BattingTable({ entries }: { entries: DetailedLeaderboardEntryResponse[] }) {
   const rows = sortedBatters(entries);
   if (rows.length === 0) {
@@ -430,9 +495,22 @@ export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind 
             {error}
           </div>
         )}
-        {!loading && !error && visibleCategories.map((category) => (
-          <StatisticsSection key={category} category={category} entries={filteredEntries} />
-        ))}
+        {!loading && !error && kind === "all" && selectedKind === "all" && (
+          <section className="space-y-3 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+            <div>
+              <h3 className="font-semibold text-gray-800 dark:text-white/90">All player performances</h3>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                Batting, bowling and fielding figures together · ordered by Guide Score
+              </p>
+            </div>
+            <CombinedLeaderboardTable entries={filteredEntries} />
+          </section>
+        )}
+        {!loading && !error && visibleCategories.length > 0
+          && !(kind === "all" && selectedKind === "all")
+          && visibleCategories.map((category) => (
+            <StatisticsSection key={category} category={category} entries={filteredEntries} />
+          ))}
       </div>
     </>
   );
