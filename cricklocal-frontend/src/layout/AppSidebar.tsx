@@ -220,6 +220,10 @@ const AppSidebar: React.FC = () => {
     user?.role !== "PLAYER" || isStandardTrialAdmin;
 
   const canSeePath = (path: string): boolean => {
+    if (path === "/series/explore") {
+      return true;
+    }
+
     if (permissionsLoading) {
       return false;
     }

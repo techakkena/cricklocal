@@ -1,33 +1,92 @@
 package com.cricklocal.service;
 
+import com.cricklocal.dto.PublicSeriesSearchResultResponse;
 import com.cricklocal.dto.SeriesPublicAccessResponse;
+import com.cricklocal.entity.Match;
 import com.cricklocal.entity.Series;
 import com.cricklocal.entity.SeriesPublicAccess;
 import com.cricklocal.exception.ResourceNotFoundException;
+import com.cricklocal.repository.MatchRepository;
 import com.cricklocal.repository.SeriesPublicAccessRepository;
 import com.cricklocal.repository.SeriesRepository;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
 
 @Service
 public class SeriesPublicAccessService {
 
     private static final int TOKEN_BYTES = 32;
 
+    private static final int MAX_SEARCH_RESULTS = 30;
+
     private final SeriesPublicAccessRepository accessRepository;
     private final SeriesRepository seriesRepository;
+    private final MatchRepository matchRepository;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
     public SeriesPublicAccessService(
             SeriesPublicAccessRepository accessRepository,
-            SeriesRepository seriesRepository) {
+            SeriesRepository seriesRepository,
+            MatchRepository matchRepository) {
         this.accessRepository = accessRepository;
         this.seriesRepository = seriesRepository;
+        this.matchRepository = matchRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<PublicSeriesSearchResultResponse> searchPublishedSeries(String rawQuery) {
+        if (rawQuery == null || rawQuery.isBlank()) {
+            return List.of();
+        }
+
+        String query = rawQuery.trim().toLowerCase(Locale.ROOT);
+        if (query.length() < 2) {
+            return List.of();
+        }
+
+        return accessRepository.searchActivePublishedSeries(
+                        query,
+                        PageRequest.of(0, MAX_SEARCH_RESULTS))
+                .stream()
+                .map(access -> {
+                    Series series = access.getSeries();
+                    boolean seriesNameMatched = series.getName() != null
+                            && series.getName().toLowerCase(Locale.ROOT).contains(query);
+
+                    List<PublicSeriesSearchResultResponse.MatchSearchResult> matchingMatches =
+                            matchRepository.findBySeriesOrderByMatchNumberAsc(series)
+                                    .stream()
+                                    .filter(match -> seriesNameMatched
+                                            || (match.getName() != null
+                                            && match.getName().toLowerCase(Locale.ROOT).contains(query)))
+                                    .limit(10)
+                                    .map(match -> new PublicSeriesSearchResultResponse.MatchSearchResult(
+                                            match.getId(),
+                                            match.getName(),
+                                            match.getMatchNumber(),
+                                            match.getStatus(),
+                                            match.getScheduledAt(),
+                                            match.getVenue()))
+                                    .toList();
+
+                    return new PublicSeriesSearchResultResponse(
+                            series.getId(),
+                            series.getName(),
+                            series.getStatus(),
+                            series.getStartDate(),
+                            series.getEndDate(),
+                            access.getAccessToken(),
+                            matchingMatches);
+                })
+                .toList();
     }
 
     @Transactional
