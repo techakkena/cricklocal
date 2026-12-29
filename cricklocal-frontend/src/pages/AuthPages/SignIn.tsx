@@ -39,7 +39,7 @@ export default function SignIn() {
               Explore CricketLocal
             </p>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Try the sample Admin workspace. Demo data is separate from real club workspaces.
+              Try the sample Admin workspace. It is shared by demo visitors, but isolated from all real club workspaces. Do not enter real personal data.
             </p>
           </div>
           {demoError && (
