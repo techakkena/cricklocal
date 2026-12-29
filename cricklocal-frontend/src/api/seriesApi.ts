@@ -144,6 +144,31 @@ export function revokeSeriesPublicAccess(
   );
 }
 
+export interface PublicSeriesSearchResult {
+  seriesId: number;
+  seriesName: string;
+  status: SeriesResponse["status"];
+  startDate: string;
+  endDate: string | null;
+  accessToken: string;
+  matchingMatches: {
+    matchId: number;
+    matchName: string;
+    matchNumber: number | null;
+    status: string;
+    scheduledAt: string | null;
+    venue: string | null;
+  }[];
+}
+
+export function searchPublicSeries(
+  query: string,
+): Promise<PublicSeriesSearchResult[]> {
+  return apiGet<PublicSeriesSearchResult[]>(
+    `/api/series/discovery/search?q=${encodeURIComponent(query)}`,
+  );
+}
+
 export function getPublicSeriesDetails(
   token: string,
 ): Promise<SeriesDetailsResponse> {

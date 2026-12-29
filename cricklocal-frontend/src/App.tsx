@@ -23,6 +23,7 @@ import Players from "./pages/Players";
 import PlayerRegistrations from "./pages/PlayerRegistrations";
 import Series from "./pages/Series";
 import SeriesDetails from "./pages/SeriesDetails";
+import SeriesDiscovery from "./pages/SeriesDiscovery";
 import Matches from "./pages/Matches";
 import {
   MatchDirectoryPage,
@@ -249,6 +250,7 @@ function AppContent() {
           path="/series"
           element={withViewPermission("SERIES", <Series />)}
         />
+        <Route path="/series/explore" element={<SeriesDiscovery />} />
         <Route
           path="/series/:seriesId"
           element={

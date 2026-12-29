@@ -1,5 +1,6 @@
 package com.cricklocal.controller;
 
+import com.cricklocal.dto.PublicSeriesSearchResultResponse;
 import com.cricklocal.dto.SeriesDetailsResponse;
 import com.cricklocal.dto.SeriesPublicAccessResponse;
 import com.cricklocal.entity.Series;
@@ -61,6 +62,14 @@ public class SeriesPublicAccessController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeAccess(@PathVariable Long seriesId) {
         accessService.revokeAccess(seriesId);
+    }
+
+    // Authenticated users of every role can discover only series whose owner
+    // has explicitly enabled Public Access. Private workspace series stay private.
+    @GetMapping("/discovery/search")
+    public List<PublicSeriesSearchResultResponse> searchPublishedSeries(
+            @RequestParam("q") String query) {
+        return accessService.searchPublishedSeries(query);
     }
 
     @GetMapping("/public/{token}")
