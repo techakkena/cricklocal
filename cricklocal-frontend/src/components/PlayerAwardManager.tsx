@@ -147,11 +147,11 @@ export default function PlayerAwardManager({
                 <p className="mt-1 text-xl font-semibold text-amber-900 dark:text-amber-300">
                   {currentAward.playerName}
                 </p>
-              {currentAward.reason && (
-                <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                  {currentAward.reason}
-                </p>
-              )}
+                {currentAward.reason && (
+                  <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                    {currentAward.reason}
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                   Finalised{currentAward.finalizedByName ? ` by ${currentAward.finalizedByName}` : ""}
                   {formatAwardDate(currentAward.finalizedAt)
