@@ -32,8 +32,10 @@ export interface CurrentUser {
   id: number;
   email: string;
   displayName: string;
+  phoneNumber: string | null;
   role: string;
   active: boolean;
+  demoAccount: boolean;
   playerProfile: PlayerProfile;
   adminAccess: AdminAccess;
   standardTrial: StandardTrial;
