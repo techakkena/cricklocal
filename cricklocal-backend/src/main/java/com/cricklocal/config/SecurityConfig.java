@@ -13,6 +13,8 @@ import org.springframework.security.oauth2.client.web.HttpSessionOAuth2Authoriza
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import com.cricklocal.service.AuthenticationService;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -51,7 +53,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http)
+    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationService authenticationService)
             throws Exception {
 
         http
@@ -161,6 +163,10 @@ public class SecurityConfig {
         http.addFilterAfter(
                 accountStatusAuthorizationFilter,
                 SecurityContextHolderFilter.class
+        );
+        http.addFilterAfter(
+                new DemoReadOnlyAuthorizationFilter(authenticationService),
+                AnonymousAuthenticationFilter.class
         );
         return http.build();
     }

@@ -538,9 +538,10 @@ public class PlayerDataScopeService {
 
     private boolean isLegacyWorkspace(User user) {
         return user != null
-                && user.getWorkspace() != null
-                && WorkspaceService.LEGACY_WORKSPACE_NAME.equals(
-                        user.getWorkspace().getName());
+                && (Boolean.TRUE.equals(user.getDemoAccount())
+                        || (user.getWorkspace() != null
+                                && WorkspaceService.LEGACY_WORKSPACE_NAME.equals(
+                                        user.getWorkspace().getName())));
     }
 
     /**

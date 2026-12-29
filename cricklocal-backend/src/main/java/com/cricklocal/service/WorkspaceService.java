@@ -4,6 +4,8 @@ import com.cricklocal.entity.*;
 import com.cricklocal.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
@@ -19,16 +21,30 @@ public class WorkspaceService {
     private final UserRepository userRepository;
     private final PlayerRepository playerRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final String superAdminEmail;
 
+    @Autowired
+    public WorkspaceService(
+            WorkspaceRepository workspaceRepository,
+            UserRepository userRepository,
+            PlayerRepository playerRepository,
+            JdbcTemplate jdbcTemplate,
+            @Value("${app.security.super-admin-email:}") String superAdminEmail) {
+        this.workspaceRepository = workspaceRepository;
+        this.userRepository = userRepository;
+        this.playerRepository = playerRepository;
+        this.jdbcTemplate = jdbcTemplate;
+        this.superAdminEmail = superAdminEmail;
+    }
+
+    // Retained for existing focused unit tests and callers that do not need
+    // the configured Super Admin email.
     public WorkspaceService(
             WorkspaceRepository workspaceRepository,
             UserRepository userRepository,
             PlayerRepository playerRepository,
             JdbcTemplate jdbcTemplate) {
-        this.workspaceRepository = workspaceRepository;
-        this.userRepository = userRepository;
-        this.playerRepository = playerRepository;
-        this.jdbcTemplate = jdbcTemplate;
+        this(workspaceRepository, userRepository, playerRepository, jdbcTemplate, "");
     }
 
     /**
@@ -71,7 +87,7 @@ public class WorkspaceService {
             return user.getWorkspace();
         }
         if (Boolean.TRUE.equals(user.getDemoAccount())) {
-            Workspace demoWorkspace = getOrCreateDemoWorkspace();
+            Workspace demoWorkspace = getPublicDemoWorkspace();
             user.setWorkspace(demoWorkspace);
             userRepository.save(user);
             return demoWorkspace;
@@ -114,6 +130,51 @@ public class WorkspaceService {
                 });
     }
 
+    /**
+     * Public demo visitors get the same live cricket workspace as the configured
+     * Super Admin, but a separate security filter makes their session read-only.
+     * This avoids stale copied data and prevents public writes to production records.
+     */
+    @Transactional
+    public Workspace getPublicDemoWorkspace() {
+        User superAdmin = null;
+        if (superAdminEmail != null && !superAdminEmail.isBlank()) {
+            User configuredUser = userRepository
+                    .findByEmail(superAdminEmail.trim().toLowerCase())
+                    .orElse(null);
+            if (isActiveSuperAdmin(configuredUser)) {
+                superAdmin = configuredUser;
+            }
+        }
+
+        if (superAdmin == null) {
+            superAdmin = userRepository
+                    .findAllByRoleAndActiveTrueAndAccountStatus(
+                            UserRole.SUPER_ADMIN,
+                            UserAccountStatus.ACTIVE)
+                    .stream()
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        if (superAdmin == null) {
+            return getOrCreateLegacyWorkspace();
+        }
+
+        if (superAdmin.getWorkspace() != null) {
+            return superAdmin.getWorkspace();
+        }
+
+        return ensureDefaultWorkspaceForUser(superAdmin);
+    }
+
+    private boolean isActiveSuperAdmin(User user) {
+        return user != null
+                && user.getRole() == UserRole.SUPER_ADMIN
+                && user.getAccountStatus() == UserAccountStatus.ACTIVE
+                && Boolean.TRUE.equals(user.getActive());
+    }
+
     @Transactional
     public void linkUserToWorkspace(User user, Workspace workspace) {
         if (user == null || workspace == null) {
@@ -154,7 +215,7 @@ public class WorkspaceService {
         // workspace before invited accounts are resolved in the next pass.
         for (User user : existingUsers) {
             if (Boolean.TRUE.equals(user.getDemoAccount())) {
-                user.setWorkspace(getOrCreateDemoWorkspace());
+                user.setWorkspace(getPublicDemoWorkspace());
                 continue;
             }
             if (playerRepository.findByUser(user).isPresent()) {
@@ -174,7 +235,7 @@ public class WorkspaceService {
         // record, rather than being assigned according to their role or email.
         for (User user : existingUsers) {
             if (Boolean.TRUE.equals(user.getDemoAccount())) {
-                user.setWorkspace(getOrCreateDemoWorkspace());
+                user.setWorkspace(getPublicDemoWorkspace());
                 continue;
             }
             Player linkedPlayer = playerRepository.findByUser(user).orElse(null);

@@ -56,13 +56,13 @@ export default function PublicDemo() {
 
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6 dark:border-amber-500/20 dark:bg-amber-500/5">
           <h2 className="text-base font-semibold text-amber-900 dark:text-amber-300">
-            Demo workspace guidance
+            Live data access â€” read only
           </h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-amber-900/90 dark:text-amber-200/90">
-            <li>Visitors enter the separate CricketLocal demo workspace with Admin-level testing access.</li>
-            <li>Demo visitors share this workspace, so changes made during testing may be visible to other visitors.</li>
-            <li>The demo account does not receive Super Admin or User Permissions access.</li>
-            <li>Use demo or sample information only. Do not enter private or sensitive production data.</li>
+            <li>Visitors see the live cricket records in the configured Super Admin workspace. Changes made by the Super Admin appear in the demo automatically.</li>
+            <li>Public demo sessions cannot create, edit, delete, upload, score, or otherwise change production records.</li>
+            <li>User management, player-registration management, and User Permissions remain unavailable to demo visitors.</li>
+            <li>Player phone numbers are hidden in demo responses. Do not add private information to public cricket records.</li>
           </ul>
         </section>
       </div>

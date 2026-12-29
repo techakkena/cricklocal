@@ -54,6 +54,20 @@ import AdminUsers from "./pages/AdminUsers";
 import PublicDemo from "./pages/SuperAdmin/PublicDemo";
 import PublicDemoEntry from "./pages/PublicDemoEntry";
 
+function NonDemoRoute({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return null;
+  }
+
+  if (user?.demoAccount) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
 
@@ -220,13 +234,15 @@ function AppContent() {
         <Route
           path="/player-registrations"
           element={
-            <AdminRoute>
-              <PermissionRoute
-                requirements={[{ moduleKey: "PLAYER_REGISTRATIONS" }]}
-              >
-                <PlayerRegistrations />
-              </PermissionRoute>
-            </AdminRoute>
+            <NonDemoRoute>
+              <AdminRoute>
+                <PermissionRoute
+                  requirements={[{ moduleKey: "PLAYER_REGISTRATIONS" }]}
+                >
+                  <PlayerRegistrations />
+                </PermissionRoute>
+              </AdminRoute>
+            </NonDemoRoute>
           }
         />
         <Route

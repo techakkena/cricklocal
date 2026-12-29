@@ -140,13 +140,13 @@ public class PlayerController {
     public List<PlayerResponse> getAllPlayers(Authentication authentication) {
         List<PlayerResponse> players = playerService.getAllPlayers();
         if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
-            return players;
+            return hidePlayerPhonesForDemo(players, authentication);
         }
         java.util.Set<Long> accessibleIds =
                 playerDataScopeService.getAccessiblePlayerIds(authentication);
-        return players.stream()
+        return hidePlayerPhonesForDemo(players.stream()
                 .filter(player -> accessibleIds.contains(player.getId()))
-                .toList();
+                .toList(), authentication);
     }
 
     @GetMapping("/global")
@@ -154,13 +154,13 @@ public class PlayerController {
     public List<PlayerResponse> getGlobalPlayers(Authentication authentication) {
         List<PlayerResponse> players = playerService.getGlobalPlayers();
         if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
-            return players;
+            return hidePlayerPhonesForDemo(players, authentication);
         }
         java.util.Set<Long> accessibleIds =
                 playerDataScopeService.getAccessiblePlayerIds(authentication);
-        return players.stream()
+        return hidePlayerPhonesForDemo(players.stream()
                 .filter(player -> accessibleIds.contains(player.getId()))
-                .toList();
+                .toList(), authentication);
     }
 
     @GetMapping("/local")
@@ -168,13 +168,13 @@ public class PlayerController {
     public List<PlayerResponse> getLocalPlayers(Authentication authentication) {
         List<PlayerResponse> players = playerService.getLocalPlayers();
         if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
-            return players;
+            return hidePlayerPhonesForDemo(players, authentication);
         }
         java.util.Set<Long> accessibleIds =
                 playerDataScopeService.getAccessiblePlayerIds(authentication);
-        return players.stream()
+        return hidePlayerPhonesForDemo(players.stream()
                 .filter(player -> accessibleIds.contains(player.getId()))
-                .toList();
+                .toList(), authentication);
     }
 
     @GetMapping("/{playerId:\\d+}")
@@ -183,7 +183,7 @@ public class PlayerController {
                 @PathVariable Long playerId,
                 Authentication authentication) {
         playerDataScopeService.requirePlayerAccess(playerId, authentication);
-        return playerService.getPlayerById(playerId);
+        return hidePlayerPhoneForDemo(playerService.getPlayerById(playerId), authentication);
     }
 
     @PostMapping("/import/validate")
@@ -488,6 +488,37 @@ public class PlayerController {
                         : null;
                 return playerRegistrationInvitationBackfillService
                         .backfill(user, workspaceId);
+        }
+
+        private List<PlayerResponse> hidePlayerPhonesForDemo(
+                List<PlayerResponse> players,
+                Authentication authentication) {
+                if (isDemoAccount(authentication)) {
+                        players.forEach(player -> player.setPhone(null));
+                }
+                return players;
+        }
+
+        private PlayerResponse hidePlayerPhoneForDemo(
+                PlayerResponse player,
+                Authentication authentication) {
+                if (player != null && isDemoAccount(authentication)) {
+                        player.setPhone(null);
+                }
+                return player;
+        }
+
+        private boolean isDemoAccount(Authentication authentication) {
+                if (authentication == null
+                        || !(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
+                        return false;
+                }
+                try {
+                        User user = authenticationService.getUserForGoogleLogin(oauth2User);
+                        return user != null && Boolean.TRUE.equals(user.getDemoAccount());
+                } catch (RuntimeException ex) {
+                        return false;
+                }
         }
 
         private void requireAdminOrSuperAdminAccess(User user) {
