@@ -85,6 +85,10 @@ export function PermissionProvider({
         return false;
       }
 
+      if (user?.demoAccount && action !== "VIEW") {
+        return false;
+      }
+
       if (user?.role === "SUPER_ADMIN") {
         return true;
       }

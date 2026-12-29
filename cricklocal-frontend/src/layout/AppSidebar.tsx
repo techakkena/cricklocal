@@ -224,6 +224,10 @@ const AppSidebar: React.FC = () => {
       return false;
     }
 
+    if (user?.demoAccount && path === "/player-registrations") {
+      return false;
+    }
+
     if (
       path === "/admin/user-permissions" ||
       path === "/admin/public-demo"

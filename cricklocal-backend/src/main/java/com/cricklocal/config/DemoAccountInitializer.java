@@ -54,7 +54,7 @@ public class DemoAccountInitializer implements ApplicationRunner {
 
         workspaceService.linkUserToWorkspace(
                 user,
-                workspaceService.getOrCreateDemoWorkspace());
+                workspaceService.getPublicDemoWorkspace());
 
         UserAuthentication authentication = userAuthenticationRepository
                 .findByProviderAndProviderUserId(
