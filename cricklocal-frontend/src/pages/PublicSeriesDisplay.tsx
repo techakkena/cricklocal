@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../api/apiClient";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import {
@@ -111,7 +112,7 @@ function MatchCard({
             <div className="mt-3 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
               {match.manOfTheMatch.photoUrl && (
                 <img
-                  src={match.manOfTheMatch.photoUrl}
+                  src={`${API_BASE_URL}${match.manOfTheMatch.photoUrl}`}
                   alt={match.manOfTheMatch.playerName}
                   className="h-14 w-14 shrink-0 rounded-full border-2 border-amber-300 bg-white object-cover"
                   onError={(event) => event.currentTarget.remove()}
@@ -466,7 +467,7 @@ export default function PublicSeriesDisplay() {
             <div className="mt-3 flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
               {series.manOfTheSeries.photoUrl && (
                 <img
-                  src={series.manOfTheSeries.photoUrl}
+                  src={`${API_BASE_URL}${series.manOfTheSeries.photoUrl}`}
                   alt={series.manOfTheSeries.playerName}
                   className="h-28 w-28 rounded-full border-4 border-amber-300 bg-white object-cover shadow-md"
                   onError={(event) => event.currentTarget.remove()}
