@@ -13,6 +13,7 @@ import {
   getPlayers,
   importPlayersExcel,
   updatePlayer,
+  uploadPlayerPhoto,
   validatePlayerExcel,
   type CreatePlayerRequest,
   type PlayerImportResponse,
@@ -130,6 +131,8 @@ export default function Players() {
   const [form, setForm] = useState<CreatePlayerRequest>(initialForm);
   const [formError, setFormError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [existingPhotoUrl, setExistingPhotoUrl] = useState<string | null>(null);
 
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -169,6 +172,8 @@ export default function Players() {
     setEditingPlayerId(null);
     setForm(initialForm);
     setFormError("");
+    setPhotoFile(null);
+    setExistingPhotoUrl(null);
     setIsCreateModalOpen(true);
   }
 
@@ -181,10 +186,14 @@ export default function Players() {
     setEditingPlayerId(null);
     setForm(initialForm);
     setFormError("");
+    setPhotoFile(null);
+    setExistingPhotoUrl(null);
   }
 
   function openEditModal(player: PlayerResponse) {
     setEditingPlayerId(player.id);
+    setPhotoFile(null);
+    setExistingPhotoUrl(player.photoUrl ?? null);
 
     setForm({
       firstName: player.firstName ?? "",
@@ -219,12 +228,20 @@ export default function Players() {
       setFormError("First name is required.");
       return;
     }
-
     if (!form.displayName.trim()) {
       setFormError("Display name is required.");
       return;
     }
-
+    if (photoFile) {
+      if (!["image/jpeg", "image/png"].includes(photoFile.type)) {
+        setFormError("Player photos must be JPEG or PNG.");
+        return;
+      }
+      if (photoFile.size > 5 * 1024 * 1024) {
+        setFormError("Player photos must be 5 MB or smaller.");
+        return;
+      }
+    }
 
     try {
       setCreating(true);
@@ -240,36 +257,35 @@ export default function Players() {
         role: form.role || null,
       };
 
+      let savedPlayer: PlayerResponse;
       if (editingPlayerId !== null) {
-        const updatedPlayer = await updatePlayer(
-          editingPlayerId,
-          request,
-        );
-
-        setPlayers((current) =>
-          current.map((player) =>
-            player.id === updatedPlayer.id
-              ? updatedPlayer
-              : player,
-          ),
-        );
+        savedPlayer = await updatePlayer(editingPlayerId, request);
+        setPlayers((current) => current.map((player) =>
+          player.id === savedPlayer.id ? savedPlayer : player,
+        ));
       } else {
-        const createdPlayer = await createPlayer(request);
-
-        setPlayers((current) => [
-          createdPlayer,
-          ...current,
-        ]);
+        savedPlayer = await createPlayer(request);
+        setPlayers((current) => [savedPlayer, ...current]);
+        setEditingPlayerId(savedPlayer.id);
       }
 
+      if (photoFile) {
+        await uploadPlayerPhoto(savedPlayer.id, photoFile);
+        setExistingPhotoUrl(savedPlayer.photoUrl ?? `/api/public/players/${savedPlayer.id}/photo`);
+        setPhotoFile(null);
+      }
+
+      await loadPlayers();
       setIsCreateModalOpen(false);
       setForm(initialForm);
       setEditingPlayerId(null);
+      setPhotoFile(null);
+      setExistingPhotoUrl(null);
     } catch (err) {
       setFormError(
         err instanceof Error
           ? err.message
-          : "Failed to save player.",
+          : "Failed to save player. The player record may already have been saved; retry to complete the photo upload.",
       );
     } finally {
       setCreating(false);
@@ -625,8 +641,16 @@ export default function Players() {
                     >
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+                          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-50 text-sm font-semibold text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
                             {getInitials(player)}
+                            {player.photoUrl && (
+                              <img
+                                src={player.photoUrl}
+                                alt={player.displayName}
+                                className="absolute inset-0 h-full w-full object-cover"
+                                onError={(event) => event.currentTarget.remove()}
+                              />
+                            )}
                           </div>
 
                           <div className="min-w-0">
@@ -913,6 +937,38 @@ export default function Players() {
                   Left Arm Wrist Spin
                 </option>
               </select>
+            </div>
+          </div>
+
+          <div className="mt-5 rounded-xl border border-dashed border-gray-300 p-4 dark:border-gray-700 sm:col-span-2">
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Player photo
+            </label>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-brand-50 text-sm font-semibold text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+                {existingPhotoUrl ? (
+                  <img
+                    src={existingPhotoUrl}
+                    alt="Current player"
+                    className="h-full w-full object-cover"
+                    onError={(event) => event.currentTarget.remove()}
+                  />
+                ) : (
+                  "Photo"
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)}
+                  disabled={creating}
+                  className="block w-full cursor-pointer text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium dark:text-gray-300 dark:file:bg-gray-800"
+                />
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  JPEG or PNG, maximum 5 MB. {photoFile ? `Selected: ${photoFile.name}` : "Choose a new photo to upload or leave unchanged."}
+                </p>
+              </div>
             </div>
           </div>
 
