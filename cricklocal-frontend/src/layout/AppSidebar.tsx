@@ -52,7 +52,7 @@ const navItems: NavItem[] = [
     subItems: [
       { name: "Upcoming", path: "/matches/upcoming" },
       { name: "Live", path: "/matches/live" },
-      { name: "History", path: "/matches/history" },
+      { name: "Performance Points", path: "/matches/performance-points" },
     ],
   },
   {
@@ -131,7 +131,7 @@ const playerNavItems: NavItem[] = [
     subItems: [
       { name: "Upcoming", path: "/matches/upcoming" },
       { name: "Live", path: "/matches/live" },
-      { name: "History", path: "/matches/history" },
+      { name: "Performance Points", path: "/matches/performance-points" },
     ],
   },
   {
@@ -191,6 +191,7 @@ const menuPermissionByPath: Record<string, string[]> = {
   "/matches/upcoming": ["MATCH_CENTER", "MATCHES", "PLAYERS", "MATCH_PREPARATION"],
   "/matches/live": ["MATCH_CENTER", "MATCHES", "LIVE_SCORING"],
   "/matches/history": ["HISTORY", "SCORECARDS"],
+  "/matches/performance-points": ["MATCH_CENTER"],
 
   "/live-scoring": ["LIVE_SCORING", "MATCHES"],
   "/scorecards": ["SCORECARDS", "MATCHES"],

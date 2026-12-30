@@ -36,6 +36,7 @@ import ScoreOperator from "./pages/ScoreOperator";
 import ScorecardDetails from "./pages/ScorecardDetails";
 import ScoreDisplay from "./pages/ScoreDisplay/ScoreDisplay";
 import ScoreOperatorAccess from "./pages/ScoreOperatorAccess";
+import AwardPointRules from "./pages/AwardPointRules";
 
 import PlayerRegistration from "./pages/AuthPages/PlayerRegistration";
 import LoginSuccess from "./pages/AuthPages/LoginSuccess";
@@ -319,6 +320,14 @@ function AppContent() {
           }
         />
 
+        <Route
+          path="/matches/performance-points"
+          element={
+            <PermissionRoute requirements={[{ moduleKey: "MATCH_CENTER" }]}>
+              <AwardPointRules />
+            </PermissionRoute>
+          }
+        />
         {/* Live Scoring and Scorecards */}
         <Route
           path="/live-scoring"

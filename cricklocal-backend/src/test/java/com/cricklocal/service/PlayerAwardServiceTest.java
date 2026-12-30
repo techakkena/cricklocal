@@ -6,6 +6,7 @@ import com.cricklocal.dto.FieldingEventResponse;
 import com.cricklocal.dto.InningsScorecardResponse;
 import com.cricklocal.dto.PlayerAwardCandidateResponse;
 import com.cricklocal.dto.ScorecardResponse;
+import com.cricklocal.entity.AwardPointRule;
 import com.cricklocal.entity.Match;
 import com.cricklocal.entity.MatchLineup;
 import com.cricklocal.entity.Player;
@@ -13,6 +14,7 @@ import com.cricklocal.entity.Series;
 import com.cricklocal.enums.MatchStatus;
 import com.cricklocal.enums.SeriesStatus;
 import com.cricklocal.enums.WicketType;
+import com.cricklocal.repository.AwardPointRuleRepository;
 import com.cricklocal.repository.MatchLineupRepository;
 import com.cricklocal.repository.MatchRepository;
 import com.cricklocal.repository.PlayerRepository;
@@ -24,6 +26,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -49,12 +52,14 @@ class PlayerAwardServiceTest {
     private SeriesStatusService seriesStatusService;
     @Mock
     private AuthenticationService authenticationService;
+    @Mock
+    private AwardPointRuleRepository awardPointRuleRepository;
 
     @InjectMocks
     private PlayerAwardService playerAwardService;
 
     @Test
-    void matchCandidatesAreLimitedToPlayingLineupAndRankedByCombinedPerformance() {
+    void matchCandidatesAreLimitedToPlayingLineupAndRankedByConfiguredCombinedPerformance() {
         Match match = mock(Match.class);
         when(match.getId()).thenReturn(42L);
         when(match.getStatus()).thenReturn(MatchStatus.COMPLETED);
@@ -97,6 +102,15 @@ class PlayerAwardServiceTest {
         ScorecardResponse scorecard = new ScorecardResponse();
         scorecard.setInnings(List.of(innings));
         when(scorecardService.getScorecard(42L)).thenReturn(scorecard);
+        when(awardPointRuleRepository.findAllByOrderBySortOrderAscIdAsc())
+                .thenReturn(List.of(
+                        rule("RUN_SCORED", "1.00", true, true),
+                        rule("WICKET_TAKEN", "20.00", true, true),
+                        rule("MAIDEN_OVER", "8.00", true, true),
+                        rule("CATCH", "8.00", true, true),
+                        rule("RUN_OUT", "10.00", true, true),
+                        rule("STUMPING", "10.00", true, true),
+                        rule("RUN_CONCEDED", "-0.25", true, true)));
 
         List<PlayerAwardCandidateResponse> candidates =
                 playerAwardService.getMatchCandidates(42L);
@@ -106,7 +120,9 @@ class PlayerAwardServiceTest {
         assertEquals(20, candidates.get(0).battingRuns());
         assertEquals(2, candidates.get(0).wickets());
         assertEquals(1, candidates.get(0).catches());
+        assertEquals(65.5, candidates.get(0).recommendationScore(), 0.001);
         assertEquals("Top Batter", candidates.get(1).playerName());
+        assertEquals(50.0, candidates.get(1).recommendationScore(), 0.001);
         verify(scorecardService).getScorecard(42L);
     }
 
@@ -119,7 +135,7 @@ class PlayerAwardServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> playerAwardService.getMatchCandidates(42L));
 
-        verifyNoInteractions(matchLineupRepository, scorecardService);
+        verifyNoInteractions(matchLineupRepository, scorecardService, awardPointRuleRepository);
     }
 
     @Test
@@ -143,7 +159,16 @@ class PlayerAwardServiceTest {
                 AccessDeniedException.class,
                 () -> playerAwardService.getSeriesCandidates(7L, Set.of(70L)));
 
-        verifyNoInteractions(matchLineupRepository, scorecardService);
+        verifyNoInteractions(matchLineupRepository, scorecardService, awardPointRuleRepository);
+    }
+
+    private AwardPointRule rule(String key, String points, boolean enabled, boolean mandatory) {
+        AwardPointRule rule = new AwardPointRule();
+        rule.setRuleKey(key);
+        rule.setPointsPerUnit(new BigDecimal(points));
+        rule.setEnabled(enabled);
+        rule.setMandatory(mandatory);
+        return rule;
     }
 
     private Player player(Long id, String name) {
