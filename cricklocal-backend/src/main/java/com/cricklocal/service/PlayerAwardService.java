@@ -8,6 +8,7 @@ import com.cricklocal.dto.InningsScorecardResponse;
 import com.cricklocal.dto.PlayerAwardCandidateResponse;
 import com.cricklocal.dto.PlayerAwardResponse;
 import com.cricklocal.dto.ScorecardResponse;
+import com.cricklocal.entity.AwardPointRule;
 import com.cricklocal.entity.Match;
 import com.cricklocal.entity.MatchLineup;
 import com.cricklocal.entity.Player;
@@ -17,6 +18,7 @@ import com.cricklocal.enums.MatchStatus;
 import com.cricklocal.enums.SeriesStatus;
 import com.cricklocal.enums.WicketType;
 import com.cricklocal.exception.ResourceNotFoundException;
+import com.cricklocal.repository.AwardPointRuleRepository;
 import com.cricklocal.repository.MatchLineupRepository;
 import com.cricklocal.repository.MatchRepository;
 import com.cricklocal.repository.PlayerRepository;
@@ -27,6 +29,8 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class PlayerAwardService {
@@ -45,6 +50,7 @@ public class PlayerAwardService {
     private final ScorecardService scorecardService;
     private final SeriesStatusService seriesStatusService;
     private final AuthenticationService authenticationService;
+    private final AwardPointRuleRepository awardPointRuleRepository;
 
     public PlayerAwardService(
             MatchRepository matchRepository,
@@ -53,7 +59,8 @@ public class PlayerAwardService {
             PlayerRepository playerRepository,
             ScorecardService scorecardService,
             SeriesStatusService seriesStatusService,
-            AuthenticationService authenticationService) {
+            AuthenticationService authenticationService,
+            AwardPointRuleRepository awardPointRuleRepository) {
         this.matchRepository = matchRepository;
         this.seriesRepository = seriesRepository;
         this.matchLineupRepository = matchLineupRepository;
@@ -61,6 +68,7 @@ public class PlayerAwardService {
         this.scorecardService = scorecardService;
         this.seriesStatusService = seriesStatusService;
         this.authenticationService = authenticationService;
+        this.awardPointRuleRepository = awardPointRuleRepository;
     }
 
     @Transactional
@@ -151,6 +159,15 @@ public class PlayerAwardService {
     }
 
     private List<PlayerAwardCandidateResponse> buildCandidates(List<Match> matches) {
+        Map<String, BigDecimal> pointsPerUnit = awardPointRuleRepository
+                .findAllByOrderBySortOrderAscIdAsc()
+                .stream()
+                .filter(rule -> Boolean.TRUE.equals(rule.getEnabled()))
+                .collect(Collectors.toMap(
+                        AwardPointRule::getRuleKey,
+                        AwardPointRule::getPointsPerUnit,
+                        (first, duplicate) -> first));
+
         Map<Long, AwardTotals> totalsByPlayer = new LinkedHashMap<>();
 
         for (Match match : matches) {
@@ -173,6 +190,7 @@ public class PlayerAwardService {
                         totals.ballsFaced += value(batting.getBallsFaced());
                         totals.fours += value(batting.getFours());
                         totals.sixes += value(batting.getSixes());
+                        totals.dotBalls += value(batting.getDots());
                     }
                 }
 
@@ -183,6 +201,10 @@ public class PlayerAwardService {
                         totals.runsConceded += value(bowling.getRunsConceded());
                         totals.ballsBowled += value(bowling.getBallsBowled());
                         totals.maidens += value(bowling.getMaidens());
+                        totals.foursConceded += value(bowling.getFoursConceded());
+                        totals.sixesConceded += value(bowling.getSixesConceded());
+                        totals.widesConceded += value(bowling.getWides());
+                        totals.noBallsConceded += value(bowling.getNoBalls());
                     }
                 }
 
@@ -205,7 +227,7 @@ public class PlayerAwardService {
 
         List<PlayerAwardCandidateResponse> candidates = new ArrayList<>();
         for (AwardTotals totals : totalsByPlayer.values()) {
-            candidates.add(totals.toResponse());
+            candidates.add(totals.toResponse(pointsPerUnit));
         }
 
         candidates.sort(
@@ -291,6 +313,17 @@ public class PlayerAwardService {
         return number == null ? 0 : number;
     }
 
+    private static BigDecimal contribution(
+            Map<String, BigDecimal> pointsPerUnit,
+            String ruleKey,
+            int count) {
+        BigDecimal points = pointsPerUnit.get(ruleKey);
+        if (points == null || count == 0) {
+            return BigDecimal.ZERO;
+        }
+        return points.multiply(BigDecimal.valueOf(count));
+    }
+
     private static final class AwardTotals {
         private final Long playerId;
         private final String playerName;
@@ -298,6 +331,7 @@ public class PlayerAwardService {
         private int ballsFaced;
         private int fours;
         private int sixes;
+        private int dotBalls;
         private int wickets;
         private int runsConceded;
         private int ballsBowled;
@@ -305,21 +339,35 @@ public class PlayerAwardService {
         private int catches;
         private int runOuts;
         private int stumpings;
+        private int foursConceded;
+        private int sixesConceded;
+        private int widesConceded;
+        private int noBallsConceded;
 
         private AwardTotals(Long playerId, String playerName) {
             this.playerId = playerId;
             this.playerName = playerName;
         }
 
-        private PlayerAwardCandidateResponse toResponse() {
-            // A transparent shortlist aid only; the administrator makes the final choice.
-            double score = battingRuns
-                    + wickets * 20.0
-                    + maidens * 8.0
-                    + catches * 8.0
-                    + runOuts * 10.0
-                    + stumpings * 10.0
-                    - runsConceded * 0.25;
+        private PlayerAwardCandidateResponse toResponse(Map<String, BigDecimal> pointsPerUnit) {
+            // This score is a configurable shortlist guide; an organiser still selects the award winner.
+            BigDecimal score = BigDecimal.ZERO
+                    .add(contribution(pointsPerUnit, "RUN_SCORED", battingRuns))
+                    .add(contribution(pointsPerUnit, "WICKET_TAKEN", wickets))
+                    .add(contribution(pointsPerUnit, "MAIDEN_OVER", maidens))
+                    .add(contribution(pointsPerUnit, "CATCH", catches))
+                    .add(contribution(pointsPerUnit, "RUN_OUT", runOuts))
+                    .add(contribution(pointsPerUnit, "STUMPING", stumpings))
+                    .add(contribution(pointsPerUnit, "RUN_CONCEDED", runsConceded))
+                    .add(contribution(pointsPerUnit, "FOUR_BONUS", fours))
+                    .add(contribution(pointsPerUnit, "SIX_BONUS", sixes))
+                    .add(contribution(pointsPerUnit, "DOT_BALL", dotBalls))
+                    .add(contribution(pointsPerUnit, "FOUR_CONCEDED", foursConceded))
+                    .add(contribution(pointsPerUnit, "SIX_CONCEDED", sixesConceded))
+                    .add(contribution(pointsPerUnit, "WIDE_CONCEDED", widesConceded))
+                    .add(contribution(pointsPerUnit, "NO_BALL_CONCEDED", noBallsConceded));
+
+            double recommendationScore = score.setScale(2, RoundingMode.HALF_UP).doubleValue();
 
             return new PlayerAwardCandidateResponse(
                     playerId,
@@ -335,7 +383,7 @@ public class PlayerAwardService {
                     catches,
                     runOuts,
                     stumpings,
-                    Math.round(score * 100.0) / 100.0);
+                    recommendationScore);
         }
     }
 }
