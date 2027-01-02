@@ -80,6 +80,8 @@ class LivePlayerDistributionServiceTest {
                 fixture.service.getPublicSnapshot("active-live-token");
 
         assertEquals("CMR Unity Series", response.getSeriesName());
+        assertEquals("UNREGISTERED", response.getPlayerListView());
+        assertEquals(8, response.getTotalPlayerCount());
         assertEquals(2, response.getTeamAPlayers().size());
         assertEquals("Captain A", response.getTeamAPlayers().get(0).getPlayerName());
         assertTrue(response.getTeamAPlayers().get(0).isCaptain());
@@ -90,6 +92,7 @@ class LivePlayerDistributionServiceTest {
         assertEquals(1, response.getRemainingPlayers().size());
         assertEquals("Sample Unpicked", response.getRemainingPlayers().get(0).getPlayerName());
         assertEquals("BOWLER", response.getRemainingPlayers().get(0).getCategory());
+        assertTrue(response.getRemainingPlayers().get(0).getTeamNames().isEmpty());
 
         assertFalse(java.util.Arrays.stream(
                         response.getTeamAPlayers().get(0).getClass().getMethods())
@@ -107,6 +110,7 @@ class LivePlayerDistributionServiceTest {
         WorkspacePublicPlayerDistribution distribution = fixture.activeDistribution();
         LivePlayerDistributionSnapshotRequest snapshot = fixture.snapshot();
         snapshot.setPlayerListView("ALL");
+        snapshot.getRemainingPlayers().get(0).setTeamNames(List.of("CMR Veterans"));
         distribution.setSnapshotJson(fixture.mapper.writeValueAsString(snapshot));
 
         when(fixture.repository.findByAccessTokenAndActiveTrue("active-live-token"))
@@ -116,6 +120,10 @@ class LivePlayerDistributionServiceTest {
                 fixture.service.getPublicSnapshot("active-live-token");
 
         assertEquals("ALL", response.getPlayerListView());
+        assertEquals(8, response.getTotalPlayerCount());
+        assertEquals(
+                List.of("CMR Veterans"),
+                response.getRemainingPlayers().get(0).getTeamNames());
     }
 
     @Test
@@ -178,6 +186,7 @@ class LivePlayerDistributionServiceTest {
             snapshot.setCaptainBName("Captain B");
             snapshot.setFirstPickSide("A");
             snapshot.setNextPickSide("B");
+            snapshot.setTotalPlayerCount(8);
 
             LivePlayerDistributionPickResponse pick =
                     new LivePlayerDistributionPickResponse();
@@ -213,6 +222,7 @@ class LivePlayerDistributionServiceTest {
             remaining.setPlayerId(41L);
             remaining.setPlayerName("Sample Unpicked");
             remaining.setCategory("BOWLER");
+            remaining.setTeamNames(List.of());
             snapshot.setRemainingPlayers(List.of(remaining));
             return snapshot;
         }
