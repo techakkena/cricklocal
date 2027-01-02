@@ -51,6 +51,9 @@ public class LivePlayerDistributionSnapshotRequest {
     @Size(max = 20)
     private String playerListView = "UNREGISTERED";
 
+    @Min(0)
+    private Integer totalPlayerCount = 0;
+
     @NotNull
     @Size(max = 200)
     @Valid
@@ -99,6 +102,8 @@ public class LivePlayerDistributionSnapshotRequest {
     public void setStatus(String status) { this.status = status; }
     public String getPlayerListView() { return playerListView; }
     public void setPlayerListView(String playerListView) { this.playerListView = playerListView; }
+    public Integer getTotalPlayerCount() { return totalPlayerCount; }
+    public void setTotalPlayerCount(Integer totalPlayerCount) { this.totalPlayerCount = totalPlayerCount; }
     public List<LivePlayerDistributionPickResponse> getPicks() { return picks; }
     public void setPicks(List<LivePlayerDistributionPickResponse> picks) { this.picks = picks; }
     public List<LivePlayerDistributionRemainingPlayerRequest> getRemainingPlayers() { return remainingPlayers; }
