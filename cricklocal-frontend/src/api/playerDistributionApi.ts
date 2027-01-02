@@ -50,6 +50,7 @@ export interface LivePlayerDistributionSnapshot {
   firstPickSide: "A" | "B";
   nextPickSide: "A" | "B";
   status: "LIVE" | "COMPLETED";
+  playerListView: "UNREGISTERED" | "ALL";
   picks: LivePlayerDistributionPick[];
   teamAPlayers: LivePlayerDistributionTeamPlayer[];
   teamBPlayers: LivePlayerDistributionTeamPlayer[];
