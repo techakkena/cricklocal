@@ -231,6 +231,7 @@ export default function PlayerDistribution() {
           (player) =>
             player.active &&
             player.id !== otherCaptainId &&
+            !picks.some((pick) => pick.playerId === player.id) &&
             isEligibleForTeam(player.id, teamId),
         )
         .sort((left, right) =>
