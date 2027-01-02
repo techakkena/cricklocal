@@ -237,8 +237,12 @@ export default function PublicLivePlayerDistribution() {
               </h1>
               <p className="mt-2 max-w-2xl text-sm text-green-900">
                 {snapshot.status === "COMPLETED"
-                  ? "Final team lists and players not registered with any team."
-                  : "Team lists update automatically as players are selected."}
+                  ? playerListView === "ALL"
+                    ? "Final team lists and the complete active player list."
+                    : "Final team lists and players not registered with any team."
+                  : playerListView === "ALL"
+                    ? "Team lists and the complete active player list update automatically."
+                    : "Team lists and unregistered players update automatically."}
               </p>
             </div>
 
