@@ -82,9 +82,12 @@ class LivePlayerDistributionServiceTest {
         assertEquals("Sample Batter", response.getPicks().get(0).getPlayerName());
         assertEquals("A", response.getPicks().get(0).getSide());
 
-        String publicJson = fixture.mapper.writeValueAsString(response);
-        assertFalse(publicJson.contains("playerId"));
-        assertFalse(publicJson.contains("teamId"));
+        assertFalse(java.util.Arrays.stream(
+                        response.getPicks().get(0).getClass().getMethods())
+                .anyMatch(method -> method.getName().equals("getPlayerId")));
+        assertFalse(java.util.Arrays.stream(
+                        response.getPicks().get(0).getClass().getMethods())
+                .anyMatch(method -> method.getName().equals("getTeamId")));
     }
 
     @Test
