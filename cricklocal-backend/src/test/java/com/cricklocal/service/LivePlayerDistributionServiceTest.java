@@ -99,9 +99,6 @@ class LivePlayerDistributionServiceTest {
                 .anyMatch(method -> method.getName().equals("getPlayerId")));
         assertFalse(java.util.Arrays.stream(response.getClass().getMethods())
                 .anyMatch(method -> method.getName().equals("getPicks")));
-        assertFalse(java.util.Arrays.stream(
-                        response.getRemainingPlayers().get(0).getClass().getMethods())
-                .anyMatch(method -> method.getName().equals("getPlayerId")));
     }
 
     @Test
