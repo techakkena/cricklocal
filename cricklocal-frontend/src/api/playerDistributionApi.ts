@@ -14,11 +14,13 @@ export interface LivePlayerDistributionRemainingPlayer {
   playerId: number;
   playerName: string;
   category: string;
+  teamNames: string[];
 }
 
 export interface PublicLivePlayerDistributionPlayer {
   playerName: string;
   category: string;
+  teamNames: string[];
 }
 
 export interface LivePlayerDistributionTeamPlayer {
@@ -51,6 +53,7 @@ export interface LivePlayerDistributionSnapshot {
   nextPickSide: "A" | "B";
   status: "LIVE" | "COMPLETED";
   playerListView: "UNREGISTERED" | "ALL";
+  totalPlayerCount: number;
   picks: LivePlayerDistributionPick[];
   teamAPlayers: LivePlayerDistributionTeamPlayer[];
   teamBPlayers: LivePlayerDistributionTeamPlayer[];
