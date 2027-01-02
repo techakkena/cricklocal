@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
 import PrintReportButton from "../components/common/PrintReportButton";
+import SeriesResultBanner from "../components/common/SeriesResultBanner";
 import PlayerAwardManager from "../components/PlayerAwardManager";
 import Badge from "../components/ui/badge/Badge";
 import {
@@ -784,6 +785,7 @@ export default function SeriesDetails() {
             </div>
           </div>
         </div>
+        <SeriesResultBanner status={series.status} standings={standings} />
         {series.status === "COMPLETED" && (
           <PlayerAwardManager
             scope="series"
