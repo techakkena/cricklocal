@@ -8,6 +8,7 @@ import com.cricklocal.service.PlayerDataScopeService;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -48,9 +49,12 @@ public class LeaderboardController {
 
 
     @GetMapping("/details")
-    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LEADERBOARDS', T(com.cricklocal.entity.PermissionAction).VIEW)")
-    public LeaderboardDetailsResponse getDetailedStatistics(Authentication authentication) {
-        LeaderboardDetailsResponse response = leaderboardService.getDetailedStatistics();
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'LEADERBOARDS', T(com.cricklocal.entity.PermissionAction).VIEW) and (#seriesId == null or (@permissionAuthorizationService.isAllowed(authentication, 'SERIES', T(com.cricklocal.entity.PermissionAction).VIEW) and @playerDataScopeService.canAccessSeries(#seriesId, authentication)))")
+    public LeaderboardDetailsResponse getDetailedStatistics(
+            @RequestParam(required = false) Long seriesId,
+            Authentication authentication) {
+        LeaderboardDetailsResponse response =
+                leaderboardService.getDetailedStatistics(seriesId);
         if (!playerDataScopeService.isWorkspaceScopedUser(authentication)) {
             return response;
         }
