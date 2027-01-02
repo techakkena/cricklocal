@@ -1229,7 +1229,6 @@ export default function SeriesDetails() {
           </p>
         )}
       </div>
-      </div>
     </>
   );
 }

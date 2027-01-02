@@ -521,7 +521,6 @@ export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind 
             <StatisticsSection key={category} category={category} entries={filteredEntries} />
           ))}
       </div>
-      </div>
     </>
   );
 }
