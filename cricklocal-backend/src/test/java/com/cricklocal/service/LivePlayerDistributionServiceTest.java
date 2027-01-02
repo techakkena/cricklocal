@@ -81,6 +81,9 @@ class LivePlayerDistributionServiceTest {
         assertEquals(1, response.getPicks().size());
         assertEquals("Sample Batter", response.getPicks().get(0).getPlayerName());
         assertEquals("A", response.getPicks().get(0).getSide());
+        assertEquals(1, response.getRemainingPlayers().size());
+        assertEquals("Sample Unpicked", response.getRemainingPlayers().get(0).getPlayerName());
+        assertEquals("BOWLER", response.getRemainingPlayers().get(0).getCategory());
 
         assertFalse(java.util.Arrays.stream(
                         response.getPicks().get(0).getClass().getMethods())
@@ -88,6 +91,9 @@ class LivePlayerDistributionServiceTest {
         assertFalse(java.util.Arrays.stream(
                         response.getPicks().get(0).getClass().getMethods())
                 .anyMatch(method -> method.getName().equals("getTeamId")));
+        assertFalse(java.util.Arrays.stream(
+                        response.getRemainingPlayers().get(0).getClass().getMethods())
+                .anyMatch(method -> method.getName().equals("getPlayerId")));
     }
 
     @Test
@@ -161,6 +167,13 @@ class LivePlayerDistributionServiceTest {
             pick.setCategory("BATSMAN");
             pick.setJerseyNumber(7);
             snapshot.setPicks(List.of(pick));
+
+            LivePlayerDistributionRemainingPlayerRequest remaining =
+                    new LivePlayerDistributionRemainingPlayerRequest();
+            remaining.setPlayerId(41L);
+            remaining.setPlayerName("Sample Unpicked");
+            remaining.setCategory("BOWLER");
+            snapshot.setRemainingPlayers(List.of(remaining));
             return snapshot;
         }
 
