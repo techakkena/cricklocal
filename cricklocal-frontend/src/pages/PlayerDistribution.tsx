@@ -83,10 +83,10 @@ export default function PlayerDistribution() {
   const [nextPlayerId, setNextPlayerId] = useState("");
   const [playerSearch, setPlayerSearch] = useState("");
   const [distributionListView, setDistributionListView] = useState<
-    "UNSELECTED" | "ALL"
-  >("UNSELECTED");
+    "UNREGISTERED" | "ALL"
+  >("UNREGISTERED");
   const [isDistributionListExpanded, setIsDistributionListExpanded] =
-    useState(true);
+    useState(false);
   const [loading, setLoading] = useState(true);
   const [rostersLoading, setRostersLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -408,57 +408,38 @@ export default function PlayerDistribution() {
     picks,
   ]);
 
-  const distributionListPlayers = useMemo(() => {
-    const assignedPlayers = [
-      ...teamPlayerLists.teamAPlayers.map((player) => ({
-        playerId: player.playerId,
-        playerName: player.playerName,
-        category: player.category,
-        jerseyNumber: player.jerseyNumber,
-        captain: player.captain,
-        assignedTeam: teamA?.teamName || "Team A",
-        isSelected: true,
-      })),
-      ...teamPlayerLists.teamBPlayers.map((player) => ({
-        playerId: player.playerId,
-        playerName: player.playerName,
-        category: player.category,
-        jerseyNumber: player.jerseyNumber,
-        captain: player.captain,
-        assignedTeam: teamB?.teamName || "Team B",
-        isSelected: true,
-      })),
-    ];
-    const assignedPlayerIds = new Set(
-      assignedPlayers.map((player) => player.playerId),
-    );
-    const unselectedPlayers = remainingPlayers
-      .filter((player) => !assignedPlayerIds.has(player.id))
-      .map((player) => ({
-        playerId: player.id,
-        playerName: player.displayName,
-        category: categoryLabel(player.role),
-        jerseyNumber: 0,
-        captain: false,
-        assignedTeam: "",
-        isSelected: false,
-      }));
-
-    return [...assignedPlayers, ...unselectedPlayers].sort((left, right) => {
-      if (left.isSelected !== right.isSelected) {
-        return left.isSelected ? -1 : 1;
-      }
-      if (left.assignedTeam !== right.assignedTeam) {
-        return left.assignedTeam.localeCompare(right.assignedTeam);
-      }
-      return left.playerName.localeCompare(right.playerName);
-    });
-  }, [teamPlayerLists, teamA?.teamName, teamB?.teamName, remainingPlayers]);
+  // PlayerResponse.teams is populated from active team memberships by the
+  // backend. Use it for registration status across every team, not just the
+  // two teams selected for the current series.
+  const distributionListPlayers = useMemo(
+    () =>
+      players
+        .filter((player) => player.active)
+        .map((player) => {
+          const registeredTeams = (player.teams ?? [])
+            .map((team) => team.teamName)
+            .filter(Boolean);
+          return {
+            playerId: player.id,
+            playerName: player.displayName,
+            category: categoryLabel(player.role),
+            registeredTeams,
+            isRegistered: registeredTeams.length > 0,
+          };
+        })
+        .sort((left, right) => {
+          if (left.isRegistered !== right.isRegistered) {
+            return left.isRegistered ? -1 : 1;
+          }
+          return left.playerName.localeCompare(right.playerName);
+        }),
+    [players],
+  );
 
   const visibleDistributionPlayers =
     distributionListView === "ALL"
       ? distributionListPlayers
-      : distributionListPlayers.filter((player) => !player.isSelected);
+      : distributionListPlayers.filter((player) => !player.isRegistered);
 
   const nextPickSide: DraftSide =
     picks.length % 2 === 0
@@ -1490,10 +1471,10 @@ export default function PlayerDistribution() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">
-              Players yet to be picked
+              Player registration
             </h2>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Switch between players not yet selected and the complete Team A, Team B and unselected player list.
+              View only players without an active team membership, or include every active player and their registered teams.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1508,30 +1489,28 @@ export default function PlayerDistribution() {
               value={distributionListView}
               onChange={(event) =>
                 setDistributionListView(
-                  event.target.value as "UNSELECTED" | "ALL",
+                  event.target.value as "UNREGISTERED" | "ALL",
                 )
               }
               className={inputClass + " h-10 w-auto min-w-[190px]"}
             >
-              <option value="UNSELECTED">Only not yet selected</option>
+              <option value="UNREGISTERED">Unregistered players</option>
               <option value="ALL">All players</option>
             </select>
-            {visibleDistributionPlayers.length > 0 && (
-              <button
-                type="button"
-                aria-expanded={isDistributionListExpanded}
-                aria-controls="admin-distribution-players-list"
-                onClick={() =>
-                  setIsDistributionListExpanded((expanded) => !expanded)
-                }
-                className={secondaryButtonClass}
-              >
-                {isDistributionListExpanded ? "Close View" : "Open View"}
-              </button>
-            )}
+            <button
+              type="button"
+              aria-expanded={isDistributionListExpanded}
+              aria-controls="admin-distribution-players-list"
+              onClick={() =>
+                setIsDistributionListExpanded((expanded) => !expanded)
+              }
+              className={secondaryButtonClass}
+            >
+              {isDistributionListExpanded ? "Close View" : "Open View"}
+            </button>
             <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
               {visibleDistributionPlayers.length}{" "}
-              {distributionListView === "ALL" ? "total" : "remaining"}
+              {distributionListView === "ALL" ? "total players" : "unregistered"}
             </span>
           </div>
         </div>
@@ -1539,8 +1518,8 @@ export default function PlayerDistribution() {
         {visibleDistributionPlayers.length === 0 ? (
           <div className="mt-4 rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-400 dark:border-gray-700">
             {distributionListView === "ALL"
-              ? "No active players are available for this distribution."
-              : "All available players have been selected for the two teams."}
+              ? "No active players are available."
+              : "All active players are registered with a team."}
           </div>
         ) : isDistributionListExpanded ? (
           <ul
@@ -1556,34 +1535,26 @@ export default function PlayerDistribution() {
                   {index + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
-                      {player.playerName}
-                    </p>
-                    {player.captain && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
-                        Captain
-                      </span>
-                    )}
-                  </div>
+                  <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
+                    {player.playerName}
+                  </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     {player.category}
                   </p>
                 </div>
-                <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
-                  <span
-                    className={
-                      "max-w-[140px] truncate rounded-full px-2 py-1 text-[10px] font-semibold uppercase " +
-                      (player.isSelected
-                        ? "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-300"
-                        : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300")
-                    }
-                  >
-                    {player.assignedTeam || "Not selected"}
-                  </span>
-                  {player.jerseyNumber > 0 && (
-                    <span className="text-[10px] font-bold tabular-nums text-gray-500 dark:text-gray-400">
-                      #{player.jerseyNumber}
+                <div className="ml-auto flex max-w-[45%] shrink-0 flex-col items-end gap-1">
+                  {player.isRegistered ? (
+                    <>
+                      <span className="rounded-full bg-green-50 px-2 py-1 text-[10px] font-semibold uppercase text-green-700 dark:bg-green-500/10 dark:text-green-300">
+                        Registered
+                      </span>
+                      <p className="text-right text-[10px] text-gray-500 dark:text-gray-400">
+                        {player.registeredTeams.join(", ")}
+                      </p>
+                    </>
+                  ) : (
+                    <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold uppercase text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                      Not registered
                     </span>
                   )}
                 </div>
