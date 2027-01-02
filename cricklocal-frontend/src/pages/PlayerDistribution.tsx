@@ -468,7 +468,7 @@ export default function PlayerDistribution() {
 
   useEffect(() => {
     const token = liveAccess?.active ? liveAccess.accessToken : null;
-    if (!canManageLiveLink || !token || loading) return;
+    if (!canManageLiveLink || !token || loading || rostersLoading) return;
 
     const timeoutId = window.setTimeout(() => {
       updateLivePlayerDistribution(token, liveSnapshot)
@@ -488,7 +488,7 @@ export default function PlayerDistribution() {
     }, 500);
 
     return () => window.clearTimeout(timeoutId);
-  }, [canManageLiveLink, liveAccess?.active, liveAccess?.accessToken, loading, liveSnapshot]);
+  }, [canManageLiveLink, liveAccess?.active, liveAccess?.accessToken, loading, rostersLoading, liveSnapshot]);
 
   const nextJerseyNumber = useCallback(
     (targetTeamId: number, side: DraftSide, includePicks: DraftPick[]) => {
@@ -559,7 +559,7 @@ export default function PlayerDistribution() {
   };
 
   const handleStartLiveLink = async () => {
-    if (!canManageLiveLink) return;
+    if (!canManageLiveLink || rostersLoading) return;
     setLiveLinkBusy(true);
     setLiveLinkError("");
     setLiveLinkMessage("");
@@ -1019,7 +1019,7 @@ export default function PlayerDistribution() {
                 )}
               </div>
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                Share a read-only link so spectators can follow team selections as the draft progresses.
+                Share a read-only link so spectators can see both team squads and players still available as the draft progresses.
               </p>
               {liveAccess?.active && liveAccess.accessToken && (
                 <p className="mt-2 break-all text-xs text-gray-500 dark:text-gray-400">
@@ -1062,15 +1062,15 @@ export default function PlayerDistribution() {
                   type="button"
                   className={primaryButtonClass}
                   onClick={handleStartLiveLink}
-                  disabled={liveLinkBusy || !selectedSeriesId || !teamAId || !teamBId || !selectedCaptainAId || !selectedCaptainBId}
+                  disabled={liveLinkBusy || rostersLoading || !selectedSeriesId || !teamAId || !teamBId || !selectedCaptainAId || !selectedCaptainBId}
                 >
-                  {liveLinkBusy ? "Creating link..." : "Start live link"}
+                  {liveLinkBusy ? "Creating link..." : rostersLoading ? "Loading rosters..." : "Start live link"}
                 </button>
               )}
             </div>
           </div>
           <p className="mt-3 text-[11px] text-gray-400">
-            The link is public to anyone who has it. It shows team names, captains, pick order, player names, categories and jersey numbers only. It can be revoked here at any time.
+            The link is public to anyone who has it. It shows both current team squads and the remaining available players. Public data contains display names, categories, captain labels and jersey numbers only; player IDs and pick history are not shared. The link can be revoked here at any time.
           </p>
         </section>
       )}
