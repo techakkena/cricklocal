@@ -82,6 +82,11 @@ export default function PlayerDistribution() {
   const [picks, setPicks] = useState<DraftPick[]>([]);
   const [nextPlayerId, setNextPlayerId] = useState("");
   const [playerSearch, setPlayerSearch] = useState("");
+  const [distributionListView, setDistributionListView] = useState<
+    "UNSELECTED" | "ALL"
+  >("UNSELECTED");
+  const [isDistributionListExpanded, setIsDistributionListExpanded] =
+    useState(true);
   const [loading, setLoading] = useState(true);
   const [rostersLoading, setRostersLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -402,6 +407,58 @@ export default function PlayerDistribution() {
     playersById,
     picks,
   ]);
+
+  const distributionListPlayers = useMemo(() => {
+    const assignedPlayers = [
+      ...teamPlayerLists.teamAPlayers.map((player) => ({
+        playerId: player.playerId,
+        playerName: player.playerName,
+        category: player.category,
+        jerseyNumber: player.jerseyNumber,
+        captain: player.captain,
+        assignedTeam: teamA?.teamName || "Team A",
+        isSelected: true,
+      })),
+      ...teamPlayerLists.teamBPlayers.map((player) => ({
+        playerId: player.playerId,
+        playerName: player.playerName,
+        category: player.category,
+        jerseyNumber: player.jerseyNumber,
+        captain: player.captain,
+        assignedTeam: teamB?.teamName || "Team B",
+        isSelected: true,
+      })),
+    ];
+    const assignedPlayerIds = new Set(
+      assignedPlayers.map((player) => player.playerId),
+    );
+    const unselectedPlayers = remainingPlayers
+      .filter((player) => !assignedPlayerIds.has(player.id))
+      .map((player) => ({
+        playerId: player.id,
+        playerName: player.displayName,
+        category: categoryLabel(player.role),
+        jerseyNumber: 0,
+        captain: false,
+        assignedTeam: "",
+        isSelected: false,
+      }));
+
+    return [...assignedPlayers, ...unselectedPlayers].sort((left, right) => {
+      if (left.isSelected !== right.isSelected) {
+        return left.isSelected ? -1 : 1;
+      }
+      if (left.assignedTeam !== right.assignedTeam) {
+        return left.assignedTeam.localeCompare(right.assignedTeam);
+      }
+      return left.playerName.localeCompare(right.playerName);
+    });
+  }, [teamPlayerLists, teamA?.teamName, teamB?.teamName, remainingPlayers]);
+
+  const visibleDistributionPlayers =
+    distributionListView === "ALL"
+      ? distributionListPlayers
+      : distributionListPlayers.filter((player) => !player.isSelected);
 
   const nextPickSide: DraftSide =
     picks.length % 2 === 0
@@ -1427,6 +1484,120 @@ export default function PlayerDistribution() {
           {renderTeamRoster("A")}
           {renderTeamRoster("B")}
         </div>
+      </section>
+
+      <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">
+              Players yet to be picked
+            </h2>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Switch between players not yet selected and the complete Team A, Team B and unselected player list.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="admin-player-distribution-list-filter"
+              className="text-xs font-semibold text-gray-600 dark:text-gray-300"
+            >
+              Show
+            </label>
+            <select
+              id="admin-player-distribution-list-filter"
+              value={distributionListView}
+              onChange={(event) =>
+                setDistributionListView(
+                  event.target.value as "UNSELECTED" | "ALL",
+                )
+              }
+              className={inputClass + " h-10 w-auto min-w-[190px]"}
+            >
+              <option value="UNSELECTED">Only not yet selected</option>
+              <option value="ALL">All players</option>
+            </select>
+            {visibleDistributionPlayers.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={isDistributionListExpanded}
+                aria-controls="admin-distribution-players-list"
+                onClick={() =>
+                  setIsDistributionListExpanded((expanded) => !expanded)
+                }
+                className={secondaryButtonClass}
+              >
+                {isDistributionListExpanded ? "Close View" : "Open View"}
+              </button>
+            )}
+            <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+              {visibleDistributionPlayers.length}{" "}
+              {distributionListView === "ALL" ? "total" : "remaining"}
+            </span>
+          </div>
+        </div>
+
+        {visibleDistributionPlayers.length === 0 ? (
+          <div className="mt-4 rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-400 dark:border-gray-700">
+            {distributionListView === "ALL"
+              ? "No active players are available for this distribution."
+              : "All available players have been selected for the two teams."}
+          </div>
+        ) : isDistributionListExpanded ? (
+          <ul
+            id="admin-distribution-players-list"
+            className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {visibleDistributionPlayers.map((player, index) => (
+              <li
+                key={player.playerId}
+                className="flex min-w-0 items-center gap-3 rounded-lg border border-gray-100 px-3 py-3 dark:border-gray-800"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                  {index + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
+                      {player.playerName}
+                    </p>
+                    {player.captain && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                        Captain
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {player.category}
+                  </p>
+                </div>
+                <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
+                  <span
+                    className={
+                      "max-w-[140px] truncate rounded-full px-2 py-1 text-[10px] font-semibold uppercase " +
+                      (player.isSelected
+                        ? "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-300"
+                        : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300")
+                    }
+                  >
+                    {player.assignedTeam || "Not selected"}
+                  </span>
+                  {player.jerseyNumber > 0 && (
+                    <span className="text-[10px] font-bold tabular-nums text-gray-500 dark:text-gray-400">
+                      #{player.jerseyNumber}
+                    </span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p
+            id="admin-distribution-players-list"
+            className="mt-4 rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-500 dark:bg-gray-800/60 dark:text-gray-400"
+          >
+            Player list is hidden. Select Open View to display the players.
+          </p>
+        )}
       </section>
 
       <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
