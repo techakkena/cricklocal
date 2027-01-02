@@ -335,29 +335,6 @@ export default function PlayerDistribution() {
     selectedCaptainBId,
   ]);
 
-  // The public link's remaining-player list is specifically the active
-  // players with no active team membership anywhere in this workspace.
-  // Exclude captains and staged picks because they already appear in a team
-  // roster preview on the public page.
-  const publicUnregisteredPlayers = useMemo(() => {
-    const captainIds = new Set(
-      [selectedCaptainAId, selectedCaptainBId].filter(
-        (id): id is number => id !== null,
-      ),
-    );
-    const pickedIds = new Set(picks.map((pick) => pick.playerId));
-
-    return players
-      .filter(
-        (player) =>
-          player.active &&
-          (player.teams?.length ?? 0) === 0 &&
-          !captainIds.has(player.id) &&
-          !pickedIds.has(player.id),
-      )
-      .sort((left, right) => left.displayName.localeCompare(right.displayName));
-  }, [players, picks, selectedCaptainAId, selectedCaptainBId]);
-
   const availablePlayers = useMemo(
     () =>
       remainingPlayers.filter((player) =>
@@ -500,6 +477,7 @@ export default function PlayerDistribution() {
     nextPickSide,
     status: distributionApplied ? "COMPLETED" : "LIVE",
     playerListView: distributionListView,
+    totalPlayerCount: players.length,
     picks: picks.map((pick) => ({
       pickNumber: pick.pickNumber,
       side: pick.side,
@@ -509,10 +487,11 @@ export default function PlayerDistribution() {
       category: pick.category,
       jerseyNumber: pick.jerseyNumber,
     })),
-    remainingPlayers: publicUnregisteredPlayers.map((player) => ({
-      playerId: player.id,
-      playerName: player.displayName,
-      category: categoryLabel(player.role),
+    remainingPlayers: visibleDistributionPlayers.map((player) => ({
+      playerId: player.playerId,
+      playerName: player.playerName,
+      category: player.category,
+      teamNames: player.registeredTeams,
     })),
     teamAPlayers: teamPlayerLists.teamAPlayers,
     teamBPlayers: teamPlayerLists.teamBPlayers,
@@ -530,8 +509,9 @@ export default function PlayerDistribution() {
     nextPickSide,
     distributionApplied,
     distributionListView,
+    players.length,
     picks,
-    publicUnregisteredPlayers,
+    visibleDistributionPlayers,
     teamPlayerLists,
   ]);
 
