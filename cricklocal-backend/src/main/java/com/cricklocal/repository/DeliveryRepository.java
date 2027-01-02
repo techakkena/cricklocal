@@ -57,4 +57,19 @@ public interface DeliveryRepository
             @Param("status") MatchStatus status
     );
 
+    @Query("""
+            select d
+            from Delivery d
+            join fetch d.innings i
+            join fetch i.match m
+            join fetch d.batter b
+            join fetch d.bowler bw
+            where m.status = :status
+            and m.series.id = :seriesId
+            """)
+    List<Delivery> findSeriesCompletedMatchDeliveries(
+            @Param("status") MatchStatus status,
+            @Param("seriesId") Long seriesId
+    );
+
 }
