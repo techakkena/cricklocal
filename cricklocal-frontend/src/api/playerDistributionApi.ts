@@ -63,14 +63,6 @@ export interface LivePlayerDistributionAccessResponse {
   snapshot: LivePlayerDistributionSnapshot | null;
 }
 
-export interface PublicLivePlayerDistributionPick {
-  pickNumber: number;
-  side: "A" | "B";
-  playerName: string;
-  category: string;
-  jerseyNumber: number;
-}
-
 export interface PublicLivePlayerDistributionResponse extends Omit<
   LivePlayerDistributionSnapshot,
   "seriesId" | "teamAId" | "teamBId" | "captainAId" | "captainBId" | "picks" | "teamAPlayers" | "teamBPlayers" | "remainingPlayers"
