@@ -744,9 +744,11 @@ export default function PublicSeriesDisplay() {
                                 </span>
                               </div>
 
-                              <span className="shrink-0 rounded-md bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-600">
-                                #{player.jerseyNumber}
-                              </span>
+                              {player.jerseyNumber != null && (
+                                <span className="shrink-0 rounded-md bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-600">
+                                  #{player.jerseyNumber}
+                                </span>
+                              )}
                             </div>
                           ))}
                         </div>
