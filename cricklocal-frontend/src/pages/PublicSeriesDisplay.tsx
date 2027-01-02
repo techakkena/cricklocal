@@ -876,7 +876,7 @@ export default function PublicSeriesDisplay() {
                 <PlannedFixtureCard
                   key={`fixture-${fixture.id}`}
                   fixture={fixture}
-                  seriesTeams={series.teams ?? []}
+                  seriesTeams={publicSeriesTeams}
                 />
               ))}
             </div>
@@ -903,7 +903,7 @@ export default function PublicSeriesDisplay() {
                 key={`match-${match.id}`}
                 match={match}
                 displayToken={token}
-                seriesTeams={series.teams ?? []}
+                seriesTeams={publicSeriesTeams}
               />
             ))
           )}
