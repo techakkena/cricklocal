@@ -53,6 +53,11 @@ public class LivePlayerDistributionSnapshotRequest {
     @Valid
     private List<LivePlayerDistributionPickResponse> picks = new ArrayList<>();
 
+    @NotNull
+    @Size(max = 500)
+    @Valid
+    private List<LivePlayerDistributionRemainingPlayerRequest> remainingPlayers = new ArrayList<>();
+
     public Long getSeriesId() { return seriesId; }
     public void setSeriesId(Long seriesId) { this.seriesId = seriesId; }
     public Long getTeamAId() { return teamAId; }
@@ -81,4 +86,6 @@ public class LivePlayerDistributionSnapshotRequest {
     public void setStatus(String status) { this.status = status; }
     public List<LivePlayerDistributionPickResponse> getPicks() { return picks; }
     public void setPicks(List<LivePlayerDistributionPickResponse> picks) { this.picks = picks; }
+    public List<LivePlayerDistributionRemainingPlayerRequest> getRemainingPlayers() { return remainingPlayers; }
+    public void setRemainingPlayers(List<LivePlayerDistributionRemainingPlayerRequest> remainingPlayers) { this.remainingPlayers = remainingPlayers; }
 }
