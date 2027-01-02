@@ -154,7 +154,7 @@ public class LivePlayerDistributionService {
             return objectMapper.readValue(
                     snapshotJson,
                     LivePlayerDistributionSnapshotRequest.class);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException(
                     "Live player distribution data could not be read");
         }
