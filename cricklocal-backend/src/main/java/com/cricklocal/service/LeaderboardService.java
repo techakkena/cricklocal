@@ -155,10 +155,19 @@ public class LeaderboardService {
 
     @Transactional(readOnly = true)
     public LeaderboardDetailsResponse getDetailedStatistics() {
+        return getDetailedStatistics(null);
+    }
+
+    @Transactional(readOnly = true)
+    public LeaderboardDetailsResponse getDetailedStatistics(Long seriesId) {
         Map<Long, PlayerStatsAccumulator> accumulators = new HashMap<>();
 
-        for (BattingInnings row :
-                battingInningsRepository.findAllCompletedMatchBatting(MatchStatus.COMPLETED)) {
+        List<BattingInnings> battingRows = seriesId == null
+                ? battingInningsRepository.findAllCompletedMatchBatting(MatchStatus.COMPLETED)
+                : battingInningsRepository.findSeriesCompletedMatchBatting(
+                        MatchStatus.COMPLETED, seriesId);
+
+        for (BattingInnings row : battingRows) {
             Player player = row.getPlayer();
             PlayerStatsAccumulator stats = getOrCreate(accumulators, player);
             Long matchId = row.getInnings().getMatch().getId();
@@ -181,8 +190,12 @@ public class LeaderboardService {
             }
         }
 
-        for (BowlingInnings row :
-                bowlingInningsRepository.findAllCompletedMatchBowling(MatchStatus.COMPLETED)) {
+        List<BowlingInnings> bowlingRows = seriesId == null
+                ? bowlingInningsRepository.findAllCompletedMatchBowling(MatchStatus.COMPLETED)
+                : bowlingInningsRepository.findSeriesCompletedMatchBowling(
+                        MatchStatus.COMPLETED, seriesId);
+
+        for (BowlingInnings row : bowlingRows) {
             Player player = row.getPlayer();
             PlayerStatsAccumulator stats = getOrCreate(accumulators, player);
             Long matchId = row.getInnings().getMatch().getId();
@@ -201,8 +214,12 @@ public class LeaderboardService {
             stats.noBalls += value(row.getNoBalls());
         }
 
-        for (Delivery delivery :
-                deliveryRepository.findCompletedMatchDeliveries(MatchStatus.COMPLETED)) {
+        List<Delivery> completedDeliveries = seriesId == null
+                ? deliveryRepository.findCompletedMatchDeliveries(MatchStatus.COMPLETED)
+                : deliveryRepository.findSeriesCompletedMatchDeliveries(
+                        MatchStatus.COMPLETED, seriesId);
+
+        for (Delivery delivery : completedDeliveries) {
             Player batter = delivery.getBatter();
             if (batter != null) {
                 PlayerStatsAccumulator battingStats = getOrCreate(accumulators, batter);
@@ -229,8 +246,12 @@ public class LeaderboardService {
             }
         }
 
-        for (FieldingEvent event :
-                fieldingEventRepository.findAllCompletedMatchFielding(MatchStatus.COMPLETED)) {
+        List<FieldingEvent> fieldingEvents = seriesId == null
+                ? fieldingEventRepository.findAllCompletedMatchFielding(MatchStatus.COMPLETED)
+                : fieldingEventRepository.findSeriesCompletedMatchFielding(
+                        MatchStatus.COMPLETED, seriesId);
+
+        for (FieldingEvent event : fieldingEvents) {
             Player fielder = event.getFielder();
             if (fielder == null) {
                 continue;
