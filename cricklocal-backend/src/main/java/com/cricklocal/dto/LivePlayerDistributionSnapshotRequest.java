@@ -48,6 +48,9 @@ public class LivePlayerDistributionSnapshotRequest {
     @Size(max = 40)
     private String status = "LIVE";
 
+    @Size(max = 20)
+    private String playerListView = "UNREGISTERED";
+
     @NotNull
     @Size(max = 200)
     @Valid
@@ -94,6 +97,8 @@ public class LivePlayerDistributionSnapshotRequest {
     public void setNextPickSide(String nextPickSide) { this.nextPickSide = nextPickSide; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getPlayerListView() { return playerListView; }
+    public void setPlayerListView(String playerListView) { this.playerListView = playerListView; }
     public List<LivePlayerDistributionPickResponse> getPicks() { return picks; }
     public void setPicks(List<LivePlayerDistributionPickResponse> picks) { this.picks = picks; }
     public List<LivePlayerDistributionRemainingPlayerRequest> getRemainingPlayers() { return remainingPlayers; }
