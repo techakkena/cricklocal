@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
 import PrintReportButton from "../components/common/PrintReportButton";
+import SeriesResultBanner from "../components/common/SeriesResultBanner";
 import PlayerAwardManager from "../components/PlayerAwardManager";
 import Badge from "../components/ui/badge/Badge";
 import {
@@ -730,6 +731,7 @@ export default function SeriesDetails() {
       </div>
 
       <div className="cricklocal-print-root space-y-6">
+        <SeriesResultBanner status={series.status} standings={standings} />
         <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
