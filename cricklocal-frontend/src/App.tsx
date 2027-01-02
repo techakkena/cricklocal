@@ -23,6 +23,7 @@ import Players from "./pages/Players";
 import PlayerRegistrations from "./pages/PlayerRegistrations";
 import Series from "./pages/Series";
 import SeriesDetails from "./pages/SeriesDetails";
+import SeriesPlayerDraft from "./pages/SeriesPlayerDraft";
 import SeriesDiscovery from "./pages/SeriesDiscovery";
 import Matches from "./pages/Matches";
 import {
@@ -252,6 +253,14 @@ function AppContent() {
           element={withViewPermission("SERIES", <Series />)}
         />
         <Route path="/series/explore" element={<SeriesDiscovery />} />
+        <Route
+          path="/series/:seriesId/player-draft"
+          element={
+            <PermissionRoute requirements={[{ moduleKey: "SERIES" }]}>
+              <SeriesPlayerDraft />
+            </PermissionRoute>
+          }
+        />
         <Route
           path="/series/:seriesId"
           element={

@@ -576,6 +576,16 @@ export default function Series() {
                               Manage Draw
                             </button>
                           )}
+                          {canEditSeries &&
+                          (item.status === "PLANNED" || item.status === "LIVE") &&
+                          item.teams.length >= 2 && (
+                            <Link
+                              to={`/series/${item.id}/player-draft`}
+                              className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs font-semibold text-green-700 hover:bg-green-100 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-400"
+                            >
+                              Player Distribution
+                            </Link>
+                          )}
                           {canEditSeries && item.status !== "CANCELLED" && (
                             <button
                               type="button"

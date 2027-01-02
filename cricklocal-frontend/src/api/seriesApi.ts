@@ -180,8 +180,9 @@ export function getPublicSeriesDetails(
 export interface PublicTeamSquadPlayerResponse {
   playerId: number;
   displayName: string;
-  jerseyNumber: number;
+  jerseyNumber: number | null;
   captain: boolean;
+  category: string;
 }
 
 export function getPublicTeamSquad(
@@ -401,5 +402,109 @@ export function confirmFixtureDrawSelection(
   return apiPost<SeriesFixtureResponse>(
     `/api/series/${seriesId}/fixtures/${fixtureId}/slots/${slotId}/confirm-draw`,
     { drawPoolOptionId },
+  );
+}
+
+
+export interface SeriesPlayerDraftPlayer {
+  playerId: number;
+  playerName: string;
+  category: string;
+  jerseyNumber: number | null;
+  captain: boolean;
+}
+
+export interface SeriesPlayerDraftTeam {
+  teamId: number;
+  teamName: string;
+  shortName: string;
+  captainName: string;
+  playerCount: number;
+  playersPerTeam: number;
+  players: SeriesPlayerDraftPlayer[];
+}
+
+export interface SeriesPlayerDraftPick {
+  pickNumber: number;
+  teamId: number;
+  teamName: string;
+  playerId: number;
+  playerName: string;
+  category: string;
+}
+
+export interface SeriesPlayerDraftResponse {
+  seriesId: number;
+  configured: boolean;
+  finalized: boolean;
+  playersPerTeam: number | null;
+  teamAId: number | null;
+  teamBId: number | null;
+  firstPickTeamId: number | null;
+  nextPickTeamId: number | null;
+  nextPickTeamName: string | null;
+  teams: SeriesPlayerDraftTeam[];
+  availablePlayers: SeriesPlayerDraftPlayer[];
+  picks: SeriesPlayerDraftPick[];
+}
+
+export interface ConfigureSeriesPlayerDraftRequest {
+  teamAId: number;
+  teamBId: number;
+  playersPerTeam: number;
+  firstPickTeamId: number;
+}
+
+export function getSeriesPlayerDraft(
+  seriesId: number,
+): Promise<SeriesPlayerDraftResponse> {
+  return apiGet<SeriesPlayerDraftResponse>(
+    `/api/series/${seriesId}/player-draft`,
+  );
+}
+
+export function configureSeriesPlayerDraft(
+  seriesId: number,
+  request: ConfigureSeriesPlayerDraftRequest,
+): Promise<SeriesPlayerDraftResponse> {
+  return apiPut<SeriesPlayerDraftResponse>(
+    `/api/series/${seriesId}/player-draft`,
+    request,
+  );
+}
+
+export function createSeriesPlayerDraftPick(
+  seriesId: number,
+  teamId: number,
+  playerId: number,
+): Promise<SeriesPlayerDraftResponse> {
+  return apiPost<SeriesPlayerDraftResponse>(
+    `/api/series/${seriesId}/player-draft/picks`,
+    { teamId, playerId },
+  );
+}
+
+export function undoLastSeriesPlayerDraftPick(
+  seriesId: number,
+): Promise<SeriesPlayerDraftResponse> {
+  return apiDelete<SeriesPlayerDraftResponse>(
+    `/api/series/${seriesId}/player-draft/picks/last`,
+  );
+}
+
+export function finalizeSeriesPlayerDraft(
+  seriesId: number,
+): Promise<SeriesPlayerDraftResponse> {
+  return apiPost<SeriesPlayerDraftResponse>(
+    `/api/series/${seriesId}/player-draft/finalize`,
+    {},
+  );
+}
+
+export function getPublicSeriesPlayerDraft(
+  token: string,
+): Promise<SeriesPlayerDraftResponse> {
+  return apiGet<SeriesPlayerDraftResponse>(
+    `/api/series/public/${encodeURIComponent(token)}/player-draft`,
   );
 }
