@@ -122,10 +122,10 @@ public class ScoreOperatorAccessService {
         );
         }
 
-        access.setActive(false);
-        access.setRevokedAt(Instant.now());
-
-        accessRepository.save(access);
+        // Keep the link active after successful validation so another device
+        // can enter the same security code and receive its own session.
+        // The administrator can revoke the link at any time; it also expires
+        // automatically after the configured access window.
 
         return access;
     }
