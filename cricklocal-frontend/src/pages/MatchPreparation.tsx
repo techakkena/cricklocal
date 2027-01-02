@@ -1575,12 +1575,14 @@ export default function MatchPreparation() {
                 )}
               </div>
 
-              <Link
-                to={`/score/match/${numericMatchId}`}
-                className="inline-flex h-11 items-center justify-center rounded-lg bg-success-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-success-700"
-              >
-                Open Live Score
-              </Link>
+              {canViewLiveScoring && (
+                <Link
+                  to={`/score/match/${numericMatchId}`}
+                  className="inline-flex h-11 items-center justify-center rounded-lg bg-success-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-success-700"
+                >
+                  Open Live Score
+                </Link>
+              )}
             </div>
           </div>
         )}
