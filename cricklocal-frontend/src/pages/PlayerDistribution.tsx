@@ -11,6 +11,15 @@ import { getPlayers } from "../api/playersApi";
 import { getSeries } from "../api/seriesApi";
 import type { PlayerResponse, PlayerRole, SeriesResponse } from "../api/types";
 import { usePermissions } from "../context/PermissionContext";
+import { useAuth } from "../context/AuthContext";
+import {
+  getLivePlayerDistributionAccess,
+  startLivePlayerDistribution,
+  updateLivePlayerDistribution,
+  revokeLivePlayerDistribution,
+  type LivePlayerDistributionSnapshot,
+  type LivePlayerDistributionAccessResponse,
+} from "../api/playerDistributionApi";
 
 type DraftSide = "A" | "B";
 
@@ -50,7 +59,10 @@ const secondaryButtonClass =
 
 export default function PlayerDistribution() {
   const { hasPermission, loading: permissionsLoading } = usePermissions();
+  const { user } = useAuth();
   const canEditTeams = hasPermission("TEAMS", "EDIT");
+  const canManageLiveLink =
+    canEditTeams && (user?.role === "ADMIN" || user?.role === "SUPER_ADMIN");
 
   const [series, setSeries] = useState<SeriesResponse[]>([]);
   const [players, setPlayers] = useState<PlayerResponse[]>([]);
@@ -75,6 +87,12 @@ export default function PlayerDistribution() {
   const [distributionApplied, setDistributionApplied] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [liveAccess, setLiveAccess] =
+    useState<LivePlayerDistributionAccessResponse | null>(null);
+  const [hasRestoredLiveDraft, setHasRestoredLiveDraft] = useState(false);
+  const [liveLinkBusy, setLiveLinkBusy] = useState(false);
+  const [liveLinkError, setLiveLinkError] = useState("");
+  const [liveLinkMessage, setLiveLinkMessage] = useState("");
 
   const activeSeries = useMemo(
     () =>
@@ -200,20 +218,59 @@ export default function PlayerDistribution() {
   }, [loadRosters]);
 
   useEffect(() => {
+    if (permissionsLoading || loading || !canManageLiveLink) return;
+    let cancelled = false;
+
+    getLivePlayerDistributionAccess()
+      .then((access) => {
+        if (cancelled) return;
+        setLiveAccess(access);
+
+        const snapshot = access.snapshot;
+        if (access.active && snapshot) {
+          setSelectedSeriesId(snapshot.seriesId);
+          setTeamAId(snapshot.teamAId);
+          setTeamBId(snapshot.teamBId);
+          setCaptainAId(snapshot.captainAId ? String(snapshot.captainAId) : "");
+          setCaptainBId(snapshot.captainBId ? String(snapshot.captainBId) : "");
+          setFirstPickSide(snapshot.firstPickSide);
+          setPicks(snapshot.picks.map((pick) => ({ ...pick })));
+          setDistributionApplied(snapshot.status === "COMPLETED");
+          setHasRestoredLiveDraft(true);
+        }
+      })
+      .catch((loadError) => {
+        if (!cancelled) {
+          setLiveLinkError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Unable to load the live distribution link.",
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [permissionsLoading, loading, canManageLiveLink]);
+
+  useEffect(() => {
+    if (hasRestoredLiveDraft) return;
     setCaptainAId(
       teamAId && captainsByTeam[teamAId]
         ? String(captainsByTeam[teamAId]?.playerId ?? "")
         : "",
     );
-  }, [teamAId, captainsByTeam]);
+  }, [teamAId, captainsByTeam, hasRestoredLiveDraft]);
 
   useEffect(() => {
+    if (hasRestoredLiveDraft) return;
     setCaptainBId(
       teamBId && captainsByTeam[teamBId]
         ? String(captainsByTeam[teamBId]?.playerId ?? "")
         : "",
     );
-  }, [teamBId, captainsByTeam]);
+  }, [teamBId, captainsByTeam, hasRestoredLiveDraft]);
 
   const isEligibleForTeam = useCallback(
     (playerId: number, teamId: number) => {
@@ -281,6 +338,73 @@ export default function PlayerDistribution() {
   const nextPickTeamName =
     nextPickSide === "A" ? teamA?.teamName : teamB?.teamName;
 
+  const liveSnapshot = useMemo<LivePlayerDistributionSnapshot>(() => ({
+    seriesId: selectedSeriesId,
+    teamAId,
+    teamBId,
+    captainAId: selectedCaptainAId,
+    captainBId: selectedCaptainBId,
+    seriesName: selectedSeries?.name ?? "",
+    teamAName: teamA?.teamName ?? "",
+    teamBName: teamB?.teamName ?? "",
+    captainAName: selectedCaptainAId
+      ? playersById.get(selectedCaptainAId)?.displayName ?? ""
+      : "",
+    captainBName: selectedCaptainBId
+      ? playersById.get(selectedCaptainBId)?.displayName ?? ""
+      : "",
+    firstPickSide,
+    nextPickSide,
+    status: distributionApplied ? "COMPLETED" : "LIVE",
+    picks: picks.map((pick) => ({
+      pickNumber: pick.pickNumber,
+      side: pick.side,
+      teamId: pick.teamId,
+      playerId: pick.playerId,
+      playerName: pick.playerName,
+      category: pick.category,
+      jerseyNumber: pick.jerseyNumber,
+    })),
+  }), [
+    selectedSeriesId,
+    teamAId,
+    teamBId,
+    selectedCaptainAId,
+    selectedCaptainBId,
+    selectedSeries,
+    teamA,
+    teamB,
+    playersById,
+    firstPickSide,
+    nextPickSide,
+    distributionApplied,
+    picks,
+  ]);
+
+  useEffect(() => {
+    const token = liveAccess?.active ? liveAccess.accessToken : null;
+    if (!canManageLiveLink || !token || loading) return;
+
+    const timeoutId = window.setTimeout(() => {
+      updateLivePlayerDistribution(token, liveSnapshot)
+        .then((access) => {
+          setLiveAccess((current) =>
+            current?.accessToken === token ? access : current,
+          );
+          setLiveLinkError("");
+        })
+        .catch((saveError) => {
+          setLiveLinkError(
+            saveError instanceof Error
+              ? saveError.message
+              : "Unable to update the live spectator view.",
+          );
+        });
+    }, 500);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [canManageLiveLink, liveAccess?.active, liveAccess?.accessToken, loading, liveSnapshot]);
+
   const nextJerseyNumber = useCallback(
     (targetTeamId: number, side: DraftSide, includePicks: DraftPick[]) => {
       const used = new Set<number>();
@@ -324,6 +448,7 @@ export default function PlayerDistribution() {
   const handleSeriesChange = (value: string) => {
     const id = Number(value);
     const nextSeries = activeSeries.find((item) => item.id === id);
+    setHasRestoredLiveDraft(false);
     setSelectedSeriesId(Number.isFinite(id) ? id : null);
     setTeamAId(nextSeries?.teams[0]?.teamId ?? null);
     setTeamBId(nextSeries?.teams[1]?.teamId ?? null);
@@ -335,6 +460,7 @@ export default function PlayerDistribution() {
 
   const handleTeamAChange = (value: string) => {
     const id = Number(value);
+    setHasRestoredLiveDraft(false);
     setTeamAId(Number.isFinite(id) ? id : null);
     if (id === teamBId) setTeamBId(null);
     resetDraft();
@@ -342,8 +468,68 @@ export default function PlayerDistribution() {
 
   const handleTeamBChange = (value: string) => {
     const id = Number(value);
+    setHasRestoredLiveDraft(false);
     setTeamBId(Number.isFinite(id) ? id : null);
     resetDraft();
+  };
+
+  const handleStartLiveLink = async () => {
+    if (!canManageLiveLink) return;
+    setLiveLinkBusy(true);
+    setLiveLinkError("");
+    setLiveLinkMessage("");
+    try {
+      const access = await startLivePlayerDistribution(liveSnapshot);
+      setLiveAccess(access);
+      setLiveLinkMessage("Live spectator link created. It will update as you make picks.");
+    } catch (linkError) {
+      setLiveLinkError(
+        linkError instanceof Error
+          ? linkError.message
+          : "Unable to create the live distribution link.",
+      );
+    } finally {
+      setLiveLinkBusy(false);
+    }
+  };
+
+  const handleRevokeLiveLink = async () => {
+    if (!canManageLiveLink) return;
+    setLiveLinkBusy(true);
+    setLiveLinkError("");
+    setLiveLinkMessage("");
+    try {
+      await revokeLivePlayerDistribution();
+      setLiveAccess({
+        active: false,
+        accessToken: null,
+        updatedAt: null,
+        snapshot: null,
+      });
+      setLiveLinkMessage("The live distribution link has been revoked.");
+    } catch (linkError) {
+      setLiveLinkError(
+        linkError instanceof Error
+          ? linkError.message
+          : "Unable to revoke the live distribution link.",
+      );
+    } finally {
+      setLiveLinkBusy(false);
+    }
+  };
+
+  const handleCopyLiveLink = async () => {
+    const token = liveAccess?.accessToken;
+    if (!token) return;
+    const url = window.location.origin +
+      "/player-distribution/live/" + encodeURIComponent(token);
+    try {
+      await navigator.clipboard.writeText(url);
+      setLiveLinkMessage("Live distribution link copied.");
+      setLiveLinkError("");
+    } catch {
+      setLiveLinkError("Clipboard access was unavailable. Copy this link: " + url);
+    }
   };
 
   const handleAddPick = () => {
@@ -731,6 +917,78 @@ export default function PlayerDistribution() {
           A → B → A → B
         </div>
       </div>
+
+      {canManageLiveLink && (
+        <section className="rounded-xl border border-red-200 bg-white p-5 dark:border-red-500/20 dark:bg-white/[0.03]">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className={"h-2.5 w-2.5 rounded-full " + (liveAccess?.active ? "bg-red-500" : "bg-gray-300")} />
+                <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">
+                  Live Distribution Link
+                </h2>
+                {liveAccess?.active && (
+                  <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-600 dark:bg-red-500/10 dark:text-red-400">
+                    Live
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                Share a read-only link so spectators can follow team selections as the draft progresses.
+              </p>
+              {liveAccess?.active && liveAccess.accessToken && (
+                <p className="mt-2 break-all text-xs text-gray-500 dark:text-gray-400">
+                  {window.location.origin}/player-distribution/live/{liveAccess.accessToken}
+                </p>
+              )}
+              {liveLinkError && (
+                <p className="mt-2 text-xs text-error-600 dark:text-error-400">
+                  {liveLinkError}
+                </p>
+              )}
+              {liveLinkMessage && (
+                <p className="mt-2 text-xs text-success-700 dark:text-success-300">
+                  {liveLinkMessage}
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {liveAccess?.active ? (
+                <>
+                  <button
+                    type="button"
+                    className={secondaryButtonClass}
+                    onClick={handleCopyLiveLink}
+                    disabled={liveLinkBusy}
+                  >
+                    Copy live link
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex h-10 items-center justify-center rounded-lg border border-error-300 px-4 text-sm font-medium text-error-600 transition hover:bg-error-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-error-500/30 dark:text-error-400 dark:hover:bg-error-500/10"
+                    onClick={handleRevokeLiveLink}
+                    disabled={liveLinkBusy}
+                  >
+                    {liveLinkBusy ? "Please wait..." : "Revoke link"}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className={primaryButtonClass}
+                  onClick={handleStartLiveLink}
+                  disabled={liveLinkBusy || !selectedSeriesId || !teamAId || !teamBId || !selectedCaptainAId || !selectedCaptainBId}
+                >
+                  {liveLinkBusy ? "Creating link..." : "Start live link"}
+                </button>
+              )}
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] text-gray-400">
+            The link is public to anyone who has it. It shows team names, captains, pick order, player names, categories and jersey numbers only. It can be revoked here at any time.
+          </p>
+        </section>
+      )}
 
       {error && (
         <div className="rounded-xl border border-error-200 bg-error-50 p-4 text-sm text-error-700 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-300">

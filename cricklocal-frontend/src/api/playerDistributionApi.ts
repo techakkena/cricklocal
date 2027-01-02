@@ -1,0 +1,88 @@
+import { apiDelete, apiGet, apiPost, apiPut } from "./apiClient";
+
+export interface LivePlayerDistributionPick {
+  pickNumber: number;
+  side: "A" | "B";
+  teamId: number;
+  playerId: number;
+  playerName: string;
+  category: string;
+  jerseyNumber: number;
+}
+
+export interface LivePlayerDistributionSnapshot {
+  seriesId: number | null;
+  teamAId: number | null;
+  teamBId: number | null;
+  captainAId: number | null;
+  captainBId: number | null;
+  seriesName: string;
+  teamAName: string;
+  teamBName: string;
+  captainAName: string;
+  captainBName: string;
+  firstPickSide: "A" | "B";
+  nextPickSide: "A" | "B";
+  status: "LIVE" | "COMPLETED";
+  picks: LivePlayerDistributionPick[];
+}
+
+export interface LivePlayerDistributionAccessResponse {
+  active: boolean;
+  accessToken: string | null;
+  updatedAt: string | null;
+  snapshot: LivePlayerDistributionSnapshot | null;
+}
+
+export interface PublicLivePlayerDistributionPick {
+  pickNumber: number;
+  side: "A" | "B";
+  playerName: string;
+  category: string;
+  jerseyNumber: number;
+}
+
+export interface PublicLivePlayerDistributionResponse extends Omit<
+  LivePlayerDistributionSnapshot,
+  "seriesId" | "teamAId" | "teamBId" | "captainAId" | "captainBId" | "picks"
+> {
+  picks: PublicLivePlayerDistributionPick[];
+  updatedAt: string;
+}
+
+export function getLivePlayerDistributionAccess(): Promise<LivePlayerDistributionAccessResponse> {
+  return apiGet<LivePlayerDistributionAccessResponse>(
+    "/api/player-distributions/live-access",
+  );
+}
+
+export function startLivePlayerDistribution(
+  snapshot: LivePlayerDistributionSnapshot,
+): Promise<LivePlayerDistributionAccessResponse> {
+  return apiPost<LivePlayerDistributionAccessResponse>(
+    "/api/player-distributions/live-access",
+    snapshot,
+  );
+}
+
+export function updateLivePlayerDistribution(
+  token: string,
+  snapshot: LivePlayerDistributionSnapshot,
+): Promise<LivePlayerDistributionAccessResponse> {
+  return apiPut<LivePlayerDistributionAccessResponse>(
+    "/api/player-distributions/live-access/" + encodeURIComponent(token),
+    snapshot,
+  );
+}
+
+export function revokeLivePlayerDistribution(): Promise<void> {
+  return apiDelete<void>("/api/player-distributions/live-access");
+}
+
+export function getPublicLivePlayerDistribution(
+  token: string,
+): Promise<PublicLivePlayerDistributionResponse> {
+  return apiGet<PublicLivePlayerDistributionResponse>(
+    "/api/public/player-distributions/" + encodeURIComponent(token),
+  );
+}
