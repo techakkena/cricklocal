@@ -122,6 +122,10 @@ export function removePlayerFromTeam(
     );
 }
 
+export function removeAllPlayersFromTeam(teamId: number): Promise<void> {
+  return apiDelete<void>(`/api/teams/${teamId}/players`);
+}
+
 export function setTeamCaptain(
   teamId: number,
   playerId: number,
