@@ -463,6 +463,18 @@ export default function PublicSeriesDisplay() {
     (match) => match.status === "LIVE",
   ).length;
 
+  // Prefer the captain snapshot saved with this series draft. A team may be
+  // reused in a later series with a different captain.
+  const publicSeriesTeams = (series.teams ?? []).map((team) => {
+    const savedDraftTeam = playerDraft?.teams.find(
+      (draftTeam) => draftTeam.teamId === team.teamId,
+    );
+    return {
+      ...team,
+      captainName: savedDraftTeam?.captainName ?? team.captainName,
+    };
+  });
+
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl space-y-6">
@@ -638,13 +650,13 @@ export default function PublicSeriesDisplay() {
               Participating Teams & Captains
             </h2>
             <p className="text-sm text-gray-500">
-              Teams registered in this series and their current captains.
+              Teams and captains saved for this series.
             </p>
           </div>
 
-          {series.teams && series.teams.length > 0 ? (
+          {publicSeriesTeams.length > 0 ? (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {series.teams.map((team) => (
+              {publicSeriesTeams.map((team) => (
                 <div
                   key={team.teamId}
                   className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
@@ -856,7 +868,7 @@ export default function PublicSeriesDisplay() {
                   key={`match-${match.id}`}
                   match={match}
                   displayToken={token}
-                  seriesTeams={series.teams ?? []}
+                  seriesTeams={publicSeriesTeams}
                 />
               ))}
 
