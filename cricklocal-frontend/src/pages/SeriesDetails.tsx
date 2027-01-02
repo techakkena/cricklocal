@@ -1167,7 +1167,7 @@ export default function SeriesDetails() {
                       </th>
                     ))}
                     {canEditSeries && (
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                      <th className="cricklocal-no-print px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                         Action
                       </th>
                     )}
@@ -1186,7 +1186,7 @@ export default function SeriesDetails() {
                       <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{standing.noResults}</td>
                       <td className="px-4 py-3 text-sm font-bold text-gray-900 dark:text-white">{standing.points}</td>
                       {canEditSeries && (
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="cricklocal-no-print whitespace-nowrap px-4 py-3">
                         {series.status !== "COMPLETED" &&
                         series.status !== "CANCELLED" &&
                         !matches.some(
