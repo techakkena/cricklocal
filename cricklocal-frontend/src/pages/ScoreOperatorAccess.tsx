@@ -71,7 +71,7 @@ export default function ScoreOperatorAccess() {
             </h1>
 
             <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              Enter the security code provided by the match administrator.
+              Open this link on the device that will operate the match and enter the six-digit security code. No CricketLocal, Admin or Super Admin login is required.
             </p>
           </div>
 
@@ -113,6 +113,9 @@ export default function ScoreOperatorAccess() {
               {loading ? "Verifying..." : "Enter Live Score"}
             </button>
           </form>
+          <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
+            Only one device can operate this match at a time. Entering the code on another device transfers access and signs out the previous operator session.
+          </p>
         </div>
       </div>
     </div>
