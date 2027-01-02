@@ -237,7 +237,7 @@ export default function PlayerDistribution() {
           left.displayName.localeCompare(right.displayName),
         );
     },
-    [isEligibleForTeam, players],
+    [isEligibleForTeam, picks, players],
   );
 
   const availablePlayers = useMemo(() => {
@@ -588,7 +588,7 @@ export default function PlayerDistribution() {
     );
   }
 
-  if (activeSeries.length === 0) {
+  if (activeSeries.filter((item) => item.teams.length >= 2).length === 0) {
     return (
       <div className="space-y-4">
         <div>
@@ -1018,17 +1018,13 @@ export default function PlayerDistribution() {
                           type="button"
                           className="text-xs font-medium text-error-600 hover:underline disabled:opacity-50 dark:text-error-400"
                           onClick={() => {
-                            setPicks((current) =>
-                              current
-                                .filter((item) => item.pickNumber !== pick.pickNumber)
-                                .map((item, index) => ({ ...item, pickNumber: index + 1 })),
-                            );
+                            setPicks((current) => current.slice(0, -1));
                             setDistributionApplied(false);
                             setSuccess("");
                           }}
-                          disabled={!canEditTeams || saving || distributionApplied}
+                          disabled={!canEditTeams || saving || distributionApplied || pick.pickNumber !== picks.length}
                         >
-                          Remove
+                          Undo last
                         </button>
                       </td>
                     </tr>
