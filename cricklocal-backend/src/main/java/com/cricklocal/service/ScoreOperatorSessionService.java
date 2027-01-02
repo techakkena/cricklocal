@@ -47,10 +47,10 @@ public class ScoreOperatorSessionService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Match not found"));
 
-        // Each successful security-code validation creates a separate
-        // device session. Do not revoke other operators already connected
-        // to this match; link regeneration and administrator revocation
-        // explicitly revoke all existing sessions.
+        // Only one device may operate a match at a time. Re-entering the
+        // security code on another device transfers operator access by
+        // revoking the previous device session before issuing a new one.
+        revokeExistingSessions(matchId);
 
         String rawToken = generateToken();
 
