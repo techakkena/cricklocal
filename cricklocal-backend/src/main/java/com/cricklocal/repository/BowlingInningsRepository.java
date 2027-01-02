@@ -108,4 +108,18 @@ public interface BowlingInningsRepository
             @Param("status") MatchStatus status
     );
 
+    @Query("""
+            select bi
+            from BowlingInnings bi
+            join fetch bi.player p
+            join fetch bi.innings i
+            join fetch i.match m
+            where m.status = :status
+            and m.series.id = :seriesId
+            """)
+    List<BowlingInnings> findSeriesCompletedMatchBowling(
+            @Param("status") MatchStatus status,
+            @Param("seriesId") Long seriesId
+    );
+
 }
