@@ -43,6 +43,30 @@ export interface TeamCaptainResponse {
   active: boolean;
 }
 
+export interface PublicRosterAccessResponse {
+  active: boolean;
+  accessToken: string | null;
+  createdAt: string | null;
+}
+
+export interface PublicRosterPlayerResponse {
+  displayName: string;
+  jerseyNumber: number;
+  captain: boolean;
+}
+
+export interface PublicTeamRosterResponse {
+  teamName: string;
+  shortName: string;
+  city: string | null;
+  players: PublicRosterPlayerResponse[];
+}
+
+export interface PublicWorkspaceRosterResponse {
+  workspaceName: string;
+  teams: PublicTeamRosterResponse[];
+}
+
 export function getTeams(): Promise<TeamResponse[]> {
   return apiGet<TeamResponse[]>("/api/teams");
 }
@@ -88,6 +112,31 @@ export function getTeamCaptain(
 ): Promise<TeamCaptainResponse | null> {
   return apiGet<TeamCaptainResponse | null>(
     `/api/teams/${teamId}/captain`,
+  );
+}
+
+export function getPublicRosterAccess(): Promise<PublicRosterAccessResponse> {
+  return apiGet<PublicRosterAccessResponse>(
+    "/api/teams/public-roster-access",
+  );
+}
+
+export function generatePublicRosterAccess(): Promise<PublicRosterAccessResponse> {
+  return apiPost<PublicRosterAccessResponse>(
+    "/api/teams/public-roster-access",
+    {},
+  );
+}
+
+export function revokePublicRosterAccess(): Promise<void> {
+  return apiDelete<void>("/api/teams/public-roster-access");
+}
+
+export function getPublicWorkspaceRoster(
+  token: string,
+): Promise<PublicWorkspaceRosterResponse> {
+  return apiGet<PublicWorkspaceRosterResponse>(
+    `/api/public/teams/${encodeURIComponent(token)}`,
   );
 }
 

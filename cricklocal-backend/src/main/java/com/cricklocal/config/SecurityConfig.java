@@ -121,7 +121,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/series/public/**",
-                                "/api/public/players/*/photo"
+                                "/api/public/players/*/photo",
+                                "/api/public/teams/*"
                         ).permitAll()
                         // All remaining APIs require authentication
                         .requestMatchers("/api/**").authenticated()

@@ -1,4 +1,5 @@
 import { usePermissions } from "../context/PermissionContext";
+import { useAuth } from "../context/AuthContext";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
@@ -19,6 +20,9 @@ import {
   getTeams,
   getTeamPlayers,
   getTeamCaptain,
+  getPublicRosterAccess,
+  generatePublicRosterAccess,
+  revokePublicRosterAccess,
   addPlayerToTeam,
   updateTeamPlayer,
   removePlayerFromTeam,
@@ -29,6 +33,7 @@ import {
   type TeamImportResponse,
   type TeamRosterPlayerResponse,
   type TeamCaptainResponse,
+  type PublicRosterAccessResponse,
 } from "../api/teamsApi";
 import { getPlayers } from "../api/playersApi";
 import type { PlayerResponse, TeamResponse } from "../api/types";
@@ -48,6 +53,7 @@ function formatCreatedDate(createdAt: string) {
 }
 
 export default function Teams() {
+  const { user } = useAuth();
   const {
     hasPermission,
     loading: permissionsLoading,
@@ -56,8 +62,18 @@ export default function Teams() {
   const canViewTeams = hasPermission("TEAMS", "VIEW");
   const canCreateTeam = hasPermission("TEAMS", "CREATE");
   const canEditTeam = hasPermission("TEAMS", "EDIT");
+  const canSharePublicRoster =
+    canEditTeam && (user?.role === "ADMIN" || user?.role === "SUPER_ADMIN");
   const canDeleteTeam = hasPermission("TEAMS", "DELETE");
   const [teams, setTeams] = useState<TeamResponse[]>([]);
+  const [publicRosterAccess, setPublicRosterAccess] =
+    useState<PublicRosterAccessResponse | null>(null);
+  const [publicRosterAccessLoading, setPublicRosterAccessLoading] =
+    useState(true);
+  const [publicRosterWorking, setPublicRosterWorking] = useState(false);
+  const [publicRosterError, setPublicRosterError] = useState("");
+  const [publicRosterMessage, setPublicRosterMessage] = useState("");
+
   const [editingTeam, setEditingTeam] = useState<TeamResponse | null>(null);
   const [deactivatingTeamId, setDeactivatingTeamId] = useState<number | null>(null);
   const [activatingTeamId, setActivatingTeamId] = useState<number | null>(null);
@@ -129,6 +145,7 @@ export default function Teams() {
     async function loadInitialTeams() {
       if (!canViewTeams) {
         setLoading(false);
+        setPublicRosterAccessLoading(false);
         setError("You do not have permission to view Teams.");
         return;
       }
@@ -142,6 +159,23 @@ export default function Teams() {
         if (!cancelled) {
           setTeams(response);
         }
+
+        if (canSharePublicRoster) {
+          try {
+            const access = await getPublicRosterAccess();
+            if (!cancelled) {
+              setPublicRosterAccess(access);
+            }
+          } catch (accessError) {
+            if (!cancelled) {
+              setPublicRosterError(
+                accessError instanceof Error
+                  ? accessError.message
+                  : "Unable to load public roster sharing settings.",
+              );
+            }
+          }
+        }
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -153,6 +187,7 @@ export default function Teams() {
       } finally {
         if (!cancelled) {
           setLoading(false);
+          setPublicRosterAccessLoading(false);
         }
       }
     }
@@ -162,7 +197,7 @@ export default function Teams() {
     return () => {
       cancelled = true;
     };
-  }, [permissionsLoading, canViewTeams]);
+  }, [permissionsLoading, canViewTeams, canSharePublicRoster]);
 
   async function openPlayersModal(team: TeamResponse) {
     try {
@@ -498,6 +533,72 @@ Their team assignments will be released so you can select a new squad. Player re
     }
   }
 
+
+  async function handleGeneratePublicRosterLink() {
+    try {
+      setPublicRosterWorking(true);
+      setPublicRosterError("");
+      setPublicRosterMessage("");
+      const access = await generatePublicRosterAccess();
+      setPublicRosterAccess(access);
+      setPublicRosterMessage("Public team directory link is ready to share.");
+    } catch (err) {
+      setPublicRosterError(
+        err instanceof Error
+          ? err.message
+          : "Unable to generate the public roster link.",
+      );
+    } finally {
+      setPublicRosterWorking(false);
+    }
+  }
+
+  async function handleCopyPublicRosterLink() {
+    const token = publicRosterAccess?.accessToken;
+    if (!token) return;
+
+    const url = `${window.location.origin}/teams/public/${token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setPublicRosterMessage("Public roster link copied.");
+      setPublicRosterError("");
+    } catch {
+      setPublicRosterMessage(
+        "Copy was blocked by your browser. Select and copy the link from the field.",
+      );
+    }
+  }
+
+  async function handleRevokePublicRosterLink() {
+    if (!publicRosterAccess?.active || publicRosterWorking) return;
+
+    const confirmed = window.confirm(
+      "Revoke the public team directory link? Anyone using the current link will lose access immediately.",
+    );
+    if (!confirmed) return;
+
+    try {
+      setPublicRosterWorking(true);
+      setPublicRosterError("");
+      setPublicRosterMessage("");
+      await revokePublicRosterAccess();
+      setPublicRosterAccess({
+        active: false,
+        accessToken: null,
+        createdAt: publicRosterAccess.createdAt,
+      });
+      setPublicRosterMessage("Public roster link revoked.");
+    } catch (err) {
+      setPublicRosterError(
+        err instanceof Error
+          ? err.message
+          : "Unable to revoke the public roster link.",
+      );
+    } finally {
+      setPublicRosterWorking(false);
+    }
+  }
+
   const assignedPlayerIds = new Set(teamPlayers.map((player) => player.playerId));
   const availablePlayers = allPlayers.filter(
     (player) =>
@@ -814,6 +915,91 @@ Their team assignments will be released so you can select a new squad. Player re
       />
 
       <PageBreadcrumb pageTitle="Teams" />
+
+      {canSharePublicRoster && (
+        <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-white/[0.03]">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-2xl">
+              <h3 className="font-semibold text-gray-800 dark:text-white/90">
+                Public Team & Player Directory
+              </h3>
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                Share one read-only link to display all active teams and their active players. Visitors can see team names and cities, player names, jersey numbers and captain labels only.
+              </p>
+              <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                The link is specific to this workspace and can be revoked at any time.
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {publicRosterAccess?.active && publicRosterAccess.accessToken ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleCopyPublicRosterLink}
+                    disabled={publicRosterWorking}
+                    className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-500 px-4 text-sm font-medium text-white transition hover:bg-brand-600 disabled:opacity-50"
+                  >
+                    Copy Public Link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRevokePublicRosterLink}
+                    disabled={publicRosterWorking}
+                    className="inline-flex h-10 items-center justify-center rounded-lg border border-red-300 px-4 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
+                  >
+                    {publicRosterWorking ? "Please wait..." : "Revoke Link"}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleGeneratePublicRosterLink}
+                  disabled={publicRosterWorking || publicRosterAccessLoading}
+                  className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-500 px-4 text-sm font-medium text-white transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {publicRosterWorking || publicRosterAccessLoading
+                    ? "Loading..."
+                    : "Generate Public Link"}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {publicRosterAccess?.active && publicRosterAccess.accessToken && (
+            <div className="mt-4">
+              <label
+                htmlFor="public-team-roster-link"
+                className="mb-1.5 block text-xs font-medium text-gray-600 dark:text-gray-400"
+              >
+                Public directory URL
+              </label>
+              <input
+                id="public-team-roster-link"
+                type="url"
+                readOnly
+                value={`${window.location.origin}/teams/public/${publicRosterAccess.accessToken}`}
+                onFocus={(event) => event.currentTarget.select()}
+                className="h-10 w-full rounded-lg border border-gray-300 bg-gray-50 px-3 text-sm text-gray-700 outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+              />
+            </div>
+          )}
+
+          {publicRosterAccessLoading && (
+            <p className="mt-3 text-xs text-gray-400">Checking public link status...</p>
+          )}
+          {publicRosterError && (
+            <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
+              {publicRosterError}
+            </p>
+          )}
+          {publicRosterMessage && (
+            <p role="status" className="mt-3 text-sm text-green-700 dark:text-green-400">
+              {publicRosterMessage}
+            </p>
+          )}
+        </section>
+      )}
 
       <div className="space-y-6">
         <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
