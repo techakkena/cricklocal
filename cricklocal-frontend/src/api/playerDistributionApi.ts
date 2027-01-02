@@ -14,12 +14,14 @@ export interface LivePlayerDistributionRemainingPlayer {
   playerId: number;
   playerName: string;
   category: string;
+  jerseyNumber: number | null;
   teamNames: string[];
 }
 
 export interface PublicLivePlayerDistributionPlayer {
   playerName: string;
   category: string;
+  jerseyNumber: number | null;
   teamNames: string[];
 }
 
