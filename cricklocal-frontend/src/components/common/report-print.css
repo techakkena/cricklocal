@@ -1,0 +1,118 @@
+.cricklocal-print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .cricklocal-print-root,
+  .cricklocal-print-root * {
+    visibility: visible !important;
+  }
+
+  .cricklocal-print-root {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #111827 !important;
+    background: #ffffff !important;
+  }
+
+  .cricklocal-no-print {
+    display: none !important;
+  }
+
+  .cricklocal-print-only {
+    display: block !important;
+    color: #4b5563 !important;
+  }
+
+  .cricklocal-print-root * {
+    color: #111827 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .cricklocal-print-root .overflow-x-auto,
+  .cricklocal-print-root .max-w-full {
+    overflow: visible !important;
+    max-width: none !important;
+  }
+
+  .cricklocal-print-root table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse !important;
+    font-size: 8pt !important;
+  }
+
+  .cricklocal-print-root thead {
+    display: table-header-group;
+  }
+
+  .cricklocal-print-root tfoot {
+    display: table-row-group;
+  }
+
+  .cricklocal-print-root tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .cricklocal-print-root th,
+  .cricklocal-print-root td {
+    padding: 4px 6px !important;
+    border: 1px solid #d1d5db !important;
+    color: #111827 !important;
+    white-space: normal !important;
+  }
+
+  .cricklocal-print-root th {
+    background: #f3f4f6 !important;
+    font-weight: 700 !important;
+  }
+
+  .cricklocal-print-root a {
+    color: #111827 !important;
+    text-decoration: none !important;
+  }
+
+  .cricklocal-print-root .cricklocal-innings-toggle {
+    display: block !important;
+    width: 100% !important;
+    border-color: #d1d5db !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    padding: 8px 0 !important;
+    text-align: left !important;
+    cursor: default !important;
+  }
+
+  .cricklocal-print-root .cricklocal-no-print {
+    display: none !important;
+  }
+
+  .cricklocal-print-root button:not(.cricklocal-innings-toggle) {
+    display: none !important;
+  }
+}

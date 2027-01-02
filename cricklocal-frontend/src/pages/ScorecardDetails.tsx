@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { getInningsDeliveries, getMatchScorecard } from "../api/matchesApi";
 
 import OverByOverReview from "../components/OverByOverReview";
+import PrintReportButton from "../components/common/PrintReportButton";
 import PlayerAwardManager from "../components/PlayerAwardManager";
 
 import type {
@@ -303,10 +304,10 @@ export default function ScorecardDetails({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="cricklocal-print-root space-y-6">
       {!embedded && (
         <div>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+        <div className="cricklocal-no-print flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
 
           <Link
             to="/"
@@ -355,6 +356,16 @@ export default function ScorecardDetails({
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           Match #{scorecard.matchId}
         </p>
+        {scorecard.status === "COMPLETED" && !displayToken && (
+          <div className="cricklocal-no-print mt-4">
+            <PrintReportButton
+              onPrint={() => {
+                setExpandedInningsIds(new Set(scorecard.innings.map((innings) => innings.inningsId)));
+                window.setTimeout(() => window.print(), 250);
+              }}
+            />
+          </div>
+        )}
       </div>
 
       {/* Match Header */}
@@ -470,23 +481,25 @@ export default function ScorecardDetails({
       />
 
       {/* One over review panel with innings and over selectors */}
-      <OverByOverReview
-        innings={scorecard.innings}
-        deliveries={Object.values(deliveriesByInnings).flat()}
-        currentInningsId={
-          [...scorecard.innings]
-            .filter(
-              (item) =>
-                item.status === "LIVE" || item.status === "IN_PROGRESS",
-            )
-            .sort((a, b) => b.inningsNumber - a.inningsNumber)[0]?.inningsId ??
-          [...scorecard.innings].sort(
-            (a, b) => b.inningsNumber - a.inningsNumber,
-          )[0]?.inningsId ??
-          null
-        }
-        theme="auto"
-      />
+      <div className="cricklocal-no-print">
+        <OverByOverReview
+          innings={scorecard.innings}
+          deliveries={Object.values(deliveriesByInnings).flat()}
+          currentInningsId={
+            [...scorecard.innings]
+              .filter(
+                (item) =>
+                  item.status === "LIVE" || item.status === "IN_PROGRESS",
+              )
+              .sort((a, b) => b.inningsNumber - a.inningsNumber)[0]?.inningsId ??
+            [...scorecard.innings].sort(
+              (a, b) => b.inningsNumber - a.inningsNumber,
+            )[0]?.inningsId ??
+            null
+          }
+          theme="auto"
+        />
+      </div>
 
       {/* Innings */}
       <div className="space-y-10">
@@ -527,7 +540,7 @@ export default function ScorecardDetails({
                     return next;
                   })
                 }
-                className="w-full rounded-2xl border border-gray-200 bg-white p-6 text-left transition hover:bg-gray-50 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
+                className="cricklocal-innings-toggle w-full rounded-2xl border border-gray-200 bg-white p-6 text-left transition hover:bg-gray-50 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
               >
 
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -558,9 +571,9 @@ export default function ScorecardDetails({
                     </div>
 
                     <span className="shrink-0 text-xs font-semibold text-brand-600 dark:text-brand-400">
-                      {isExpanded ? "Hide details" : "View details"}
+                      <span className="cricklocal-no-print">{isExpanded ? "Hide details" : "View details"}</span>
                     </span>
-                    <span className="shrink-0 text-lg font-semibold text-gray-500 dark:text-gray-400">
+                    <span className="cricklocal-no-print shrink-0 text-lg font-semibold text-gray-500 dark:text-gray-400">
                       {isExpanded ? "▲" : "▼"}
                     </span>
                   </div>
@@ -1153,7 +1166,7 @@ export default function ScorecardDetails({
 
 {/* Back */}
 
-<div className="flex justify-start pb-6">
+<div className="cricklocal-no-print flex justify-start pb-6">
 
   {!embedded && (
     <Link

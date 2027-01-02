@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
+import PrintReportButton from "../components/common/PrintReportButton";
 import PlayerAwardManager from "../components/PlayerAwardManager";
 import Badge from "../components/ui/badge/Badge";
 import {
@@ -724,15 +725,17 @@ export default function SeriesDetails() {
         title={`${series.name} | CricketLocal`}
         description="Series fixtures, match results and points table."
       />
-      <PageBreadcrumb pageTitle="Series Details" />
+      <div className="cricklocal-no-print">
+        <PageBreadcrumb pageTitle="Series Details" />
+      </div>
 
-      <div className="space-y-6">
+      <div className="cricklocal-print-root space-y-6">
         <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <Link
                 to="/series"
-                className="text-sm font-medium text-brand-500 hover:text-brand-600"
+                className="cricklocal-no-print text-sm font-medium text-brand-500 hover:text-brand-600"
               >
                 ← Back to Series
               </Link>
@@ -748,8 +751,9 @@ export default function SeriesDetails() {
                 {formatDate(series.startDate)}{series.endDate ? ` – ${formatDate(series.endDate)}` : ""}
               </p>
             </div>
-            <div className="text-sm text-gray-500 dark:text-gray-400">
-              Series #{series.id}
+            <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 dark:text-gray-400">
+              <PrintReportButton />
+              <span>Series #{series.id}</span>
             </div>
           </div>
 
@@ -790,7 +794,7 @@ export default function SeriesDetails() {
           />
         )}
         {canEditSeries && (
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="cricklocal-no-print rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
           <div>
             <h3 className="font-semibold text-gray-800 dark:text-white/90">
               Public Series Link
@@ -861,7 +865,7 @@ export default function SeriesDetails() {
         </div>
       )}
       {/* Tournament Stage Management */}
-      <div className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="cricklocal-no-print rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
           <div>
             <h3 className="font-semibold text-gray-800 dark:text-white/90">
@@ -1069,7 +1073,7 @@ export default function SeriesDetails() {
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 gap-2">
+                  <div className="cricklocal-no-print flex shrink-0 gap-2">
                     {match.status === "COMPLETED" && canViewScorecards && (
                       <Link
                         to={`/scorecards/${match.id}`}
@@ -1224,6 +1228,7 @@ export default function SeriesDetails() {
             The {upcomingMatches} scheduled fixture{upcomingMatches === 1 ? "" : "s"} will also appear in Dashboard → Upcoming Matches.
           </p>
         )}
+      </div>
       </div>
     </>
   );

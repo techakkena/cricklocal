@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
+import PrintReportButton from "../components/common/PrintReportButton";
 import { getDetailedLeaderboardStatistics } from "../api/detailedStatisticsApi";
 import type {
   DetailedLeaderboardEntryResponse,
@@ -438,14 +439,19 @@ export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind 
   return (
     <>
       <PageMeta title={config.title + " | CricketLocal"} description={config.description} />
-      <PageBreadcrumb pageTitle={config.title} />
-      <div className="space-y-5">
+      <div className="cricklocal-print-root space-y-5">
+        <div className="cricklocal-no-print">
+          <PageBreadcrumb pageTitle={config.title} />
+        </div>
         <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-          <div>
-            <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">{config.title}</h2>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{config.description}</p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">{config.title}</h2>
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{config.description}</p>
+            </div>
+            <PrintReportButton disabled={loading || Boolean(error) || !response} />
           </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="cricklocal-no-print mt-4 grid gap-3 sm:grid-cols-2">
             {kind === "all" && (
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500">Performance type</span>
@@ -483,6 +489,9 @@ export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind 
               {filteredEntries.length} player{filteredEntries.length === 1 ? "" : "s"} in the selected view · Completed matches only
             </p>
           )}
+          <p className="cricklocal-print-only mt-3 text-xs text-gray-500">
+            Category: {kind === "all" ? titleCase(selectedKind) : titleCase(kind)} · Player: {selectedPlayerId === "all" ? "All players" : playerOptions.find((player) => String(player.playerId) === selectedPlayerId)?.playerName ?? "Selected player"} · Completed matches only
+          </p>
         </div>
 
         {loading && (
@@ -511,6 +520,7 @@ export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind 
           && visibleCategories.map((category) => (
             <StatisticsSection key={category} category={category} entries={filteredEntries} />
           ))}
+      </div>
       </div>
     </>
   );
