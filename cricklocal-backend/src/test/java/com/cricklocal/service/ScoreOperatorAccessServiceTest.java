@@ -15,7 +15,9 @@ import java.util.Optional;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ScoreOperatorAccessServiceTest {
 
@@ -69,7 +71,7 @@ class ScoreOperatorAccessServiceTest {
     }
 
     @Test
-    void revokingConsumedOperatorLinkAlsoRevokesItsActiveSession() {
+    void revokingOperatorLinkAlsoRevokesExistingDeviceSessions() {
         ScoreOperatorAccessRepository accessRepository =
                 mock(ScoreOperatorAccessRepository.class);
         MatchRepository matchRepository = mock(MatchRepository.class);
@@ -78,7 +80,7 @@ class ScoreOperatorAccessServiceTest {
 
         Match match = mock(Match.class);
         when(matchRepository.findById(42L)).thenReturn(Optional.of(match));
-        // A successfully validated link is already marked inactive.
+        // The access row may already be expired or otherwise inactive.
         when(accessRepository.findFirstByMatchAndActiveTrue(match))
                 .thenReturn(Optional.empty());
 
