@@ -122,10 +122,10 @@ public class ScoreOperatorAccessService {
         );
         }
 
-        access.setActive(false);
-        access.setRevokedAt(Instant.now());
-
-        accessRepository.save(access);
+        // Keep the link active after successful validation so another device
+        // can enter the same security code and receive its own session.
+        // The administrator can revoke the link at any time; it also expires
+        // automatically after the configured access window.
 
         return access;
     }
@@ -145,9 +145,8 @@ public class ScoreOperatorAccessService {
                     accessRepository.save(access);
                 });
 
-        // The access link is consumed when the operator enters the security
-        // code. Revoke any issued operator session as well, even when there
-        // is no longer an active link row to update.
+        // Revoke every session created from this link, including sessions
+        // issued to other devices, even when the access row is already inactive.
         sessionService.revokeExistingSessions(matchId);
     }
 

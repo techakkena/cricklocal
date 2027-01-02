@@ -47,6 +47,9 @@ public class ScoreOperatorSessionService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Match not found"));
 
+        // Only one device may operate a match at a time. Re-entering the
+        // security code on another device transfers operator access by
+        // revoking the previous device session before issuing a new one.
         revokeExistingSessions(matchId);
 
         String rawToken = generateToken();
