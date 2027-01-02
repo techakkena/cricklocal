@@ -622,7 +622,9 @@ export default function PlayerDistribution() {
     const captainAlreadyOnTeam = roster.some(
       (member) => member.playerId === captainId,
     );
-    const stagedPicks = picks.filter((pick) => pick.side === side);
+    const stagedPicks = distributionApplied
+      ? []
+      : picks.filter((pick) => pick.side === side);
     const projectedCount =
       roster.length + (captainId && !captainAlreadyOnTeam ? 1 : 0) + stagedPicks.length;
 
@@ -925,8 +927,19 @@ export default function PlayerDistribution() {
 
           <div>
             <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Available player · {availablePlayers.length} remaining
+              Available players · {availablePlayers.length} shown
             </label>
+            <input
+              type="search"
+              className={inputClass + " mb-2"}
+              value={playerSearch}
+              onChange={(event) => {
+                setPlayerSearch(event.target.value);
+                setNextPlayerId("");
+              }}
+              placeholder="Search players by name"
+              disabled={!canEditTeams || saving}
+            />
             <select
               className={inputClass}
               value={nextPlayerId}
