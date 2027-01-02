@@ -124,6 +124,16 @@ public class SeriesPlayerDraftService {
         initialSelections.addAll(snapshotInitialRoster(draft, teamA, authentication));
         initialSelections.addAll(snapshotInitialRoster(draft, teamB, authentication));
 
+        long distinctInitialPlayers = initialSelections.stream()
+                .map(item -> item.getPlayer().getId())
+                .distinct()
+                .count();
+        if (distinctInitialPlayers != initialSelections.size()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "A player cannot appear in both selected team rosters. Resolve the duplicate team assignment before starting the draft.");
+        }
+
         if (initialSelections.stream().filter(item -> item.getTeam().getId().equals(teamA.getId())).count()
                 > request.playersPerTeam()
                 || initialSelections.stream().filter(item -> item.getTeam().getId().equals(teamB.getId())).count()

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useParams } from "react-router";
 import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
 import {
@@ -15,12 +15,11 @@ import type { SeriesResponse } from "../api/types";
 import { usePermissions } from "../context/PermissionContext";
 
 function categoryLabel(category: string) {
-  return category.replaceAll("_", " ");
+  return category.replace(/_/g, " ");
 }
 
 export default function SeriesPlayerDraft() {
   const { seriesId } = useParams<{ seriesId: string }>();
-  const navigate = useNavigate();
   const { hasPermission, loading: permissionsLoading } = usePermissions();
   const canViewSeries = hasPermission("SERIES", "VIEW");
   const canEditSeries = hasPermission("SERIES", "EDIT");
@@ -93,7 +92,7 @@ export default function SeriesPlayerDraft() {
     }
   }
 
-  async function handleConfigure(event: React.FormEvent<HTMLFormElement>) {
+  async function handleConfigure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!seriesId) return;
     const target = Number(playersPerTeam);
@@ -211,8 +210,11 @@ export default function SeriesPlayerDraft() {
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Team A
                 <select value={teamAId} onChange={(event) => {
-                  setTeamAId(event.target.value);
-                  if (event.target.value === firstPickTeamId) return;
+                  const value = event.target.value;
+                  setTeamAId(value);
+                  if (firstPickTeamId !== value && firstPickTeamId !== teamBId) {
+                    setFirstPickTeamId(value);
+                  }
                 }} required className="mt-2 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm dark:border-gray-700 dark:bg-gray-900">
                   <option value="">Select first team</option>
                   {series.teams.map((team) => (
@@ -268,7 +270,7 @@ export default function SeriesPlayerDraft() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {!draft.finalized && (
+                {!draft.finalized && canEditSeries && (
                   <button type="button" onClick={handleUndo} disabled={busy || draft.picks.length === 0} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-40 dark:border-gray-700 dark:text-gray-300">
                     Undo Last Pick
                   </button>
@@ -281,7 +283,7 @@ export default function SeriesPlayerDraft() {
               </div>
             </div>
 
-            {!draft.finalized && draft.nextPickTeamId && (
+            {!draft.finalized && canEditSeries && draft.nextPickTeamId && (
               <div className="rounded-2xl border border-green-200 bg-green-50 p-5 dark:border-green-500/20 dark:bg-green-500/10">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                   <label className="flex-1 text-sm font-medium text-green-900 dark:text-green-200">
