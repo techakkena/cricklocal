@@ -13,7 +13,8 @@ public class PublicLivePlayerDistributionResponse {
     private final String firstPickSide;
     private final String nextPickSide;
     private final String status;
-    private final List<PublicLivePlayerDistributionPickResponse> picks;
+    private final List<PublicLivePlayerDistributionTeamPlayerResponse> teamAPlayers;
+    private final List<PublicLivePlayerDistributionTeamPlayerResponse> teamBPlayers;
     private final List<PublicLivePlayerDistributionPlayerResponse> remainingPlayers;
     private final Instant updatedAt;
 
@@ -28,8 +29,11 @@ public class PublicLivePlayerDistributionResponse {
         this.firstPickSide = snapshot.getFirstPickSide();
         this.nextPickSide = snapshot.getNextPickSide();
         this.status = snapshot.getStatus();
-        this.picks = snapshot.getPicks().stream()
-                .map(PublicLivePlayerDistributionPickResponse::new)
+        this.teamAPlayers = snapshot.getTeamAPlayers().stream()
+                .map(PublicLivePlayerDistributionTeamPlayerResponse::new)
+                .toList();
+        this.teamBPlayers = snapshot.getTeamBPlayers().stream()
+                .map(PublicLivePlayerDistributionTeamPlayerResponse::new)
                 .toList();
         this.remainingPlayers = snapshot.getRemainingPlayers().stream()
                 .map(PublicLivePlayerDistributionPlayerResponse::new)
@@ -45,7 +49,8 @@ public class PublicLivePlayerDistributionResponse {
     public String getFirstPickSide() { return firstPickSide; }
     public String getNextPickSide() { return nextPickSide; }
     public String getStatus() { return status; }
-    public List<PublicLivePlayerDistributionPickResponse> getPicks() { return picks; }
+    public List<PublicLivePlayerDistributionTeamPlayerResponse> getTeamAPlayers() { return teamAPlayers; }
+    public List<PublicLivePlayerDistributionTeamPlayerResponse> getTeamBPlayers() { return teamBPlayers; }
     public List<PublicLivePlayerDistributionPlayerResponse> getRemainingPlayers() { return remainingPlayers; }
     public Instant getUpdatedAt() { return updatedAt; }
 }
