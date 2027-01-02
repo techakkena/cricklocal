@@ -6,7 +6,26 @@ import {
 } from "../api/playerDistributionApi";
 
 const cardClass =
-  "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm";
+  "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900";
+
+const logoPath = "/images/logo/cricklocal-logo-dark.png";
+const supportContact = "techvizag@9391489599";
+
+function PublicPageFooter({ updatedAt }: { updatedAt?: string }) {
+  return (
+    <footer className="mt-8 border-t border-gray-200 py-5 text-center dark:border-gray-800">
+      {updatedAt && (
+        <p className="text-xs text-gray-400">
+          Last updated: {new Date(updatedAt).toLocaleTimeString()}
+        </p>
+      )}
+      <p className="mt-1 text-sm font-semibold text-gray-600 dark:text-gray-300">
+        {supportContact}
+      </p>
+      <p className="mt-1 text-[11px] text-gray-400">Powered by CricketLocal</p>
+    </footer>
+  );
+}
 
 export default function PublicLivePlayerDistribution() {
   const { token = "" } = useParams<{ token: string }>();
@@ -49,58 +68,83 @@ export default function PublicLivePlayerDistribution() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-950">
+      <main className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-4 py-8 dark:bg-gray-950">
+        <img
+          src={logoPath}
+          alt="CrickLocal"
+          className="mb-6 h-12 w-auto max-w-[200px] object-contain"
+        />
         <p className="text-sm text-gray-500 dark:text-gray-400">
           Loading live player distribution...
         </p>
+        <div className="mt-auto w-full max-w-6xl">
+          <PublicPageFooter />
+        </div>
       </main>
     );
   }
 
   if (error || !snapshot) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-950">
-        <div className="max-w-md rounded-2xl border border-gray-200 bg-white p-8 text-center dark:border-gray-800 dark:bg-gray-900">
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white">
-            Live distribution unavailable
-          </h1>
-          <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-            {error || "This live distribution link is not active."}
-          </p>
-          <p className="mt-5 text-xs text-gray-400">
-            Ask the organizer for a new Player Distribution link.
-          </p>
+      <main className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-4 py-8 dark:bg-gray-950">
+        <div className="w-full max-w-md text-center">
+          <img
+            src={logoPath}
+            alt="CrickLocal"
+            className="mx-auto mb-6 h-12 w-auto max-w-[200px] object-contain"
+          />
+          <div className="rounded-2xl border border-gray-200 bg-white p-8 dark:border-gray-800 dark:bg-gray-900">
+            <h1 className="text-xl font-semibold text-gray-800 dark:text-white">
+              Live distribution unavailable
+            </h1>
+            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+              {error || "This live distribution link is not active."}
+            </p>
+            <p className="mt-5 text-xs text-gray-400">
+              Ask the organizer for a new Player Distribution link.
+            </p>
+          </div>
+        </div>
+        <div className="mt-auto w-full max-w-6xl">
+          <PublicPageFooter />
         </div>
       </main>
     );
   }
 
-  const teamPicks = (side: "A" | "B") =>
-    snapshot.picks.filter((pick) => pick.side === side);
+  const teamAPlayers = snapshot.teamAPlayers ?? [];
+  const teamBPlayers = snapshot.teamBPlayers ?? [];
+  const selectedPlayerCount = teamAPlayers.length + teamBPlayers.length;
+  const remainingPlayers = snapshot.remainingPlayers ?? [];
+  const totalPlayerCount = selectedPlayerCount + remainingPlayers.length;
 
   const renderTeam = (side: "A" | "B") => {
     const teamName = side === "A" ? snapshot.teamAName : snapshot.teamBName;
     const captainName =
       side === "A" ? snapshot.captainAName : snapshot.captainBName;
-    const picks = teamPicks(side);
+    const rosterPlayers = side === "A" ? teamAPlayers : teamBPlayers;
+    const playerCount = rosterPlayers.length;
 
     return (
-      <section className={cardClass}>
+      <section key={side} className={cardClass}>
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
               Team {side}
             </p>
-            <h2 className="mt-1 text-xl font-bold text-gray-900 dark:text-white">
+            <h2 className="mt-1 break-words text-xl font-bold text-gray-900 dark:text-white">
               {teamName || "Team not selected"}
             </h2>
             <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              Captain: <span className="font-medium text-gray-800 dark:text-gray-200">{captainName || "To be announced"}</span>
+              Captain:{" "}
+              <span className="font-medium text-gray-800 dark:text-gray-200">
+                {captainName || "To be announced"}
+              </span>
             </p>
           </div>
-          <div className="rounded-xl bg-brand-50 px-3 py-2 text-center dark:bg-brand-500/10">
+          <div className="shrink-0 rounded-xl bg-brand-50 px-3 py-2 text-center dark:bg-brand-500/10">
             <p className="text-2xl font-bold text-brand-600 dark:text-brand-400">
-              {picks.length + (captainName ? 1 : 0)}
+              {playerCount}
             </p>
             <p className="text-[10px] uppercase tracking-wide text-brand-600 dark:text-brand-400">
               Players
@@ -109,47 +153,46 @@ export default function PublicLivePlayerDistribution() {
         </div>
 
         <div className="mt-4 space-y-2">
-          {captainName && (
-            <div className="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2 dark:bg-amber-500/10">
-              <div>
-                <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-                  {captainName}
-                </p>
-                <p className="text-xs text-amber-700 dark:text-amber-300">
-                  Captain
-                </p>
-              </div>
-              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                CAPTAIN
-              </span>
-            </div>
-          )}
-          {picks.map((pick) => (
+          {rosterPlayers.map((player) => (
             <div
-              key={pick.pickNumber}
-              className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 px-3 py-2 dark:border-gray-800"
+              key={`${side}-${player.playerName}-${player.jerseyNumber}`}
+              className={
+                "flex items-center justify-between gap-3 rounded-lg border px-3 py-2 " +
+                (player.captain
+                  ? "border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10"
+                  : "border-gray-100 dark:border-gray-800")
+              }
             >
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-gray-800 dark:text-gray-100">
-                  {pick.pickNumber}. {pick.playerName}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+                    {player.playerName}
+                  </p>
+                  {player.captain && (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                      Captain
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {pick.category}
+                  {player.category}
                 </p>
               </div>
-              <span className="shrink-0 text-xs font-semibold text-gray-500 dark:text-gray-400">
-                #{pick.jerseyNumber}
-              </span>
+              {player.jerseyNumber > 0 ? (
+                <span className="shrink-0 rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold tabular-nums text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                  #{player.jerseyNumber}
+                </span>
+              ) : (
+                <span className="shrink-0 text-[10px] font-medium text-gray-400">
+                  Jersey pending
+                </span>
+              )}
             </div>
           ))}
-          {!captainName && picks.length === 0 && (
+
+          {rosterPlayers.length === 0 && (
             <p className="py-6 text-center text-sm text-gray-400">
-              Waiting for team details...
-            </p>
-          )}
-          {captainName && picks.length === 0 && (
-            <p className="py-5 text-center text-sm text-gray-400">
-              Waiting for the first player pick...
+              No players added to this team yet.
             </p>
           )}
         </div>
@@ -158,38 +201,84 @@ export default function PublicLivePlayerDistribution() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-8 dark:bg-gray-950 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-gray-50 px-4 py-6 dark:bg-gray-950 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
-        <header className="mb-8 flex flex-col gap-4 border-b border-gray-200 pb-6 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
-              </span>
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-red-600 dark:text-red-400">
-                {snapshot.status === "COMPLETED" ? "Player Distribution Complete" : "Live Player Distribution"}
+        <header className="mb-6 rounded-2xl border border-green-300 bg-gradient-to-r from-green-200 via-emerald-100 to-green-300 px-5 py-5 text-gray-800 shadow-sm sm:px-6">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+            <img
+              src={logoPath}
+              alt="CrickLocal"
+              className="h-12 w-auto max-w-[200px] object-contain"
+            />
+            <span className="rounded-full bg-white/75 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-green-900">
+              {snapshot.status === "COMPLETED" ? "Distribution Complete" : "Live Distribution"}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-green-800">
+                Player Squads
+              </p>
+              <h1 className="mt-1 text-2xl font-bold text-green-950 sm:text-3xl">
+                {snapshot.seriesName || "Player Distribution"}
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm text-green-900">
+                {snapshot.status === "COMPLETED"
+                  ? "Final team lists and unpicked players."
+                  : "Team lists update automatically as players are selected."}
               </p>
             </div>
-            <h1 className="mt-2 text-2xl font-bold text-gray-900 dark:text-white sm:text-3xl">
-              {snapshot.seriesName || "Player Draft"}
-            </h1>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {snapshot.status === "COMPLETED" ? "Final distribution · Read-only view" : "Live spectator view · Updated automatically"}
-            </p>
-          </div>
-          <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-800 dark:bg-gray-900">
-            <p className="text-xs text-gray-400">Next pick</p>
-            <p className="mt-1 text-sm font-semibold text-gray-800 dark:text-white">
-              {snapshot.status === "COMPLETED"
-                ? "Distribution completed"
-                : "Team " + (snapshot.nextPickSide || snapshot.firstPickSide) +
-                  " · " + (snapshot.nextPickSide === "A"
+
+            {snapshot.status !== "COMPLETED" && (
+              <div className="rounded-xl border border-green-300 bg-white/75 px-4 py-3 sm:min-w-[190px]">
+                <p className="text-xs text-green-800">Next selection</p>
+                <p className="mt-1 text-sm font-bold text-green-950">
+                  Team {snapshot.nextPickSide || snapshot.firstPickSide}
+                  {" · "}
+                  {snapshot.nextPickSide === "A"
                     ? snapshot.teamAName
-                    : snapshot.teamBName)}
-            </p>
+                    : snapshot.teamBName}
+                </p>
+              </div>
+            )}
           </div>
         </header>
+
+        <section className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className={cardClass}>
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+              Total players
+            </p>
+            <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white">
+              {totalPlayerCount}
+            </p>
+          </div>
+          <div className={cardClass}>
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+              Selected
+            </p>
+            <p className="mt-2 text-3xl font-bold text-green-700 dark:text-green-400">
+              {selectedPlayerCount}
+            </p>
+          </div>
+          <div className={cardClass}>
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+              Yet to be picked
+            </p>
+            <p className="mt-2 text-3xl font-bold text-amber-600 dark:text-amber-400">
+              {remainingPlayers.length}
+            </p>
+          </div>
+          <div className={cardClass}>
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+              Teams
+            </p>
+            <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white">
+              {snapshot.teamAName && snapshot.teamBName ? 2 : 0}
+            </p>
+          </div>
+        </section>
 
         <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {renderTeam("A")}
@@ -199,49 +288,52 @@ export default function PublicLivePlayerDistribution() {
         <section className={cardClass}>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-                Pick history
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                Players yet to be picked
               </h2>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Picks are shown in the order selected by the organizer.
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                These players are still available for selection.
               </p>
             </div>
-            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
-              {snapshot.picks.length} picks · A/B alternating
-            </p>
+            <span className="w-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+              {remainingPlayers.length} remaining
+            </span>
           </div>
-          {snapshot.picks.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-gray-200 px-4 py-8 text-center text-sm text-gray-400 dark:border-gray-800">
-              Player picks will appear here as the draft progresses.
+
+          {remainingPlayers.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-dashed border-gray-200 px-4 py-8 text-center dark:border-gray-800">
+              <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">
+                All available players have been selected.
+              </p>
             </div>
           ) : (
-            <ol className="mt-4 divide-y divide-gray-100 dark:divide-gray-800">
-              {snapshot.picks.map((pick) => (
-                <li key={pick.pickNumber} className="flex items-center gap-3 py-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
-                    {pick.pickNumber}
+            <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {remainingPlayers.map((player, index) => (
+                <li
+                  key={`${player.playerName}-${index}`}
+                  className="flex min-w-0 items-center gap-3 rounded-lg border border-gray-100 px-3 py-3 dark:border-gray-800"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                    {index + 1}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-white">
-                      {pick.playerName}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+                      {player.playerName}
                     </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                      {pick.category} · Team {pick.side}
+                      {player.category}
                     </p>
                   </div>
-                  <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                    #{pick.jerseyNumber}
+                  <span className="ml-auto shrink-0 text-[10px] font-semibold uppercase text-amber-600 dark:text-amber-400">
+                    Available
                   </span>
                 </li>
               ))}
-            </ol>
+            </ul>
           )}
         </section>
 
-        <footer className="mt-6 flex flex-col gap-1 text-center text-xs text-gray-400">
-          <span>Last update: {new Date(snapshot.updatedAt).toLocaleTimeString()}</span>
-          <span>Powered by CricketLocal</span>
-        </footer>
+        <PublicPageFooter updatedAt={snapshot.updatedAt} />
       </div>
     </main>
   );

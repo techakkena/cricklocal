@@ -19,6 +19,7 @@ import {
   revokeLivePlayerDistribution,
   type LivePlayerDistributionSnapshot,
   type LivePlayerDistributionAccessResponse,
+  type LivePlayerDistributionTeamPlayer,
 } from "../api/playerDistributionApi";
 
 type DraftSide = "A" | "B";
@@ -298,7 +299,7 @@ export default function PlayerDistribution() {
     [isEligibleForTeam, picks, players],
   );
 
-  const availablePlayers = useMemo(() => {
+  const remainingPlayers = useMemo(() => {
     const captainIds = new Set(
       [selectedCaptainAId, selectedCaptainBId].filter(
         (id): id is number => id !== null,
@@ -314,17 +315,92 @@ export default function PlayerDistribution() {
           !captainIds.has(player.id) &&
           !pickedIds.has(player.id),
       )
-      .filter((player) =>
-        player.displayName.toLowerCase().includes(playerSearch.trim().toLowerCase()),
-      )
       .sort((left, right) => left.displayName.localeCompare(right.displayName));
   }, [
     assignedTeamIdsByPlayer,
     picks,
-    playerSearch,
     players,
     selectedCaptainAId,
     selectedCaptainBId,
+  ]);
+
+  const availablePlayers = useMemo(
+    () =>
+      remainingPlayers.filter((player) =>
+        player.displayName.toLowerCase().includes(playerSearch.trim().toLowerCase()),
+      ),
+    [remainingPlayers, playerSearch],
+  );
+
+  const teamPlayerLists = useMemo(() => {
+    const buildTeamPlayers = (
+      teamId: number | null,
+      captainId: number | null,
+      side: DraftSide,
+    ): LivePlayerDistributionTeamPlayer[] => {
+      if (!teamId) return [];
+
+      const playersByTeamId = new Map<number, LivePlayerDistributionTeamPlayer>();
+      (rostersByTeam[teamId] ?? []).forEach((member) => {
+        playersByTeamId.set(member.playerId, {
+          playerId: member.playerId,
+          playerName: member.displayName,
+          category: categoryLabel(playersById.get(member.playerId)?.role),
+          jerseyNumber: member.jerseyNumber,
+          captain: member.playerId === captainId,
+        });
+      });
+
+      if (captainId) {
+        const existingCaptain = playersByTeamId.get(captainId);
+        if (existingCaptain) {
+          existingCaptain.captain = true;
+        } else {
+          const captain = playersById.get(captainId);
+          if (captain) {
+            playersByTeamId.set(captainId, {
+              playerId: captainId,
+              playerName: captain.displayName,
+              category: categoryLabel(captain.role),
+              jerseyNumber: 0,
+              captain: true,
+            });
+          }
+        }
+      }
+
+      picks
+        .filter((pick) => pick.side === side)
+        .forEach((pick) => {
+          if (!playersByTeamId.has(pick.playerId)) {
+            playersByTeamId.set(pick.playerId, {
+              playerId: pick.playerId,
+              playerName: pick.playerName,
+              category: pick.category,
+              jerseyNumber: pick.jerseyNumber,
+              captain: false,
+            });
+          }
+        });
+
+      return [...playersByTeamId.values()].sort((left, right) => {
+        if (left.captain !== right.captain) return left.captain ? -1 : 1;
+        return left.playerName.localeCompare(right.playerName);
+      });
+    };
+
+    return {
+      teamAPlayers: buildTeamPlayers(teamAId, selectedCaptainAId, "A"),
+      teamBPlayers: buildTeamPlayers(teamBId, selectedCaptainBId, "B"),
+    };
+  }, [
+    teamAId,
+    teamBId,
+    selectedCaptainAId,
+    selectedCaptainBId,
+    rostersByTeam,
+    playersById,
+    picks,
   ]);
 
   const nextPickSide: DraftSide =
@@ -365,6 +441,13 @@ export default function PlayerDistribution() {
       category: pick.category,
       jerseyNumber: pick.jerseyNumber,
     })),
+    remainingPlayers: remainingPlayers.map((player) => ({
+      playerId: player.id,
+      playerName: player.displayName,
+      category: categoryLabel(player.role),
+    })),
+    teamAPlayers: teamPlayerLists.teamAPlayers,
+    teamBPlayers: teamPlayerLists.teamBPlayers,
   }), [
     selectedSeriesId,
     teamAId,
@@ -379,11 +462,13 @@ export default function PlayerDistribution() {
     nextPickSide,
     distributionApplied,
     picks,
+    remainingPlayers,
+    teamPlayerLists,
   ]);
 
   useEffect(() => {
     const token = liveAccess?.active ? liveAccess.accessToken : null;
-    if (!canManageLiveLink || !token || loading) return;
+    if (!canManageLiveLink || !token || loading || rostersLoading) return;
 
     const timeoutId = window.setTimeout(() => {
       updateLivePlayerDistribution(token, liveSnapshot)
@@ -403,7 +488,7 @@ export default function PlayerDistribution() {
     }, 500);
 
     return () => window.clearTimeout(timeoutId);
-  }, [canManageLiveLink, liveAccess?.active, liveAccess?.accessToken, loading, liveSnapshot]);
+  }, [canManageLiveLink, liveAccess?.active, liveAccess?.accessToken, loading, rostersLoading, liveSnapshot]);
 
   const nextJerseyNumber = useCallback(
     (targetTeamId: number, side: DraftSide, includePicks: DraftPick[]) => {
@@ -474,7 +559,7 @@ export default function PlayerDistribution() {
   };
 
   const handleStartLiveLink = async () => {
-    if (!canManageLiveLink) return;
+    if (!canManageLiveLink || rostersLoading) return;
     setLiveLinkBusy(true);
     setLiveLinkError("");
     setLiveLinkMessage("");
@@ -934,7 +1019,7 @@ export default function PlayerDistribution() {
                 )}
               </div>
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                Share a read-only link so spectators can follow team selections as the draft progresses.
+                Share a read-only link so spectators can see both team squads and players still available as the draft progresses.
               </p>
               {liveAccess?.active && liveAccess.accessToken && (
                 <p className="mt-2 break-all text-xs text-gray-500 dark:text-gray-400">
@@ -977,15 +1062,15 @@ export default function PlayerDistribution() {
                   type="button"
                   className={primaryButtonClass}
                   onClick={handleStartLiveLink}
-                  disabled={liveLinkBusy || !selectedSeriesId || !teamAId || !teamBId || !selectedCaptainAId || !selectedCaptainBId}
+                  disabled={liveLinkBusy || rostersLoading || !selectedSeriesId || !teamAId || !teamBId || !selectedCaptainAId || !selectedCaptainBId}
                 >
-                  {liveLinkBusy ? "Creating link..." : "Start live link"}
+                  {liveLinkBusy ? "Creating link..." : rostersLoading ? "Loading rosters..." : "Start live link"}
                 </button>
               )}
             </div>
           </div>
           <p className="mt-3 text-[11px] text-gray-400">
-            The link is public to anyone who has it. It shows team names, captains, pick order, player names, categories and jersey numbers only. It can be revoked here at any time.
+            The link is public to anyone who has it. It shows both current team squads and the remaining available players. Public data contains display names, categories, captain labels and jersey numbers only; player IDs and pick history are not shared. The link can be revoked here at any time.
           </p>
         </section>
       )}

@@ -10,6 +10,32 @@ export interface LivePlayerDistributionPick {
   jerseyNumber: number;
 }
 
+export interface LivePlayerDistributionRemainingPlayer {
+  playerId: number;
+  playerName: string;
+  category: string;
+}
+
+export interface PublicLivePlayerDistributionPlayer {
+  playerName: string;
+  category: string;
+}
+
+export interface LivePlayerDistributionTeamPlayer {
+  playerId: number;
+  playerName: string;
+  category: string;
+  jerseyNumber: number;
+  captain: boolean;
+}
+
+export interface PublicLivePlayerDistributionTeamPlayer {
+  playerName: string;
+  category: string;
+  jerseyNumber: number;
+  captain: boolean;
+}
+
 export interface LivePlayerDistributionSnapshot {
   seriesId: number | null;
   teamAId: number | null;
@@ -25,6 +51,9 @@ export interface LivePlayerDistributionSnapshot {
   nextPickSide: "A" | "B";
   status: "LIVE" | "COMPLETED";
   picks: LivePlayerDistributionPick[];
+  teamAPlayers: LivePlayerDistributionTeamPlayer[];
+  teamBPlayers: LivePlayerDistributionTeamPlayer[];
+  remainingPlayers: LivePlayerDistributionRemainingPlayer[];
 }
 
 export interface LivePlayerDistributionAccessResponse {
@@ -34,19 +63,13 @@ export interface LivePlayerDistributionAccessResponse {
   snapshot: LivePlayerDistributionSnapshot | null;
 }
 
-export interface PublicLivePlayerDistributionPick {
-  pickNumber: number;
-  side: "A" | "B";
-  playerName: string;
-  category: string;
-  jerseyNumber: number;
-}
-
 export interface PublicLivePlayerDistributionResponse extends Omit<
   LivePlayerDistributionSnapshot,
-  "seriesId" | "teamAId" | "teamBId" | "captainAId" | "captainBId" | "picks"
+  "seriesId" | "teamAId" | "teamBId" | "captainAId" | "captainBId" | "picks" | "teamAPlayers" | "teamBPlayers" | "remainingPlayers"
 > {
-  picks: PublicLivePlayerDistributionPick[];
+  teamAPlayers: PublicLivePlayerDistributionTeamPlayer[];
+  teamBPlayers: PublicLivePlayerDistributionTeamPlayer[];
+  remainingPlayers: PublicLivePlayerDistributionPlayer[];
   updatedAt: string;
 }
 
