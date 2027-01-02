@@ -23,7 +23,7 @@ class ScoreOperatorAccessServiceTest {
 
 
     @Test
-    void securityCodeCanBeUsedOnMultipleDevicesWhileLinkRemainsActive() {
+    void securityCodeLinkCanBeUsedAgainToTransferOperatorDevice() {
         ScoreOperatorAccessRepository accessRepository =
                 mock(ScoreOperatorAccessRepository.class);
         MatchRepository matchRepository = mock(MatchRepository.class);
