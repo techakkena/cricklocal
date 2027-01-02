@@ -49,6 +49,7 @@ import {PermissionProvider, usePermissions } from "./context/PermissionContext";
 import type { PermissionAction } from "./api/types";
 
 import PublicSeriesDisplay from "./pages/PublicSeriesDisplay";
+import PublicTeamRoster from "./pages/PublicTeamRoster";
 
 import SuperAdminRoute from "./components/auth/SuperAdminRoute";
 import UserPermissions from "./pages/SuperAdmin/UserPermissions";
@@ -184,10 +185,14 @@ function AppContent() {
   const isPublicSeriesRoute =
       location.pathname.startsWith("/series/public/");
 
+  const isPublicTeamRosterRoute =
+      location.pathname.startsWith("/teams/public/");
+
   const isPublicDemoEntry = location.pathname === "/demo";
 
   const bypassAuthentication =
-      isScoreOperatorRoute || isPublicSeriesRoute || isPublicDemoEntry;
+      isScoreOperatorRoute || isPublicSeriesRoute
+      || isPublicTeamRosterRoute || isPublicDemoEntry;
 
   const routes = (
     <Routes>
@@ -496,6 +501,12 @@ function AppContent() {
       <Route
         path="/score/display/:displayToken"
         element={<ScoreDisplay />}
+      />
+
+      {/* Public Team & Player Directory */}
+      <Route
+        path="/teams/public/:token"
+        element={<PublicTeamRoster />}
       />
 
       {/* Public Series Display */}

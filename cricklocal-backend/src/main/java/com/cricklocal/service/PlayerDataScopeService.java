@@ -562,6 +562,15 @@ public class PlayerDataScopeService {
         return workspaceId(requireAuthenticatedUser(authentication));
     }
 
+    /**
+     * Publishing a public roster grants workspace-wide read access through a
+     * share token, so only permanent workspace-wide roles may manage it.
+     * Admin-feature trials for PLAYER accounts do not qualify.
+     */
+    public boolean canManageWorkspacePublicRoster(Authentication authentication) {
+        return hasWorkspaceWideVisibility(requireAuthenticatedUser(authentication));
+    }
+
     private Long workspaceId(User user) {
         return user == null || user.getWorkspace() == null
                 ? null : user.getWorkspace().getId();
