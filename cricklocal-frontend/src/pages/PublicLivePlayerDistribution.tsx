@@ -35,6 +35,9 @@ export default function PublicLivePlayerDistribution() {
   const [error, setError] = useState("");
   const [isRemainingPlayersExpanded, setIsRemainingPlayersExpanded] =
     useState(true);
+  const [playerListView, setPlayerListView] = useState<"UNSELECTED" | "ALL">(
+    "UNSELECTED",
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -119,6 +122,36 @@ export default function PublicLivePlayerDistribution() {
   const selectedPlayerCount = teamAPlayers.length + teamBPlayers.length;
   const remainingPlayers = snapshot.remainingPlayers ?? [];
   const totalPlayerCount = selectedPlayerCount + remainingPlayers.length;
+  const allPlayers = [
+    ...teamAPlayers.map((player) => ({
+      playerName: player.playerName,
+      category: player.category,
+      jerseyNumber: player.jerseyNumber,
+      captain: player.captain,
+      assignedTeam: snapshot.teamAName || "Team A",
+      isSelected: true,
+    })),
+    ...teamBPlayers.map((player) => ({
+      playerName: player.playerName,
+      category: player.category,
+      jerseyNumber: player.jerseyNumber,
+      captain: player.captain,
+      assignedTeam: snapshot.teamBName || "Team B",
+      isSelected: true,
+    })),
+    ...remainingPlayers.map((player) => ({
+      playerName: player.playerName,
+      category: player.category,
+      jerseyNumber: null,
+      captain: false,
+      assignedTeam: null,
+      isSelected: false,
+    })),
+  ];
+  const visiblePlayers =
+    playerListView === "ALL"
+      ? allPlayers
+      : allPlayers.filter((player) => !player.isSelected);
 
   const renderTeam = (side: "A" | "B") => {
     const teamName = side === "A" ? snapshot.teamAName : snapshot.teamBName;
@@ -288,74 +321,119 @@ export default function PublicLivePlayerDistribution() {
         </div>
 
         <section className={cardClass}>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                Players yet to be picked
+                {playerListView === "ALL"
+                  ? "All players"
+                  : "Players yet to be picked"}
               </h2>
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                These players are still available for selection.
+                {playerListView === "ALL"
+                  ? "View every player, including their selected team or unpicked status."
+                  : "Only players who have not yet been selected for either team."}
               </p>
             </div>
-            <div className="flex w-fit shrink-0 items-center gap-2">
-              {remainingPlayers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                htmlFor="player-distribution-list-filter"
+                className="text-xs font-semibold text-gray-600 dark:text-gray-300"
+              >
+                Show
+              </label>
+              <select
+                id="player-distribution-list-filter"
+                value={playerListView}
+                onChange={(event) =>
+                  setPlayerListView(event.target.value as "UNSELECTED" | "ALL")
+                }
+                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+              >
+                <option value="UNSELECTED">Only not yet selected</option>
+                <option value="ALL">All players</option>
+              </select>
+              {visiblePlayers.length > 0 && (
                 <button
                   type="button"
                   aria-expanded={isRemainingPlayersExpanded}
-                  aria-controls="remaining-players-list"
+                  aria-controls="distribution-players-list"
                   onClick={() =>
                     setIsRemainingPlayersExpanded((expanded) => !expanded)
                   }
-                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 dark:border-amber-500/40 dark:bg-gray-900 dark:text-amber-300 dark:hover:bg-amber-500/10 dark:focus:ring-offset-gray-900"
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 dark:border-amber-500/40 dark:bg-gray-900 dark:text-amber-300 dark:hover:bg-amber-500/10 dark:focus:ring-offset-gray-900"
                 >
                   {isRemainingPlayersExpanded ? "Close View" : "Open View"}
                 </button>
               )}
-              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
-                {remainingPlayers.length} remaining
+              <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                {visiblePlayers.length}{" "}
+                {playerListView === "ALL" ? "total" : "remaining"}
               </span>
             </div>
           </div>
 
-          {remainingPlayers.length === 0 ? (
+          {visiblePlayers.length === 0 ? (
             <div className="mt-4 rounded-xl border border-dashed border-gray-200 px-4 py-8 text-center dark:border-gray-800">
               <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-                All available players have been selected.
+                {playerListView === "ALL"
+                  ? "No players are available in this distribution yet."
+                  : "All available players have been selected."}
               </p>
             </div>
           ) : isRemainingPlayersExpanded ? (
             <ul
-              id="remaining-players-list"
+              id="distribution-players-list"
               className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
             >
-              {remainingPlayers.map((player, index) => (
+              {visiblePlayers.map((player, index) => (
                 <li
-                  key={`${player.playerName}-${index}`}
+                  key={`${player.assignedTeam ?? "unassigned"}-${player.playerName}-${player.jerseyNumber ?? "none"}-${index}`}
                   className="flex min-w-0 items-center gap-3 rounded-lg border border-gray-100 px-3 py-3 dark:border-gray-800"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
                     {index + 1}
                   </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
-                      {player.playerName}
-                    </p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+                        {player.playerName}
+                      </p>
+                      {player.captain && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                          Captain
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
                       {player.category}
                     </p>
                   </div>
-                  <span className="ml-auto shrink-0 text-[10px] font-semibold uppercase text-amber-600 dark:text-amber-400">
-                    Available
-                  </span>
+                  <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
+                    <span
+                      className={
+                        "max-w-[140px] truncate rounded-full px-2 py-1 text-[10px] font-semibold uppercase " +
+                        (player.isSelected
+                          ? "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-300"
+                          : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300")
+                      }
+                    >
+                      {player.assignedTeam || "Not selected"}
+                    </span>
+                    {player.jerseyNumber !== null && player.jerseyNumber > 0 && (
+                      <span className="text-[10px] font-bold tabular-nums text-gray-500 dark:text-gray-400">
+                        #{player.jerseyNumber}
+                      </span>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
           ) : (
             <p
-              id="remaining-players-list"
+              id="distribution-players-list"
               className="mt-4 rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-500 dark:bg-gray-800/60 dark:text-gray-400"
             >
-              Players list is hidden. Select Open View to display all available players.
+              Player list is hidden. Select Open View to display the players.
             </p>
           )}
         </section>
