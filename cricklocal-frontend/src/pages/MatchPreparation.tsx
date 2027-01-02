@@ -794,6 +794,11 @@ export default function MatchPreparation() {
   }
 
   async function handleStartFirstInnings() {
+    if (!match || match.status !== "SCHEDULED") {
+      setError("The first innings can only be started for a scheduled match.");
+      return;
+    }
+
     if (duplicateSquadPlayers.length > 0) {
       setError(duplicateSquadMessage);
       return;
@@ -910,6 +915,23 @@ export default function MatchPreparation() {
               <h3 className="mt-1 text-xl font-semibold text-gray-800 dark:text-white/90">
                 {match.name}
               </h3>
+
+              <div className="mt-2">
+                <Badge
+                  size="sm"
+                  color={
+                    match.status === "LIVE"
+                      ? "success"
+                      : match.status === "COMPLETED"
+                        ? "info"
+                        : match.status === "ABANDONED" || match.status === "CANCELLED"
+                          ? "error"
+                          : "warning"
+                  }
+                >
+                  {match.status}
+                </Badge>
+              </div>
 
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {match.teams[0]?.shortName ?? match.teams[0]?.teamName}{" "}
@@ -1532,7 +1554,7 @@ export default function MatchPreparation() {
             )}
           </div>
         </div>
-                {currentInnings && (
+        {match.status === "LIVE" && (
           <div className="rounded-2xl border border-green-200 bg-green-50 p-5 dark:border-green-900/40 dark:bg-green-950/20">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -1541,12 +1563,16 @@ export default function MatchPreparation() {
                 </h4>
 
                 <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                  Innings {currentInnings.inningsNumber} is currently in progress.
+                  {currentInnings
+                    ? `Innings ${currentInnings.inningsNumber} is currently in progress.`
+                    : "The match has started. Open live scoring to view or continue the innings."}
                 </p>
 
-                <p className="mt-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {currentInnings.battingTeamShortName} are batting.
-                </p>
+                {currentInnings && (
+                  <p className="mt-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {currentInnings.battingTeamShortName} are batting.
+                  </p>
+                )}
               </div>
 
               <Link
@@ -1559,7 +1585,41 @@ export default function MatchPreparation() {
           </div>
         )}
 
-        {toss && bothFinalized && !currentInnings && duplicateSquadPlayers.length === 0 && (
+        {match.status === "COMPLETED" && (
+          <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 dark:border-blue-900/40 dark:bg-blue-950/20">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h4 className="font-semibold text-gray-800 dark:text-white/90">
+                  Match Completed
+                </h4>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                  This match has been completed. The first innings cannot be started again.
+                </p>
+              </div>
+              {hasPermission("SCORECARDS", "VIEW") && (
+                <Link
+                  to={`/scorecards/${numericMatchId}`}
+                  className="inline-flex h-11 items-center justify-center rounded-lg bg-brand-500 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-600"
+                >
+                  View Scorecard
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
+
+        {(match.status === "ABANDONED" || match.status === "CANCELLED") && (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-5 dark:border-red-900/40 dark:bg-red-950/20">
+            <h4 className="font-semibold text-red-800 dark:text-red-300">
+              Match {match.status === "ABANDONED" ? "Abandoned" : "Cancelled"}
+            </h4>
+            <p className="mt-1 text-sm text-red-700 dark:text-red-400">
+              This match cannot be started.
+            </p>
+          </div>
+        )}
+
+        {match.status === "SCHEDULED" && toss && bothFinalized && !currentInnings && duplicateSquadPlayers.length === 0 && (
           <div className="rounded-2xl border border-green-200 bg-green-50 p-5 dark:border-green-900/40 dark:bg-green-950/20">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
