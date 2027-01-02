@@ -247,6 +247,7 @@ export default function PlayerDistribution() {
           setFirstPickSide(snapshot.firstPickSide);
           setPicks(snapshot.picks.map((pick) => ({ ...pick })));
           setDistributionApplied(snapshot.status === "COMPLETED");
+          setDistributionListView(snapshot.playerListView ?? "UNREGISTERED");
           setHasRestoredLiveDraft(true);
         }
       })
@@ -498,6 +499,7 @@ export default function PlayerDistribution() {
     firstPickSide,
     nextPickSide,
     status: distributionApplied ? "COMPLETED" : "LIVE",
+    playerListView: distributionListView,
     picks: picks.map((pick) => ({
       pickNumber: pick.pickNumber,
       side: pick.side,
@@ -527,6 +529,7 @@ export default function PlayerDistribution() {
     firstPickSide,
     nextPickSide,
     distributionApplied,
+    distributionListView,
     picks,
     publicUnregisteredPlayers,
     teamPlayerLists,
