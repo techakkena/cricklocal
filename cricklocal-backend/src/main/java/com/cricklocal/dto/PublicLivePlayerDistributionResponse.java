@@ -14,6 +14,7 @@ public class PublicLivePlayerDistributionResponse {
     private final String nextPickSide;
     private final String status;
     private final List<PublicLivePlayerDistributionPickResponse> picks;
+    private final List<PublicLivePlayerDistributionPlayerResponse> remainingPlayers;
     private final Instant updatedAt;
 
     public PublicLivePlayerDistributionResponse(
@@ -30,6 +31,9 @@ public class PublicLivePlayerDistributionResponse {
         this.picks = snapshot.getPicks().stream()
                 .map(PublicLivePlayerDistributionPickResponse::new)
                 .toList();
+        this.remainingPlayers = snapshot.getRemainingPlayers().stream()
+                .map(PublicLivePlayerDistributionPlayerResponse::new)
+                .toList();
         this.updatedAt = updatedAt;
     }
 
@@ -42,5 +46,6 @@ public class PublicLivePlayerDistributionResponse {
     public String getNextPickSide() { return nextPickSide; }
     public String getStatus() { return status; }
     public List<PublicLivePlayerDistributionPickResponse> getPicks() { return picks; }
+    public List<PublicLivePlayerDistributionPlayerResponse> getRemainingPlayers() { return remainingPlayers; }
     public Instant getUpdatedAt() { return updatedAt; }
 }
