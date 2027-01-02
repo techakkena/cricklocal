@@ -117,42 +117,18 @@ export default function PublicLivePlayerDistribution() {
   const teamAPlayers = snapshot.teamAPlayers ?? [];
   const teamBPlayers = snapshot.teamBPlayers ?? [];
   const selectedPlayerCount = teamAPlayers.length + teamBPlayers.length;
-  // The public API snapshot now contains only active players with no active
-  // team membership anywhere in the workspace.
-  const unregisteredPlayers = snapshot.remainingPlayers ?? [];
-  const totalPlayerCount = selectedPlayerCount + unregisteredPlayers.length;
   const playerListView =
     snapshot.playerListView === "ALL" ? "ALL" : "UNREGISTERED";
-  const allPlayers = [
-    ...teamAPlayers.map((player) => ({
-      playerName: player.playerName,
-      category: player.category,
-      jerseyNumber: player.jerseyNumber,
-      captain: player.captain,
-      assignedTeam: snapshot.teamAName || "Team A",
-      isSelected: true,
-    })),
-    ...teamBPlayers.map((player) => ({
-      playerName: player.playerName,
-      category: player.category,
-      jerseyNumber: player.jerseyNumber,
-      captain: player.captain,
-      assignedTeam: snapshot.teamBName || "Team B",
-      isSelected: true,
-    })),
-    ...unregisteredPlayers.map((player) => ({
-      playerName: player.playerName,
-      category: player.category,
-      jerseyNumber: null,
-      captain: false,
-      assignedTeam: null,
-      isSelected: false,
-    })),
-  ];
-  const visiblePlayers =
+  // The public page displays the exact list filtered by the organiser.
+  const visiblePlayers = snapshot.remainingPlayers ?? [];
+  const unregisteredPlayerCount =
     playerListView === "ALL"
-      ? allPlayers
-      : allPlayers.filter((player) => !player.isSelected);
+      ? visiblePlayers.filter((player) => (player.teamNames ?? []).length === 0).length
+      : visiblePlayers.length;
+  const totalPlayerCount =
+    snapshot.totalPlayerCount > 0
+      ? snapshot.totalPlayerCount
+      : selectedPlayerCount + visiblePlayers.length;
 
   const renderTeam = (side: "A" | "B") => {
     const teamName = side === "A" ? snapshot.teamAName : snapshot.teamBName;
@@ -303,7 +279,7 @@ export default function PublicLivePlayerDistribution() {
               Unregistered
             </p>
             <p className="mt-2 text-3xl font-bold text-amber-600 dark:text-amber-400">
-              {unregisteredPlayers.length}
+              {unregisteredPlayerCount}
             </p>
           </div>
           <div className={cardClass}>
@@ -331,7 +307,7 @@ export default function PublicLivePlayerDistribution() {
               </h2>
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {playerListView === "ALL"
-                  ? "Showing Team A, Team B and unregistered players, as selected by the organiser."
+                  ? "Showing all active players and their registered teams, exactly as selected by the organiser."
                   : "Showing only active players who are not registered with any team. This list is hidden by default."}
               </p>
             </div>
@@ -371,7 +347,7 @@ export default function PublicLivePlayerDistribution() {
             >
               {visiblePlayers.map((player, index) => (
                 <li
-                  key={`${player.assignedTeam ?? "unregistered"}-${player.playerName}-${index}`}
+                  key={`${player.teamNames.join(",") || "unregistered"}-${player.playerName}-${index}`}
                   className="flex min-w-0 items-center gap-3 rounded-lg border border-gray-100 px-3 py-3 dark:border-gray-800"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
@@ -389,12 +365,14 @@ export default function PublicLivePlayerDistribution() {
                     <span
                       className={
                         "max-w-[140px] truncate rounded-full px-2 py-1 text-[10px] font-semibold uppercase " +
-                        (player.isSelected
+                        (player.teamNames.length > 0
                           ? "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-300"
                           : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300")
                       }
                     >
-                      {player.assignedTeam || "Not registered"}
+                      {player.teamNames.length > 0
+                        ? player.teamNames.join(", ")
+                        : "Not registered"}
                     </span>
                     {player.jerseyNumber !== null && player.jerseyNumber > 0 && (
                       <span className="text-[10px] font-bold tabular-nums text-gray-500 dark:text-gray-400">
@@ -410,7 +388,7 @@ export default function PublicLivePlayerDistribution() {
               id="unregistered-players-list"
               className="mt-4 rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-500 dark:bg-gray-800/60 dark:text-gray-400"
             >
-              Player list is hidden. Select Open View to display unregistered players.
+              Player list is hidden. Select Open View to display the organiser-selected player list.
             </p>
           )}
         </section>
