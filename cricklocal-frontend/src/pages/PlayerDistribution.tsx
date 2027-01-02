@@ -146,22 +146,27 @@ export default function PlayerDistribution() {
 
     setRostersLoading(true);
     try {
-      const rosterEntries = await Promise.all(
-        selectedSeries.teams.map(async (team) => {
-          const roster = await getTeamPlayers(team.teamId);
-          return [team.teamId, roster.filter((member) => member.active)] as const;
-        }),
-      );
-
-      const captainEntries = await Promise.all(
-        selectedSeries.teams.map(async (team) => {
-          const captain = await getTeamCaptain(team.teamId).catch(() => null);
-          return [team.teamId, captain] as const;
-        }),
-      );
+      const [rosterEntries, captainEntries, playerData] = await Promise.all([
+        Promise.all(
+          selectedSeries.teams.map(async (team) => {
+            const roster = await getTeamPlayers(team.teamId);
+            return [team.teamId, roster.filter((member) => member.active)] as const;
+          }),
+        ),
+        Promise.all(
+          selectedSeries.teams.map(async (team) => {
+            const captain = await getTeamCaptain(team.teamId).catch(() => null);
+            return [team.teamId, captain] as const;
+          }),
+        ),
+        getPlayers(),
+      ]);
 
       setRostersByTeam(Object.fromEntries(rosterEntries));
       setCaptainsByTeam(Object.fromEntries(captainEntries));
+      // Refresh player.team memberships so registration status reflects any
+      // team changes made since the page was first opened.
+      setPlayers(playerData.filter((player) => player.active));
     } catch (loadError) {
       setError(
         loadError instanceof Error
