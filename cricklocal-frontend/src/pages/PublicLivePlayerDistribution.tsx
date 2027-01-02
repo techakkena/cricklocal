@@ -33,6 +33,8 @@ export default function PublicLivePlayerDistribution() {
     useState<PublicLivePlayerDistributionResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [isRemainingPlayersExpanded, setIsRemainingPlayersExpanded] =
+    useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -295,9 +297,24 @@ export default function PublicLivePlayerDistribution() {
                 These players are still available for selection.
               </p>
             </div>
-            <span className="w-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
-              {remainingPlayers.length} remaining
-            </span>
+            <div className="flex w-fit shrink-0 items-center gap-2">
+              {remainingPlayers.length > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={isRemainingPlayersExpanded}
+                  aria-controls="remaining-players-list"
+                  onClick={() =>
+                    setIsRemainingPlayersExpanded((expanded) => !expanded)
+                  }
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 dark:border-amber-500/40 dark:bg-gray-900 dark:text-amber-300 dark:hover:bg-amber-500/10 dark:focus:ring-offset-gray-900"
+                >
+                  {isRemainingPlayersExpanded ? "Close View" : "Open View"}
+                </button>
+              )}
+              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                {remainingPlayers.length} remaining
+              </span>
+            </div>
           </div>
 
           {remainingPlayers.length === 0 ? (
@@ -306,8 +323,11 @@ export default function PublicLivePlayerDistribution() {
                 All available players have been selected.
               </p>
             </div>
-          ) : (
-            <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          ) : isRemainingPlayersExpanded ? (
+            <ul
+              id="remaining-players-list"
+              className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+            >
               {remainingPlayers.map((player, index) => (
                 <li
                   key={`${player.playerName}-${index}`}
@@ -330,6 +350,13 @@ export default function PublicLivePlayerDistribution() {
                 </li>
               ))}
             </ul>
+          ) : (
+            <p
+              id="remaining-players-list"
+              className="mt-4 rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-500 dark:bg-gray-800/60 dark:text-gray-400"
+            >
+              Players list is hidden. Select Open View to display all available players.
+            </p>
           )}
         </section>
 
