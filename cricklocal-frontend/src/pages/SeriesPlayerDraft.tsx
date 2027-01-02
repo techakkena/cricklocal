@@ -238,7 +238,13 @@ export default function SeriesPlayerDraft() {
               </label>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Team B
-                <select value={teamBId} onChange={(event) => setTeamBId(event.target.value)} required className="mt-2 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm dark:border-gray-700 dark:bg-gray-900">
+                <select value={teamBId} onChange={(event) => {
+                  const value = event.target.value;
+                  setTeamBId(value);
+                  if (firstPickTeamId !== teamAId && firstPickTeamId !== value) {
+                    setFirstPickTeamId(teamAId);
+                  }
+                }} required className="mt-2 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm dark:border-gray-700 dark:bg-gray-900">
                   <option value="">Select second team</option>
                   {series.teams.filter((team) => String(team.teamId) !== teamAId).map((team) => (
                     <option key={team.teamId} value={team.teamId}>

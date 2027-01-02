@@ -256,6 +256,23 @@ public class SeriesPlayerDraftService {
                             + " players, including their captains, before finalizing.");
         }
 
+        // Prevent manual roster edits made during the draft from silently
+        // creating a team larger than the configured size.
+        Set<String> selectedTeamPlayers = selections.stream()
+                .map(selection -> selection.getTeam().getId() + ":" + selection.getPlayer().getId())
+                .collect(Collectors.toSet());
+        for (Team team : List.of(draft.getTeamA(), draft.getTeamB())) {
+            boolean unexpectedMember = teamPlayerRepository.findByTeamAndActiveTrue(team).stream()
+                    .anyMatch(membership -> !selectedTeamPlayers.contains(
+                            team.getId() + ":" + membership.getPlayer().getId()));
+            if (unexpectedMember) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        team.getName() + "'s roster changed after the draft was configured. "
+                                + "Review the manual roster changes before finalizing. No roster changes were made.");
+            }
+        }
+
         // Revalidate every selected player before any roster change. This makes
         // finalization atomic when players were assigned elsewhere during drafting.
         for (SeriesPlayerDraftSelection selection : selections) {
