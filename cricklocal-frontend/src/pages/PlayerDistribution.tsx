@@ -334,6 +334,29 @@ export default function PlayerDistribution() {
     selectedCaptainBId,
   ]);
 
+  // The public link's remaining-player list is specifically the active
+  // players with no active team membership anywhere in this workspace.
+  // Exclude captains and staged picks because they already appear in a team
+  // roster preview on the public page.
+  const publicUnregisteredPlayers = useMemo(() => {
+    const captainIds = new Set(
+      [selectedCaptainAId, selectedCaptainBId].filter(
+        (id): id is number => id !== null,
+      ),
+    );
+    const pickedIds = new Set(picks.map((pick) => pick.playerId));
+
+    return players
+      .filter(
+        (player) =>
+          player.active &&
+          (player.teams?.length ?? 0) === 0 &&
+          !captainIds.has(player.id) &&
+          !pickedIds.has(player.id),
+      )
+      .sort((left, right) => left.displayName.localeCompare(right.displayName));
+  }, [players, picks, selectedCaptainAId, selectedCaptainBId]);
+
   const availablePlayers = useMemo(
     () =>
       remainingPlayers.filter((player) =>
@@ -484,7 +507,7 @@ export default function PlayerDistribution() {
       category: pick.category,
       jerseyNumber: pick.jerseyNumber,
     })),
-    remainingPlayers: remainingPlayers.map((player) => ({
+    remainingPlayers: publicUnregisteredPlayers.map((player) => ({
       playerId: player.id,
       playerName: player.displayName,
       category: categoryLabel(player.role),
@@ -505,7 +528,7 @@ export default function PlayerDistribution() {
     nextPickSide,
     distributionApplied,
     picks,
-    remainingPlayers,
+    publicUnregisteredPlayers,
     teamPlayerLists,
   ]);
 
