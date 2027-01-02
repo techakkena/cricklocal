@@ -19,6 +19,7 @@ import {
   revokeLivePlayerDistribution,
   type LivePlayerDistributionSnapshot,
   type LivePlayerDistributionAccessResponse,
+  type LivePlayerDistributionTeamPlayer,
 } from "../api/playerDistributionApi";
 
 type DraftSide = "A" | "B";
@@ -331,6 +332,77 @@ export default function PlayerDistribution() {
     [remainingPlayers, playerSearch],
   );
 
+  const teamPlayerLists = useMemo(() => {
+    const buildTeamPlayers = (
+      teamId: number | null,
+      captainId: number | null,
+      side: DraftSide,
+    ): LivePlayerDistributionTeamPlayer[] => {
+      if (!teamId) return [];
+
+      const playersByTeamId = new Map<number, LivePlayerDistributionTeamPlayer>();
+      (rostersByTeam[teamId] ?? []).forEach((member) => {
+        playersByTeamId.set(member.playerId, {
+          playerId: member.playerId,
+          playerName: member.displayName,
+          category: categoryLabel(playersById.get(member.playerId)?.role),
+          jerseyNumber: member.jerseyNumber,
+          captain: member.playerId === captainId,
+        });
+      });
+
+      if (captainId) {
+        const existingCaptain = playersByTeamId.get(captainId);
+        if (existingCaptain) {
+          existingCaptain.captain = true;
+        } else {
+          const captain = playersById.get(captainId);
+          if (captain) {
+            playersByTeamId.set(captainId, {
+              playerId: captainId,
+              playerName: captain.displayName,
+              category: categoryLabel(captain.role),
+              jerseyNumber: 0,
+              captain: true,
+            });
+          }
+        }
+      }
+
+      picks
+        .filter((pick) => pick.side === side)
+        .forEach((pick) => {
+          if (!playersByTeamId.has(pick.playerId)) {
+            playersByTeamId.set(pick.playerId, {
+              playerId: pick.playerId,
+              playerName: pick.playerName,
+              category: pick.category,
+              jerseyNumber: pick.jerseyNumber,
+              captain: false,
+            });
+          }
+        });
+
+      return [...playersByTeamId.values()].sort((left, right) => {
+        if (left.captain !== right.captain) return left.captain ? -1 : 1;
+        return left.playerName.localeCompare(right.playerName);
+      });
+    };
+
+    return {
+      teamAPlayers: buildTeamPlayers(teamAId, selectedCaptainAId, "A"),
+      teamBPlayers: buildTeamPlayers(teamBId, selectedCaptainBId, "B"),
+    };
+  }, [
+    teamAId,
+    teamBId,
+    selectedCaptainAId,
+    selectedCaptainBId,
+    rostersByTeam,
+    playersById,
+    picks,
+  ]);
+
   const nextPickSide: DraftSide =
     picks.length % 2 === 0
       ? firstPickSide
@@ -374,6 +446,8 @@ export default function PlayerDistribution() {
       playerName: player.displayName,
       category: categoryLabel(player.role),
     })),
+    teamAPlayers: teamPlayerLists.teamAPlayers,
+    teamBPlayers: teamPlayerLists.teamBPlayers,
   }), [
     selectedSeriesId,
     teamAId,
@@ -389,6 +463,7 @@ export default function PlayerDistribution() {
     distributionApplied,
     picks,
     remainingPlayers,
+    teamPlayerLists,
   ]);
 
   useEffect(() => {
