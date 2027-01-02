@@ -14,6 +14,7 @@ import com.cricklocal.repository.TeamPlayerRepository;
 import com.cricklocal.repository.TeamRepository;
 import com.cricklocal.service.PlayerDataScopeService;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -304,6 +305,66 @@ public class TeamPlayerController {
         teamPlayer.setLeftAt(Instant.now());
 
         teamPlayerRepository.save(teamPlayer);
+    }
+
+    @DeleteMapping("/{teamId}/players")
+    @PreAuthorize("@permissionAuthorizationService.isAllowed(authentication, 'TEAMS', T(com.cricklocal.entity.PermissionAction).DELETE) and @playerDataScopeService.canAccessTeam(#teamId, authentication)")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void removeAllPlayersFromTeam(
+            @PathVariable Long teamId,
+            Authentication authentication) {
+
+        Team team = teamRepository.findById(teamId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Team not found"));
+
+        List<TeamPlayer> activeRoster =
+                teamPlayerRepository.findByTeamAndActiveTrue(team);
+
+        // Validate the whole roster before changing anything. This keeps the
+        // operation atomic from the user's perspective if a fixture is open.
+        for (TeamPlayer teamPlayer : activeRoster) {
+            Long playerId = teamPlayer.getPlayer().getId();
+
+            if (!playerDataScopeService.canAccessPlayer(playerId, authentication)) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "You do not have permission to release every player in this team's roster");
+            }
+
+            List<Match> openMatches =
+                    teamPlayerRepository.findOpenMatchesForPlayer(
+                            teamPlayer.getPlayer(),
+                            BLOCKING_MATCH_STATUSES);
+
+            if (!openMatches.isEmpty()) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Cannot clear " + team.getName() + "'s roster. "
+                                + buildScheduledMatchMessage(
+                                        teamPlayer.getPlayer(),
+                                        openMatches.get(0))
+                                + " No players were removed.");
+            }
+        }
+
+        if (team.getCaptain() != null) {
+            team.setCaptain(null);
+            teamRepository.save(team);
+        }
+
+        if (activeRoster.isEmpty()) {
+            return;
+        }
+
+        Instant leftAt = Instant.now();
+        for (TeamPlayer teamPlayer : activeRoster) {
+            teamPlayer.setActive(false);
+            teamPlayer.setLeftAt(leftAt);
+        }
+
+        teamPlayerRepository.saveAll(activeRoster);
     }
 
     @PutMapping("/{teamId}/captain/{playerId}")
