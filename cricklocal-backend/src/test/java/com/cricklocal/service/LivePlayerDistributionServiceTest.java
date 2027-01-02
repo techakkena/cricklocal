@@ -102,6 +102,23 @@ class LivePlayerDistributionServiceTest {
     }
 
     @Test
+    void publicSnapshotReflectsTheOrganiserSelectedPlayerListView() throws Exception {
+        Fixture fixture = new Fixture();
+        WorkspacePublicPlayerDistribution distribution = fixture.activeDistribution();
+        LivePlayerDistributionSnapshotRequest snapshot = fixture.snapshot();
+        snapshot.setPlayerListView("ALL");
+        distribution.setSnapshotJson(fixture.mapper.writeValueAsString(snapshot));
+
+        when(fixture.repository.findByAccessTokenAndActiveTrue("active-live-token"))
+                .thenReturn(Optional.of(distribution));
+
+        PublicLivePlayerDistributionResponse response =
+                fixture.service.getPublicSnapshot("active-live-token");
+
+        assertEquals("ALL", response.getPlayerListView());
+    }
+
+    @Test
     void revokedOrUnknownTokensCannotReadTheLiveSnapshot() {
         Fixture fixture = new Fixture();
         when(fixture.repository.findByAccessTokenAndActiveTrue("revoked-token"))
