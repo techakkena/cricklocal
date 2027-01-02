@@ -22,6 +22,7 @@ import {
   addPlayerToTeam,
   updateTeamPlayer,
   removePlayerFromTeam,
+  removeAllPlayersFromTeam,
   setTeamCaptain,
   importTeamsExcel,
   validateTeamExcel,
@@ -86,6 +87,7 @@ export default function Teams() {
   const [addingPlayer, setAddingPlayer] = useState(false);
   const [settingCaptain, setSettingCaptain] = useState(false);
   const [removingPlayerId, setRemovingPlayerId] = useState<number | null>(null);
+  const [removingAllPlayers, setRemovingAllPlayers] = useState(false);
   const [playerActionError, setPlayerActionError] = useState("");
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [jerseyNumber, setJerseyNumber] = useState("");
@@ -205,7 +207,7 @@ export default function Teams() {
   }
 
   function closePlayersModal() {
-    if (playersLoading || addingPlayer || settingCaptain || updatingJersey) {
+    if (playersLoading || addingPlayer || settingCaptain || updatingJersey || removingAllPlayers) {
       return;
     }
 
@@ -363,6 +365,56 @@ export default function Teams() {
       } finally {
         setRemovingPlayerId(null);
       }
+  }
+
+  async function handleRemoveAllPlayers() {
+    if (!selectedTeam || teamPlayers.length === 0 || removingAllPlayers) {
+      return;
+    }
+
+    const activePlayerCount = teamPlayers.filter((player) => player.active).length;
+    if (activePlayerCount === 0) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Remove all ${activePlayerCount} active players from ${selectedTeam.name}?
+
+Their team assignments will be released so you can select a new squad. Player records, completed match lineups, scorecards and statistics will be preserved. Scheduled or live fixtures will prevent the entire operation.`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setRemovingAllPlayers(true);
+      setPlayerActionError("");
+
+      await removeAllPlayersFromTeam(selectedTeam.id);
+
+      // The backend soft-deactivates memberships; it does not delete players.
+      setTeamPlayers([]);
+      setCaptain(null);
+      setSelectedPlayerId("");
+      setJerseyNumber("");
+
+      try {
+        setAllPlayers(await getPlayers());
+      } catch {
+        setPlayerActionError(
+          "The roster was cleared, but the available-player list could not be refreshed. Close and reopen Manage Players to reload it.",
+        );
+      }
+    } catch (err) {
+      setPlayerActionError(
+        err instanceof Error
+          ? err.message
+          : "Unable to remove all players from this team.",
+      );
+    } finally {
+      setRemovingAllPlayers(false);
+    }
   }
 
   function openEditJerseyModal(player: TeamRosterPlayerResponse) {
@@ -1116,7 +1168,7 @@ export default function Teams() {
                         <input id="team-player-jersey" type="number" min="0" max="99" value={jerseyNumber} onChange={(event) => setJerseyNumber(event.target.value)} disabled={addingPlayer} placeholder="0–99" className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
                       </div>
                       <div className="flex items-end">
-                        <button type="button" onClick={handleAddPlayerToTeam} disabled={addingPlayer || removingPlayerId !== null || !selectedPlayerId || jerseyNumber.trim() === ""} className="h-11 w-full rounded-lg bg-brand-500 px-5 text-sm font-medium text-white transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+                        <button type="button" onClick={handleAddPlayerToTeam} disabled={addingPlayer || removingPlayerId !== null || removingAllPlayers || !selectedPlayerId || jerseyNumber.trim() === ""} className="h-11 w-full rounded-lg bg-brand-500 px-5 text-sm font-medium text-white transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
                           {addingPlayer ? "Adding..." : "Add Player"}
                         </button>
                       </div>
@@ -1129,14 +1181,26 @@ export default function Teams() {
                   </div>
 
                   <div>
-                    <div className="mb-3 flex items-center justify-between">
+                    <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <h4 className="font-semibold text-gray-800 dark:text-white/90">Team Roster</h4>
                         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{teamPlayers.length} player{teamPlayers.length === 1 ? "" : "s"}</p>
                       </div>
-                      <button type="button" onClick={refreshRoster} disabled={refreshingRoster || settingCaptain || addingPlayer || removingPlayerId !== null} className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]">
-                        {refreshingRoster ? "Refreshing..." : "Refresh"}
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        {canDeleteTeam && teamPlayers.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={handleRemoveAllPlayers}
+                            disabled={removingAllPlayers || refreshingRoster || settingCaptain || addingPlayer || updatingJersey || removingPlayerId !== null}
+                            className="rounded-lg border border-error-500 px-3 py-2 text-xs font-medium text-error-600 transition hover:bg-error-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-error-400 dark:hover:bg-error-500/10"
+                          >
+                            {removingAllPlayers ? "Removing..." : "Remove All"}
+                          </button>
+                        )}
+                        <button type="button" onClick={refreshRoster} disabled={refreshingRoster || settingCaptain || addingPlayer || removingPlayerId !== null || removingAllPlayers} className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]">
+                          {refreshingRoster ? "Refreshing..." : "Refresh"}
+                        </button>
+                      </div>
                     </div>
 
                     {teamPlayers.length === 0 ? (
@@ -1174,7 +1238,8 @@ export default function Teams() {
                                           disabled={
                                             !player.active ||
                                             updatingJersey ||
-                                            removingPlayerId !== null
+                                            removingPlayerId !== null ||
+                                            removingAllPlayers
                                           }
                                           className="rounded-lg border border-blue-500 px-3 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400"
                                         >
@@ -1190,7 +1255,8 @@ export default function Teams() {
                                             !player.active ||
                                             isCaptain ||
                                             settingCaptain ||
-                                            removingPlayerId !== null
+                                            removingPlayerId !== null ||
+                                            removingAllPlayers
                                           }
                                           className="rounded-lg border border-brand-500 px-3 py-2 text-xs font-medium text-brand-600 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
                                         >
@@ -1213,7 +1279,8 @@ export default function Teams() {
                                             settingCaptain ||
                                             addingPlayer ||
                                             updatingJersey ||
-                                            removingPlayerId !== null
+                                            removingPlayerId !== null ||
+                                            removingAllPlayers
                                           }
                                           className="rounded-lg border border-error-500 px-3 py-2 text-xs font-medium text-error-600 transition hover:bg-error-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-error-400 dark:hover:bg-error-500/10"
                                         >
@@ -1239,7 +1306,7 @@ export default function Teams() {
           </div>
 
           <div className="shrink-0 flex justify-end pt-4">
-            <button type="button" onClick={closePlayersModal} disabled={playersLoading || addingPlayer || settingCaptain || removingPlayerId !== null || refreshingRoster} className="inline-flex h-11 items-center justify-center rounded-lg border border-gray-300 px-5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]">
+            <button type="button" onClick={closePlayersModal} disabled={playersLoading || addingPlayer || settingCaptain || removingPlayerId !== null || removingAllPlayers || refreshingRoster} className="inline-flex h-11 items-center justify-center rounded-lg border border-gray-300 px-5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]">
               Close
             </button>
           </div>
