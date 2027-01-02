@@ -106,4 +106,18 @@ public interface BattingInningsRepository
             @Param("status") MatchStatus status
     );
 
+    @Query("""
+            select bi
+            from BattingInnings bi
+            join fetch bi.player p
+            join fetch bi.innings i
+            join fetch i.match m
+            where m.status = :status
+            and m.series.id = :seriesId
+            """)
+    List<BattingInnings> findSeriesCompletedMatchBatting(
+            @Param("status") MatchStatus status,
+            @Param("seriesId") Long seriesId
+    );
+
 }
