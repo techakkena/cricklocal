@@ -90,4 +90,18 @@ public interface FieldingEventRepository
             @Param("status") MatchStatus status
     );
 
+    @Query("""
+            select fe
+            from FieldingEvent fe
+            join fetch fe.innings i
+            join fetch i.match m
+            join fetch fe.fielder f
+            where m.status = :status
+            and m.series.id = :seriesId
+            """)
+    List<FieldingEvent> findSeriesCompletedMatchFielding(
+            @Param("status") MatchStatus status,
+            @Param("seriesId") Long seriesId
+    );
+
 }
