@@ -92,6 +92,7 @@ class LivePlayerDistributionServiceTest {
         assertEquals(1, response.getRemainingPlayers().size());
         assertEquals("Sample Unpicked", response.getRemainingPlayers().get(0).getPlayerName());
         assertEquals("BOWLER", response.getRemainingPlayers().get(0).getCategory());
+        assertNull(response.getRemainingPlayers().get(0).getJerseyNumber());
         assertTrue(response.getRemainingPlayers().get(0).getTeamNames().isEmpty());
 
         assertFalse(java.util.Arrays.stream(
@@ -111,6 +112,7 @@ class LivePlayerDistributionServiceTest {
         LivePlayerDistributionSnapshotRequest snapshot = fixture.snapshot();
         snapshot.setPlayerListView("ALL");
         snapshot.getRemainingPlayers().get(0).setTeamNames(List.of("CMR Veterans"));
+        snapshot.getRemainingPlayers().get(0).setJerseyNumber(12);
         distribution.setSnapshotJson(fixture.mapper.writeValueAsString(snapshot));
 
         when(fixture.repository.findByAccessTokenAndActiveTrue("active-live-token"))
@@ -124,6 +126,7 @@ class LivePlayerDistributionServiceTest {
         assertEquals(
                 List.of("CMR Veterans"),
                 response.getRemainingPlayers().get(0).getTeamNames());
+        assertEquals(12, response.getRemainingPlayers().get(0).getJerseyNumber());
     }
 
     @Test
@@ -222,6 +225,7 @@ class LivePlayerDistributionServiceTest {
             remaining.setPlayerId(41L);
             remaining.setPlayerName("Sample Unpicked");
             remaining.setCategory("BOWLER");
+            remaining.setJerseyNumber(null);
             remaining.setTeamNames(List.of());
             snapshot.setRemainingPlayers(List.of(remaining));
             return snapshot;
