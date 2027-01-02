@@ -364,7 +364,9 @@ public class SeriesPlayerDraftService {
                 null,
                 null,
                 List.of(),
-                availablePlayers(series, Set.of(), authentication, false),
+                authentication == null
+                        ? List.of()
+                        : availablePlayers(series, Set.of(), authentication, false),
                 List.of());
     }
 

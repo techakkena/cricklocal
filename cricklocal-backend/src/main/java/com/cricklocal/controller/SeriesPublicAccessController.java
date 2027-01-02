@@ -7,6 +7,7 @@ import com.cricklocal.entity.Series;
 import com.cricklocal.service.SeriesPublicAccessService;
 import com.cricklocal.service.SeriesFixtureService;
 import com.cricklocal.service.SeriesService;
+import com.cricklocal.service.SeriesPlayerDraftService;
 
 import com.cricklocal.dto.PublicTeamSquadPlayerResponse;
 import com.cricklocal.entity.TeamPlayer;
@@ -27,19 +28,22 @@ public class SeriesPublicAccessController {
     private final SeriesFixtureService seriesFixtureService;
     private final TeamPlayerRepository teamPlayerRepository;
     private final SeriesTeamRepository seriesTeamRepository;
+    private final SeriesPlayerDraftService playerDraftService;
 
     public SeriesPublicAccessController(
             SeriesPublicAccessService accessService,
             SeriesService seriesService,
             SeriesFixtureService seriesFixtureService,
             TeamPlayerRepository teamPlayerRepository,
-            SeriesTeamRepository seriesTeamRepository) {
+            SeriesTeamRepository seriesTeamRepository,
+            SeriesPlayerDraftService playerDraftService) {
 
         this.accessService = accessService;
         this.seriesService = seriesService;
         this.seriesFixtureService = seriesFixtureService;
         this.teamPlayerRepository = teamPlayerRepository;
         this.seriesTeamRepository = seriesTeamRepository;
+        this.playerDraftService = playerDraftService;
     }
 
     @GetMapping("/{seriesId}/public-access")
@@ -87,6 +91,13 @@ public class SeriesPublicAccessController {
         return response;
     }
 
+    @GetMapping("/public/{token}/player-draft")
+    public com.cricklocal.dto.SeriesPlayerDraftResponse getPublicPlayerDraft(
+            @PathVariable String token) {
+        Series series = accessService.validateAccess(token);
+        return playerDraftService.getPublicDraft(series);
+    }
+
     @GetMapping("/public/{token}/teams/{teamId}/squad")
     public List<PublicTeamSquadPlayerResponse> getPublicTeamSquad(
             @PathVariable String token,
@@ -107,6 +118,12 @@ public class SeriesPublicAccessController {
             );
         }
 
+        java.util.Optional<List<PublicTeamSquadPlayerResponse>> savedSeriesSquad =
+                playerDraftService.getPublicTeamSquad(series, teamId);
+        if (savedSeriesSquad.isPresent()) {
+            return savedSeriesSquad.get();
+        }
+
         return teamPlayerRepository
                 .findActivePublicRosterByTeamId(teamId)
                 .stream()
@@ -125,9 +142,21 @@ public class SeriesPublicAccessController {
                             teamPlayer.getPlayer().getId(),
                             teamPlayer.getPlayer().getDisplayName(),
                             teamPlayer.getJerseyNumber(),
-                            isCaptain
+                            isCaptain,
+                            publicCategory(teamPlayer.getPlayer().getRole())
                     );
                 })
                 .toList();
+    }
+
+    private String publicCategory(com.cricklocal.enums.PlayerRole role) {
+        if (role == null) return "UNSPECIFIED";
+        return switch (role) {
+            case BATTER -> "BATSMAN";
+            case BOWLER -> "BOWLER";
+            case ALL_ROUNDER -> "ALL ROUNDER";
+            case WICKET_KEEPER -> "WICKET KEEPER";
+            case UNSPECIFIED -> "UNSPECIFIED";
+        };
     }
 }

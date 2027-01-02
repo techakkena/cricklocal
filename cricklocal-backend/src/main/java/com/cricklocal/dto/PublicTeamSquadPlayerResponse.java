@@ -4,6 +4,7 @@ public record PublicTeamSquadPlayerResponse(
         Long playerId,
         String displayName,
         Integer jerseyNumber,
-        boolean captain
+        boolean captain,
+        String category
 ) {
 }
