@@ -247,6 +247,7 @@ export default function PlayerDistribution() {
           setFirstPickSide(snapshot.firstPickSide);
           setPicks(snapshot.picks.map((pick) => ({ ...pick })));
           setDistributionApplied(snapshot.status === "COMPLETED");
+          setDistributionListView(snapshot.playerListView ?? "UNREGISTERED");
           setHasRestoredLiveDraft(true);
         }
       })
@@ -428,6 +429,7 @@ export default function PlayerDistribution() {
             playerId: player.id,
             playerName: player.displayName,
             category: categoryLabel(player.role),
+            jerseyNumber: player.teams?.[0]?.jerseyNumber ?? null,
             registeredTeams,
             isRegistered: registeredTeams.length > 0,
           };
@@ -475,6 +477,8 @@ export default function PlayerDistribution() {
     firstPickSide,
     nextPickSide,
     status: distributionApplied ? "COMPLETED" : "LIVE",
+    playerListView: distributionListView,
+    totalPlayerCount: players.length,
     picks: picks.map((pick) => ({
       pickNumber: pick.pickNumber,
       side: pick.side,
@@ -484,10 +488,12 @@ export default function PlayerDistribution() {
       category: pick.category,
       jerseyNumber: pick.jerseyNumber,
     })),
-    remainingPlayers: remainingPlayers.map((player) => ({
-      playerId: player.id,
-      playerName: player.displayName,
-      category: categoryLabel(player.role),
+    remainingPlayers: visibleDistributionPlayers.map((player) => ({
+      playerId: player.playerId,
+      playerName: player.playerName,
+      category: player.category,
+      jerseyNumber: player.jerseyNumber,
+      teamNames: player.registeredTeams,
     })),
     teamAPlayers: teamPlayerLists.teamAPlayers,
     teamBPlayers: teamPlayerLists.teamBPlayers,
@@ -504,8 +510,10 @@ export default function PlayerDistribution() {
     firstPickSide,
     nextPickSide,
     distributionApplied,
+    distributionListView,
+    players.length,
     picks,
-    remainingPlayers,
+    visibleDistributionPlayers,
     teamPlayerLists,
   ]);
 
@@ -1546,6 +1554,11 @@ export default function PlayerDistribution() {
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     {player.category}
                   </p>
+                  {player.jerseyNumber !== null && player.jerseyNumber > 0 && (
+                    <p className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                      Jersey #{player.jerseyNumber}
+                    </p>
+                  )}
                 </div>
                 <div className="ml-auto flex max-w-[45%] shrink-0 flex-col items-end gap-1">
                   {player.isRegistered ? (

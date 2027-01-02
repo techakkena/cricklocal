@@ -34,10 +34,7 @@ export default function PublicLivePlayerDistribution() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [isRemainingPlayersExpanded, setIsRemainingPlayersExpanded] =
-    useState(true);
-  const [playerListView, setPlayerListView] = useState<"UNSELECTED" | "ALL">(
-    "UNSELECTED",
-  );
+    useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,38 +117,18 @@ export default function PublicLivePlayerDistribution() {
   const teamAPlayers = snapshot.teamAPlayers ?? [];
   const teamBPlayers = snapshot.teamBPlayers ?? [];
   const selectedPlayerCount = teamAPlayers.length + teamBPlayers.length;
-  const remainingPlayers = snapshot.remainingPlayers ?? [];
-  const totalPlayerCount = selectedPlayerCount + remainingPlayers.length;
-  const allPlayers = [
-    ...teamAPlayers.map((player) => ({
-      playerName: player.playerName,
-      category: player.category,
-      jerseyNumber: player.jerseyNumber,
-      captain: player.captain,
-      assignedTeam: snapshot.teamAName || "Team A",
-      isSelected: true,
-    })),
-    ...teamBPlayers.map((player) => ({
-      playerName: player.playerName,
-      category: player.category,
-      jerseyNumber: player.jerseyNumber,
-      captain: player.captain,
-      assignedTeam: snapshot.teamBName || "Team B",
-      isSelected: true,
-    })),
-    ...remainingPlayers.map((player) => ({
-      playerName: player.playerName,
-      category: player.category,
-      jerseyNumber: null,
-      captain: false,
-      assignedTeam: null,
-      isSelected: false,
-    })),
-  ];
-  const visiblePlayers =
+  const playerListView =
+    snapshot.playerListView === "ALL" ? "ALL" : "UNREGISTERED";
+  // The public page displays the exact list filtered by the organiser.
+  const visiblePlayers = snapshot.remainingPlayers ?? [];
+  const unregisteredPlayerCount =
     playerListView === "ALL"
-      ? allPlayers
-      : allPlayers.filter((player) => !player.isSelected);
+      ? visiblePlayers.filter((player) => (player.teamNames ?? []).length === 0).length
+      : visiblePlayers.length;
+  const totalPlayerCount =
+    snapshot.totalPlayerCount > 0
+      ? snapshot.totalPlayerCount
+      : selectedPlayerCount + visiblePlayers.length;
 
   const renderTeam = (side: "A" | "B") => {
     const teamName = side === "A" ? snapshot.teamAName : snapshot.teamBName;
@@ -260,8 +237,12 @@ export default function PublicLivePlayerDistribution() {
               </h1>
               <p className="mt-2 max-w-2xl text-sm text-green-900">
                 {snapshot.status === "COMPLETED"
-                  ? "Final team lists and unpicked players."
-                  : "Team lists update automatically as players are selected."}
+                  ? playerListView === "ALL"
+                    ? "Final team lists and the complete active player list."
+                    : "Final team lists and players not registered with any team."
+                  : playerListView === "ALL"
+                    ? "Team lists and the complete active player list update automatically."
+                    : "Team lists and unregistered players update automatically."}
               </p>
             </div>
 
@@ -299,10 +280,10 @@ export default function PublicLivePlayerDistribution() {
           </div>
           <div className={cardClass}>
             <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
-              Yet to be picked
+              Unregistered
             </p>
             <p className="mt-2 text-3xl font-bold text-amber-600 dark:text-amber-400">
-              {remainingPlayers.length}
+              {unregisteredPlayerCount}
             </p>
           </div>
           <div className={cardClass}>
@@ -330,33 +311,16 @@ export default function PublicLivePlayerDistribution() {
               </h2>
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {playerListView === "ALL"
-                  ? "View every player, including their selected team or unpicked status."
-                  : "Only players who have not yet been selected for either team."}
+                  ? "Showing all active players and their registered teams, exactly as selected by the organiser."
+                  : "Showing only active players who are not registered with any team. This list is hidden by default."}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label
-                htmlFor="player-distribution-list-filter"
-                className="text-xs font-semibold text-gray-600 dark:text-gray-300"
-              >
-                Show
-              </label>
-              <select
-                id="player-distribution-list-filter"
-                value={playerListView}
-                onChange={(event) =>
-                  setPlayerListView(event.target.value as "UNSELECTED" | "ALL")
-                }
-                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
-              >
-                <option value="UNSELECTED">Only not yet selected</option>
-                <option value="ALL">All players</option>
-              </select>
+            <div className="flex w-fit shrink-0 items-center gap-2">
               {visiblePlayers.length > 0 && (
                 <button
                   type="button"
                   aria-expanded={isRemainingPlayersExpanded}
-                  aria-controls="distribution-players-list"
+                  aria-controls="unregistered-players-list"
                   onClick={() =>
                     setIsRemainingPlayersExpanded((expanded) => !expanded)
                   }
@@ -367,7 +331,7 @@ export default function PublicLivePlayerDistribution() {
               )}
               <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
                 {visiblePlayers.length}{" "}
-                {playerListView === "ALL" ? "total" : "remaining"}
+                {playerListView === "ALL" ? "total players" : "unregistered"}
               </span>
             </div>
           </div>
@@ -376,34 +340,27 @@ export default function PublicLivePlayerDistribution() {
             <div className="mt-4 rounded-xl border border-dashed border-gray-200 px-4 py-8 text-center dark:border-gray-800">
               <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">
                 {playerListView === "ALL"
-                  ? "No players are available in this distribution yet."
-                  : "All available players have been selected."}
+                  ? "No active players are available."
+                  : "No active unregistered players are available."}
               </p>
             </div>
           ) : isRemainingPlayersExpanded ? (
             <ul
-              id="distribution-players-list"
+              id="unregistered-players-list"
               className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
             >
               {visiblePlayers.map((player, index) => (
                 <li
-                  key={`${player.assignedTeam ?? "unassigned"}-${player.playerName}-${player.jerseyNumber ?? "none"}-${index}`}
+                  key={`${(player.teamNames ?? []).join(",") || "unregistered"}-${player.playerName}-${index}`}
                   className="flex min-w-0 items-center gap-3 rounded-lg border border-gray-100 px-3 py-3 dark:border-gray-800"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
                     {index + 1}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
-                        {player.playerName}
-                      </p>
-                      {player.captain && (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
-                          Captain
-                        </span>
-                      )}
-                    </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+                      {player.playerName}
+                    </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
                       {player.category}
                     </p>
@@ -412,12 +369,14 @@ export default function PublicLivePlayerDistribution() {
                     <span
                       className={
                         "max-w-[140px] truncate rounded-full px-2 py-1 text-[10px] font-semibold uppercase " +
-                        (player.isSelected
+                        ((player.teamNames ?? []).length > 0
                           ? "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-300"
                           : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300")
                       }
                     >
-                      {player.assignedTeam || "Not selected"}
+                      {(player.teamNames ?? []).length > 0
+                        ? (player.teamNames ?? []).join(", ")
+                        : "Not registered"}
                     </span>
                     {player.jerseyNumber !== null && player.jerseyNumber > 0 && (
                       <span className="text-[10px] font-bold tabular-nums text-gray-500 dark:text-gray-400">
@@ -430,10 +389,10 @@ export default function PublicLivePlayerDistribution() {
             </ul>
           ) : (
             <p
-              id="distribution-players-list"
+              id="unregistered-players-list"
               className="mt-4 rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-500 dark:bg-gray-800/60 dark:text-gray-400"
             >
-              Player list is hidden. Select Open View to display the players.
+              Player list is hidden. Select Open View to display the organiser-selected player list.
             </p>
           )}
         </section>
