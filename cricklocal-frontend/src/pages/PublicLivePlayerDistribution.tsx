@@ -112,16 +112,9 @@ export default function PublicLivePlayerDistribution() {
     );
   }
 
-  const picksForTeam = (side: "A" | "B") =>
-    snapshot.picks
-      .filter((pick) => pick.side === side)
-      .slice()
-      .sort((left, right) => left.playerName.localeCompare(right.playerName));
-
-  const selectedPlayerCount =
-    snapshot.picks.length +
-    (snapshot.captainAName ? 1 : 0) +
-    (snapshot.captainBName ? 1 : 0);
+  const teamAPlayers = snapshot.teamAPlayers ?? [];
+  const teamBPlayers = snapshot.teamBPlayers ?? [];
+  const selectedPlayerCount = teamAPlayers.length + teamBPlayers.length;
   const remainingPlayers = snapshot.remainingPlayers ?? [];
   const totalPlayerCount = selectedPlayerCount + remainingPlayers.length;
 
@@ -129,8 +122,8 @@ export default function PublicLivePlayerDistribution() {
     const teamName = side === "A" ? snapshot.teamAName : snapshot.teamBName;
     const captainName =
       side === "A" ? snapshot.captainAName : snapshot.captainBName;
-    const picks = picksForTeam(side);
-    const playerCount = picks.length + (captainName ? 1 : 0);
+    const rosterPlayers = side === "A" ? teamAPlayers : teamBPlayers;
+    const playerCount = rosterPlayers.length;
 
     return (
       <section key={side} className={cardClass}>
@@ -160,49 +153,46 @@ export default function PublicLivePlayerDistribution() {
         </div>
 
         <div className="mt-4 space-y-2">
-          {captainName && (
-            <div className="flex items-center justify-between gap-3 rounded-lg bg-amber-50 px-3 py-2 dark:bg-amber-500/10">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
-                  {captainName}
-                </p>
-                <p className="text-xs text-amber-700 dark:text-amber-300">
-                  Team captain
-                </p>
-              </div>
-              <span className="shrink-0 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                CAPTAIN
-              </span>
-            </div>
-          )}
-
-          {picks.map((pick) => (
+          {rosterPlayers.map((player) => (
             <div
-              key={`${side}-${pick.jerseyNumber}-${pick.playerName}`}
-              className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 px-3 py-2 dark:border-gray-800"
+              key={`${side}-${player.playerName}-${player.jerseyNumber}`}
+              className={
+                "flex items-center justify-between gap-3 rounded-lg border px-3 py-2 " +
+                (player.captain
+                  ? "border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10"
+                  : "border-gray-100 dark:border-gray-800")
+              }
             >
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-gray-800 dark:text-gray-100">
-                  {pick.playerName}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+                    {player.playerName}
+                  </p>
+                  {player.captain && (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                      Captain
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {pick.category}
+                  {player.category}
                 </p>
               </div>
-              <span className="shrink-0 rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold tabular-nums text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                #{pick.jerseyNumber}
-              </span>
+              {player.jerseyNumber > 0 ? (
+                <span className="shrink-0 rounded-md bg-gray-100 px-2.5 py-1 text-xs font-bold tabular-nums text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                  #{player.jerseyNumber}
+                </span>
+              ) : (
+                <span className="shrink-0 text-[10px] font-medium text-gray-400">
+                  Jersey pending
+                </span>
+              )}
             </div>
           ))}
 
-          {!captainName && picks.length === 0 && (
+          {rosterPlayers.length === 0 && (
             <p className="py-6 text-center text-sm text-gray-400">
-              Waiting for team details...
-            </p>
-          )}
-          {captainName && picks.length === 0 && (
-            <p className="py-5 text-center text-sm text-gray-400">
-              No additional players selected yet.
+              No players added to this team yet.
             </p>
           )}
         </div>
