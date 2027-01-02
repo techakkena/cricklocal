@@ -2,6 +2,8 @@ package com.cricklocal.service;
 
 import tools.jackson.databind.json.JsonMapper;
 import com.cricklocal.dto.LivePlayerDistributionPickResponse;
+import com.cricklocal.dto.LivePlayerDistributionRemainingPlayerRequest;
+import com.cricklocal.dto.LivePlayerDistributionTeamPlayerRequest;
 import com.cricklocal.dto.LivePlayerDistributionSnapshotRequest;
 import com.cricklocal.dto.LivePlayerDistributionAccessResponse;
 import com.cricklocal.dto.PublicLivePlayerDistributionResponse;
@@ -78,10 +80,12 @@ class LivePlayerDistributionServiceTest {
                 fixture.service.getPublicSnapshot("active-live-token");
 
         assertEquals("CMR Unity Series", response.getSeriesName());
-        assertEquals(1, response.getTeamAPlayers().size());
-        assertEquals("Sample Batter", response.getTeamAPlayers().get(0).getPlayerName());
-        assertEquals(7, response.getTeamAPlayers().get(0).getJerseyNumber());
+        assertEquals(2, response.getTeamAPlayers().size());
+        assertEquals("Captain A", response.getTeamAPlayers().get(0).getPlayerName());
         assertTrue(response.getTeamAPlayers().get(0).isCaptain());
+        assertEquals("Sample Batter", response.getTeamAPlayers().get(1).getPlayerName());
+        assertEquals(7, response.getTeamAPlayers().get(1).getJerseyNumber());
+        assertFalse(response.getTeamAPlayers().get(1).isCaptain());
         assertTrue(response.getTeamBPlayers().isEmpty());
         assertEquals(1, response.getRemainingPlayers().size());
         assertEquals("Sample Unpicked", response.getRemainingPlayers().get(0).getPlayerName());
@@ -89,6 +93,9 @@ class LivePlayerDistributionServiceTest {
 
         assertFalse(java.util.Arrays.stream(
                         response.getTeamAPlayers().get(0).getClass().getMethods())
+                .anyMatch(method -> method.getName().equals("getPlayerId")));
+        assertFalse(java.util.Arrays.stream(
+                        response.getRemainingPlayers().get(0).getClass().getMethods())
                 .anyMatch(method -> method.getName().equals("getPlayerId")));
         assertFalse(java.util.Arrays.stream(response.getClass().getMethods())
                 .anyMatch(method -> method.getName().equals("getPicks")));
@@ -169,14 +176,22 @@ class LivePlayerDistributionServiceTest {
             pick.setJerseyNumber(7);
             snapshot.setPicks(List.of(pick));
 
-            LivePlayerDistributionTeamPlayerRequest teamPlayer =
+            LivePlayerDistributionTeamPlayerRequest captainPlayer =
                     new LivePlayerDistributionTeamPlayerRequest();
-            teamPlayer.setPlayerId(40L);
-            teamPlayer.setPlayerName("Sample Batter");
-            teamPlayer.setCategory("BATSMAN");
-            teamPlayer.setJerseyNumber(7);
-            teamPlayer.setCaptain(true);
-            snapshot.setTeamAPlayers(List.of(teamPlayer));
+            captainPlayer.setPlayerId(30L);
+            captainPlayer.setPlayerName("Captain A");
+            captainPlayer.setCategory("WICKET KEEPER");
+            captainPlayer.setJerseyNumber(1);
+            captainPlayer.setCaptain(true);
+
+            LivePlayerDistributionTeamPlayerRequest pickedTeamPlayer =
+                    new LivePlayerDistributionTeamPlayerRequest();
+            pickedTeamPlayer.setPlayerId(40L);
+            pickedTeamPlayer.setPlayerName("Sample Batter");
+            pickedTeamPlayer.setCategory("BATSMAN");
+            pickedTeamPlayer.setJerseyNumber(7);
+            pickedTeamPlayer.setCaptain(false);
+            snapshot.setTeamAPlayers(List.of(captainPlayer, pickedTeamPlayer));
             snapshot.setTeamBPlayers(List.of());
 
             LivePlayerDistributionRemainingPlayerRequest remaining =
