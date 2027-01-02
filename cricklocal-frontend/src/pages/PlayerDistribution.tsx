@@ -298,7 +298,7 @@ export default function PlayerDistribution() {
     [isEligibleForTeam, picks, players],
   );
 
-  const availablePlayers = useMemo(() => {
+  const remainingPlayers = useMemo(() => {
     const captainIds = new Set(
       [selectedCaptainAId, selectedCaptainBId].filter(
         (id): id is number => id !== null,
@@ -314,18 +314,22 @@ export default function PlayerDistribution() {
           !captainIds.has(player.id) &&
           !pickedIds.has(player.id),
       )
-      .filter((player) =>
-        player.displayName.toLowerCase().includes(playerSearch.trim().toLowerCase()),
-      )
       .sort((left, right) => left.displayName.localeCompare(right.displayName));
   }, [
     assignedTeamIdsByPlayer,
     picks,
-    playerSearch,
     players,
     selectedCaptainAId,
     selectedCaptainBId,
   ]);
+
+  const availablePlayers = useMemo(
+    () =>
+      remainingPlayers.filter((player) =>
+        player.displayName.toLowerCase().includes(playerSearch.trim().toLowerCase()),
+      ),
+    [remainingPlayers, playerSearch],
+  );
 
   const nextPickSide: DraftSide =
     picks.length % 2 === 0
@@ -365,6 +369,11 @@ export default function PlayerDistribution() {
       category: pick.category,
       jerseyNumber: pick.jerseyNumber,
     })),
+    remainingPlayers: remainingPlayers.map((player) => ({
+      playerId: player.id,
+      playerName: player.displayName,
+      category: categoryLabel(player.role),
+    })),
   }), [
     selectedSeriesId,
     teamAId,
@@ -379,6 +388,7 @@ export default function PlayerDistribution() {
     nextPickSide,
     distributionApplied,
     picks,
+    remainingPlayers,
   ]);
 
   useEffect(() => {
