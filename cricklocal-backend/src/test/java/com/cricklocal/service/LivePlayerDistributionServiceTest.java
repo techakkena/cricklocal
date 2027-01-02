@@ -78,19 +78,20 @@ class LivePlayerDistributionServiceTest {
                 fixture.service.getPublicSnapshot("active-live-token");
 
         assertEquals("CMR Unity Series", response.getSeriesName());
-        assertEquals(1, response.getPicks().size());
-        assertEquals("Sample Batter", response.getPicks().get(0).getPlayerName());
-        assertEquals("A", response.getPicks().get(0).getSide());
+        assertEquals(1, response.getTeamAPlayers().size());
+        assertEquals("Sample Batter", response.getTeamAPlayers().get(0).getPlayerName());
+        assertEquals(7, response.getTeamAPlayers().get(0).getJerseyNumber());
+        assertTrue(response.getTeamAPlayers().get(0).isCaptain());
+        assertTrue(response.getTeamBPlayers().isEmpty());
         assertEquals(1, response.getRemainingPlayers().size());
         assertEquals("Sample Unpicked", response.getRemainingPlayers().get(0).getPlayerName());
         assertEquals("BOWLER", response.getRemainingPlayers().get(0).getCategory());
 
         assertFalse(java.util.Arrays.stream(
-                        response.getPicks().get(0).getClass().getMethods())
+                        response.getTeamAPlayers().get(0).getClass().getMethods())
                 .anyMatch(method -> method.getName().equals("getPlayerId")));
-        assertFalse(java.util.Arrays.stream(
-                        response.getPicks().get(0).getClass().getMethods())
-                .anyMatch(method -> method.getName().equals("getTeamId")));
+        assertFalse(java.util.Arrays.stream(response.getClass().getMethods())
+                .anyMatch(method -> method.getName().equals("getPicks")));
         assertFalse(java.util.Arrays.stream(
                         response.getRemainingPlayers().get(0).getClass().getMethods())
                 .anyMatch(method -> method.getName().equals("getPlayerId")));
@@ -167,6 +168,16 @@ class LivePlayerDistributionServiceTest {
             pick.setCategory("BATSMAN");
             pick.setJerseyNumber(7);
             snapshot.setPicks(List.of(pick));
+
+            LivePlayerDistributionTeamPlayerRequest teamPlayer =
+                    new LivePlayerDistributionTeamPlayerRequest();
+            teamPlayer.setPlayerId(40L);
+            teamPlayer.setPlayerName("Sample Batter");
+            teamPlayer.setCategory("BATSMAN");
+            teamPlayer.setJerseyNumber(7);
+            teamPlayer.setCaptain(true);
+            snapshot.setTeamAPlayers(List.of(teamPlayer));
+            snapshot.setTeamBPlayers(List.of());
 
             LivePlayerDistributionRemainingPlayerRequest remaining =
                     new LivePlayerDistributionRemainingPlayerRequest();
