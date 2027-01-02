@@ -186,6 +186,12 @@ public class SeriesPlayerDraftService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "This player is already included in the selected squads.");
         }
+        if (selectionRepository.existsByPlayerReservedInAnotherOpenDraft(
+                player.getId(), seriesId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    player.getDisplayName() + " has already been selected in another active series draft.");
+        }
 
         List<TeamPlayer> memberships = teamPlayerRepository.findByPlayerAndActiveTrue(player);
         if (!memberships.isEmpty()) {
@@ -520,6 +526,8 @@ public class SeriesPlayerDraftService {
                         : (accessibleIds.contains(player.getId())
                             || playerDataScopeService.canAccessPlayer(player.getId(), authentication)))
                 .filter(player -> !selectedIds.contains(player.getId()))
+                .filter(player -> !selectionRepository.existsByPlayerReservedInAnotherOpenDraft(
+                        player.getId(), series.getId()))
                 .filter(player -> teamPlayerRepository.findByPlayerAndActiveTrue(player).isEmpty())
                 .sorted(Comparator.comparing(Player::getDisplayName, String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(Player::getId))
