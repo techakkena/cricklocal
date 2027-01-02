@@ -50,9 +50,21 @@ export default function SeriesPlayerDraft() {
       ]);
       setSeries(seriesResponse);
       setDraft(draftResponse);
-      setTeamAId((current) => current || String(seriesResponse.teams[0]?.teamId ?? ""));
-      setTeamBId((current) => current || String(seriesResponse.teams[1]?.teamId ?? ""));
-      setFirstPickTeamId((current) => current || String(seriesResponse.teams[0]?.teamId ?? ""));
+      setTeamAId(String(
+        draftResponse.configured
+          ? draftResponse.teamAId
+          : seriesResponse.teams[0]?.teamId ?? "",
+      ));
+      setTeamBId(String(
+        draftResponse.configured
+          ? draftResponse.teamBId
+          : seriesResponse.teams[1]?.teamId ?? "",
+      ));
+      setFirstPickTeamId(String(
+        draftResponse.configured
+          ? draftResponse.firstPickTeamId
+          : seriesResponse.teams[0]?.teamId ?? "",
+      ));
       setPlayersPerTeam(String(draftResponse.playersPerTeam ?? 15));
       setSelectedPlayerId((current) =>
         draftResponse.availablePlayers.some((player) => String(player.playerId) === current)
@@ -275,7 +287,7 @@ export default function SeriesPlayerDraft() {
                     Undo Last Pick
                   </button>
                 )}
-                {!draft.finalized && (
+                {!draft.finalized && canEditSeries && (
                   <button type="button" onClick={handleFinalize} disabled={busy || !canFinalize} className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40">
                     Finalize Distribution
                   </button>

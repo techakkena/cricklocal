@@ -295,6 +295,8 @@ public class SeriesPlayerDraftService {
                     membership.setLeftAt(null);
                     teamPlayerRepository.save(membership);
                 }
+                selection.setJerseyNumberSnapshot(membership.getJerseyNumber());
+                selectionRepository.save(selection);
                 if (selection.isCaptain()) {
                     team.setCaptain(membership);
                     teamRepository.save(team);
@@ -308,6 +310,8 @@ public class SeriesPlayerDraftService {
             membership.setJerseyNumber(nextJerseyNumber(team));
             membership.setActive(true);
             TeamPlayer saved = teamPlayerRepository.save(membership);
+            selection.setJerseyNumberSnapshot(saved.getJerseyNumber());
+            selectionRepository.save(selection);
 
             if (selection.isCaptain()) {
                 team.setCaptain(saved);
