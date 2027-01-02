@@ -19,6 +19,7 @@ import GlobalPlayers from "./pages/GlobalPlayers";
 import LocalPlayers from "./pages/LocalPlayers";
 import Home from "./pages/Dashboard/Home";
 import Teams from "./pages/Teams";
+import PlayerDistribution from "./pages/PlayerDistribution";
 import Players from "./pages/Players";
 import PlayerRegistrations from "./pages/PlayerRegistrations";
 import Series from "./pages/Series";
@@ -220,6 +221,14 @@ function AppContent() {
                 <Teams />
               </PermissionRoute>
             
+          }
+        />
+        <Route
+          path="/player-distribution"
+          element={
+            <PermissionRoute requirements={[{ moduleKey: "TEAMS" }]}>
+              <PlayerDistribution />
+            </PermissionRoute>
           }
         />
         <Route

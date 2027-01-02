@@ -37,6 +37,7 @@ const navItems: NavItem[] = [
     name: "Manage",
     subItems: [
       { name: "Teams", path: "/teams" },
+      { name: "Player Distribution", path: "/player-distribution", new: true },
       { name: "Players", path: "/players" },
       { name: "Global Player Directory", path: "/global-players" },
       { name: "Local Players",path: "/local-players" },
@@ -181,6 +182,7 @@ const superAdminItems: NavItem[] = [
 const menuPermissionByPath: Record<string, string[]> = {
   "/": ["DASHBOARD"],
   "/teams": ["TEAMS"],
+  "/player-distribution": ["TEAMS"],
   "/players": ["PLAYERS"],
   "/global-players": ["GLOBAL_PLAYERS"],
   "/local-players": ["LOCAL_PLAYERS"],
