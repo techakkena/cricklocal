@@ -1,6 +1,6 @@
 package com.cricklocal.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.cricklocal.dto.LivePlayerDistributionPickResponse;
 import com.cricklocal.dto.LivePlayerDistributionSnapshotRequest;
 import com.cricklocal.dto.LivePlayerDistributionAccessResponse;
@@ -119,7 +119,7 @@ class LivePlayerDistributionServiceTest {
                 mock(WorkspaceRepository.class);
         private final WorkspacePublicPlayerDistributionRepository repository =
                 mock(WorkspacePublicPlayerDistributionRepository.class);
-        private final ObjectMapper mapper = new ObjectMapper();
+        private final JsonMapper mapper = JsonMapper.builder().build();
         private final LivePlayerDistributionService service;
 
         private Fixture() {

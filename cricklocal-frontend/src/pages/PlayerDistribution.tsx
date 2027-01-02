@@ -255,30 +255,6 @@ export default function PlayerDistribution() {
   }, [permissionsLoading, loading, canManageLiveLink]);
 
   useEffect(() => {
-    const token = liveAccess?.active ? liveAccess.accessToken : null;
-    if (!canManageLiveLink || !token || loading) return;
-
-    const timeoutId = window.setTimeout(() => {
-      updateLivePlayerDistribution(token, liveSnapshot)
-        .then((access) => {
-          setLiveAccess((current) =>
-            current?.accessToken === token ? access : current,
-          );
-          setLiveLinkError("");
-        })
-        .catch((saveError) => {
-          setLiveLinkError(
-            saveError instanceof Error
-              ? saveError.message
-              : "Unable to update the live spectator view.",
-          );
-        });
-    }, 500);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [canManageLiveLink, liveAccess?.active, liveAccess?.accessToken, loading, liveSnapshot]);
-
-  useEffect(() => {
     if (hasRestoredLiveDraft) return;
     setCaptainAId(
       teamAId && captainsByTeam[teamAId]
@@ -404,6 +380,30 @@ export default function PlayerDistribution() {
     distributionApplied,
     picks,
   ]);
+
+  useEffect(() => {
+    const token = liveAccess?.active ? liveAccess.accessToken : null;
+    if (!canManageLiveLink || !token || loading) return;
+
+    const timeoutId = window.setTimeout(() => {
+      updateLivePlayerDistribution(token, liveSnapshot)
+        .then((access) => {
+          setLiveAccess((current) =>
+            current?.accessToken === token ? access : current,
+          );
+          setLiveLinkError("");
+        })
+        .catch((saveError) => {
+          setLiveLinkError(
+            saveError instanceof Error
+              ? saveError.message
+              : "Unable to update the live spectator view.",
+          );
+        });
+    }, 500);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [canManageLiveLink, liveAccess?.active, liveAccess?.accessToken, loading, liveSnapshot]);
 
   const nextJerseyNumber = useCallback(
     (targetTeamId: number, side: DraftSide, includePicks: DraftPick[]) => {

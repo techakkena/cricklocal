@@ -1,7 +1,7 @@
 package com.cricklocal.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import com.cricklocal.dto.LivePlayerDistributionAccessResponse;
 import com.cricklocal.dto.LivePlayerDistributionSnapshotRequest;
 import com.cricklocal.dto.PublicLivePlayerDistributionResponse;
@@ -27,14 +27,14 @@ public class LivePlayerDistributionService {
     private final PlayerDataScopeService playerDataScopeService;
     private final WorkspaceRepository workspaceRepository;
     private final WorkspacePublicPlayerDistributionRepository distributionRepository;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public LivePlayerDistributionService(
             PlayerDataScopeService playerDataScopeService,
             WorkspaceRepository workspaceRepository,
             WorkspacePublicPlayerDistributionRepository distributionRepository,
-            ObjectMapper objectMapper) {
+            JsonMapper objectMapper) {
         this.playerDataScopeService = playerDataScopeService;
         this.workspaceRepository = workspaceRepository;
         this.distributionRepository = distributionRepository;
@@ -140,7 +140,7 @@ public class LivePlayerDistributionService {
     private String serialize(LivePlayerDistributionSnapshotRequest snapshot) {
         try {
             return objectMapper.writeValueAsString(snapshot);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalArgumentException(
                     "Live player distribution data could not be saved");
         }
