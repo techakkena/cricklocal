@@ -3,9 +3,12 @@ import PageBreadcrumb from "../components/common/PageBreadCrumb";
 import PageMeta from "../components/common/PageMeta";
 import PrintReportButton from "../components/common/PrintReportButton";
 import { getDetailedLeaderboardStatistics } from "../api/detailedStatisticsApi";
+import { getSeries } from "../api/seriesApi";
+import { usePermissions } from "../context/PermissionContext";
 import type {
   DetailedLeaderboardEntryResponse,
   DetailedLeaderboardResponse,
+  SeriesResponse,
 } from "../api/types";
 
 type StatisticsKind = "all" | "batting" | "bowling" | "fielding";
@@ -16,7 +19,7 @@ const categories: CategoryKind[] = ["batting", "bowling", "fielding"];
 const pageConfig: Record<StatisticsKind, { title: string; description: string }> = {
   all: {
     title: "Leaderboards",
-    description: "All completed-match performances, with filters for performance type and player.",
+    description: "All completed-match performances, with filters for series, performance type and player.",
   },
   batting: {
     title: "Batting Statistics",
@@ -386,20 +389,62 @@ function StatisticsSection({
 }
 
 export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind }) {
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
+  const canViewSeries = hasPermission("SERIES", "VIEW");
+
   const [response, setResponse] = useState<DetailedLeaderboardResponse | null>(null);
   const [selectedKind, setSelectedKind] = useState<StatisticsKind>("all");
   const [selectedPlayerId, setSelectedPlayerId] = useState("all");
+  const [selectedSeriesId, setSelectedSeriesId] = useState("all");
+  const [seriesOptions, setSeriesOptions] = useState<SeriesResponse[]>([]);
+  const [seriesOptionsLoaded, setSeriesOptionsLoaded] = useState(false);
+  const [seriesOptionsError, setSeriesOptionsError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const config = pageConfig[kind];
 
   useEffect(() => {
     let cancelled = false;
+
+    async function loadSeriesOptions() {
+      if (permissionsLoading) return;
+
+      if (!canViewSeries) {
+        setSeriesOptions([]);
+        setSeriesOptionsLoaded(true);
+        return;
+      }
+
+      try {
+        setSeriesOptionsError("");
+        const result = await getSeries();
+        if (!cancelled) setSeriesOptions(result);
+      } catch (err) {
+        if (!cancelled) {
+          setSeriesOptionsError(
+            err instanceof Error ? err.message : "Unable to load series filters.",
+          );
+        }
+      } finally {
+        if (!cancelled) setSeriesOptionsLoaded(true);
+      }
+    }
+
+    void loadSeriesOptions();
+    return () => { cancelled = true; };
+  }, [permissionsLoading, canViewSeries]);
+
+  useEffect(() => {
+    let cancelled = false;
+
     async function load() {
       try {
         setLoading(true);
         setError("");
-        const result = await getDetailedLeaderboardStatistics();
+        const requestedSeriesId = selectedSeriesId === "all"
+          ? undefined
+          : Number(selectedSeriesId);
+        const result = await getDetailedLeaderboardStatistics(requestedSeriesId);
         if (!cancelled) setResponse(result);
       } catch (err) {
         if (!cancelled) {
@@ -409,9 +454,10 @@ export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind 
         if (!cancelled) setLoading(false);
       }
     }
+
     void load();
     return () => { cancelled = true; };
-  }, []);
+  }, [selectedSeriesId]);
 
   const entries = response?.entries ?? [];
   const playerOptions = useMemo(
@@ -451,7 +497,7 @@ export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind 
             </div>
             <PrintReportButton disabled={loading || Boolean(error) || !response} />
           </div>
-          <div className="cricklocal-no-print mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="cricklocal-no-print mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {kind === "all" && (
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500">Performance type</span>
@@ -464,6 +510,27 @@ export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind 
                   <option value="batting">Batting</option>
                   <option value="bowling">Bowling</option>
                   <option value="fielding">Fielding</option>
+                </select>
+              </label>
+            )}
+            {canViewSeries && seriesOptionsLoaded && seriesOptions.length > 0 && (
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500">Series</span>
+                <select
+                  value={selectedSeriesId}
+                  onChange={(event) => {
+                    setSelectedSeriesId(event.target.value);
+                    setSelectedPlayerId("all");
+                  }}
+                  disabled={loading}
+                  className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 outline-none focus:border-brand-500 disabled:opacity-60 dark:border-gray-700 dark:text-white"
+                >
+                  <option value="all">All series & standalone matches</option>
+                  {seriesOptions.map((series) => (
+                    <option key={series.id} value={series.id}>
+                      {series.name} ({titleCase(series.status)})
+                    </option>
+                  ))}
                 </select>
               </label>
             )}
@@ -484,13 +551,18 @@ export default function DetailedStatisticsPage({ kind }: { kind: StatisticsKind 
               </select>
             </label>
           </div>
+          {seriesOptionsError && canViewSeries && (
+            <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+              Series filter unavailable: {seriesOptionsError}
+            </p>
+          )}
           {response && (
             <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-              {filteredEntries.length} player{filteredEntries.length === 1 ? "" : "s"} in the selected view · Completed matches only
+              {filteredEntries.length} player{filteredEntries.length === 1 ? "" : "s"} in the selected view · {selectedSeriesId === "all" ? "All series and standalone matches" : seriesOptions.find((series) => String(series.id) === selectedSeriesId)?.name ?? "Selected series"} · Completed matches only
             </p>
           )}
           <p className="cricklocal-print-only mt-3 text-xs text-gray-500">
-            Category: {kind === "all" ? titleCase(selectedKind) : titleCase(kind)} · Player: {selectedPlayerId === "all" ? "All players" : playerOptions.find((player) => String(player.playerId) === selectedPlayerId)?.playerName ?? "Selected player"} · Completed matches only
+            Category: {kind === "all" ? titleCase(selectedKind) : titleCase(kind)} · Series: {selectedSeriesId === "all" ? "All series and standalone matches" : seriesOptions.find((series) => String(series.id) === selectedSeriesId)?.name ?? "Selected series"} · Player: {selectedPlayerId === "all" ? "All players" : playerOptions.find((player) => String(player.playerId) === selectedPlayerId)?.playerName ?? "Selected player"} · Completed matches only
           </p>
         </div>
 
