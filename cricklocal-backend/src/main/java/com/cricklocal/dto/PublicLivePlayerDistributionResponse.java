@@ -13,6 +13,7 @@ public class PublicLivePlayerDistributionResponse {
     private final String firstPickSide;
     private final String nextPickSide;
     private final String status;
+    private final String playerListView;
     private final List<PublicLivePlayerDistributionTeamPlayerResponse> teamAPlayers;
     private final List<PublicLivePlayerDistributionTeamPlayerResponse> teamBPlayers;
     private final List<PublicLivePlayerDistributionPlayerResponse> remainingPlayers;
@@ -29,6 +30,9 @@ public class PublicLivePlayerDistributionResponse {
         this.firstPickSide = snapshot.getFirstPickSide();
         this.nextPickSide = snapshot.getNextPickSide();
         this.status = snapshot.getStatus();
+        this.playerListView = "ALL".equals(snapshot.getPlayerListView())
+                ? "ALL"
+                : "UNREGISTERED";
         this.teamAPlayers = snapshot.getTeamAPlayers().stream()
                 .map(PublicLivePlayerDistributionTeamPlayerResponse::new)
                 .toList();
@@ -49,6 +53,7 @@ public class PublicLivePlayerDistributionResponse {
     public String getFirstPickSide() { return firstPickSide; }
     public String getNextPickSide() { return nextPickSide; }
     public String getStatus() { return status; }
+    public String getPlayerListView() { return playerListView; }
     public List<PublicLivePlayerDistributionTeamPlayerResponse> getTeamAPlayers() { return teamAPlayers; }
     public List<PublicLivePlayerDistributionTeamPlayerResponse> getTeamBPlayers() { return teamBPlayers; }
     public List<PublicLivePlayerDistributionPlayerResponse> getRemainingPlayers() { return remainingPlayers; }
