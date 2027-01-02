@@ -1,6 +1,7 @@
 import { API_BASE_URL } from "../api/apiClient";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
+import SeriesResultBanner from "../components/common/SeriesResultBanner";
 import {
   getPublicSeriesDetails,
   getPublicTeamSquad,
@@ -455,6 +456,8 @@ export default function PublicSeriesDisplay() {
             Page provided for tournament information
           </p>
         </header>
+
+        <SeriesResultBanner status={series.status} standings={standings} />
 
         {series.manOfTheSeries && (
           <section className="rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 p-5 shadow-sm">
