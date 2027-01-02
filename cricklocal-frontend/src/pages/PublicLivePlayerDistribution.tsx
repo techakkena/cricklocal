@@ -351,7 +351,7 @@ export default function PublicLivePlayerDistribution() {
             >
               {visiblePlayers.map((player, index) => (
                 <li
-                  key={`${player.teamNames.join(",") || "unregistered"}-${player.playerName}-${index}`}
+                  key={`${(player.teamNames ?? []).join(",") || "unregistered"}-${player.playerName}-${index}`}
                   className="flex min-w-0 items-center gap-3 rounded-lg border border-gray-100 px-3 py-3 dark:border-gray-800"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
@@ -369,13 +369,13 @@ export default function PublicLivePlayerDistribution() {
                     <span
                       className={
                         "max-w-[140px] truncate rounded-full px-2 py-1 text-[10px] font-semibold uppercase " +
-                        (player.teamNames.length > 0
+                        ((player.teamNames ?? []).length > 0
                           ? "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-300"
                           : "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300")
                       }
                     >
-                      {player.teamNames.length > 0
-                        ? player.teamNames.join(", ")
+                      {(player.teamNames ?? []).length > 0
+                        ? (player.teamNames ?? []).join(", ")
                         : "Not registered"}
                     </span>
                     {player.jerseyNumber !== null && player.jerseyNumber > 0 && (
