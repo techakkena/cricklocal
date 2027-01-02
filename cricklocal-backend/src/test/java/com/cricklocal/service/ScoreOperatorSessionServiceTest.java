@@ -16,7 +16,7 @@ import static org.mockito.Mockito.*;
 class ScoreOperatorSessionServiceTest {
 
     @Test
-    void createsIndependentSessionsWithoutRevokingOtherDevices() {
+    void newDeviceSessionRevokesPreviousOperatorSession() {
         ScoreOperatorSessionRepository sessionRepository =
                 mock(ScoreOperatorSessionRepository.class);
         MatchRepository matchRepository = mock(MatchRepository.class);
@@ -41,6 +41,7 @@ class ScoreOperatorSessionServiceTest {
 
         assertNotEquals(first.sessionToken(), second.sessionToken());
         verify(sessionRepository, times(2)).save(any(ScoreOperatorSession.class));
-        verify(sessionRepository, never()).deleteByMatchId(42L);
+        // Both session creations revoke any previous active session first.
+        verify(sessionRepository, times(2)).deleteByMatchId(42L);
     }
 }
