@@ -20,6 +20,7 @@ import LocalPlayers from "./pages/LocalPlayers";
 import Home from "./pages/Dashboard/Home";
 import Teams from "./pages/Teams";
 import PlayerDistribution from "./pages/PlayerDistribution";
+import PublicLivePlayerDistribution from "./pages/PublicLivePlayerDistribution";
 import Players from "./pages/Players";
 import PlayerRegistrations from "./pages/PlayerRegistrations";
 import Series from "./pages/Series";
@@ -189,11 +190,15 @@ function AppContent() {
   const isPublicTeamRosterRoute =
       location.pathname.startsWith("/teams/public/");
 
+  const isPublicPlayerDistributionRoute =
+      location.pathname.startsWith("/player-distribution/live/");
+
   const isPublicDemoEntry = location.pathname === "/demo";
 
   const bypassAuthentication =
       isScoreOperatorRoute || isPublicSeriesRoute
-      || isPublicTeamRosterRoute || isPublicDemoEntry;
+      || isPublicTeamRosterRoute || isPublicPlayerDistributionRoute
+      || isPublicDemoEntry;
 
   const routes = (
     <Routes>
@@ -510,6 +515,12 @@ function AppContent() {
       <Route
         path="/score/display/:displayToken"
         element={<ScoreDisplay />}
+      />
+
+      {/* Public Live Player Distribution */}
+      <Route
+        path="/player-distribution/live/:token"
+        element={<PublicLivePlayerDistribution />}
       />
 
       {/* Public Team & Player Directory */}
